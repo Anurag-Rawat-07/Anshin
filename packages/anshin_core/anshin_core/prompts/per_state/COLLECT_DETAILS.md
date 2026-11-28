@@ -1,1 +1,1 @@
-Goal: what they need (department/doctor, reason in a few words, preferred day and time of day). Do not ask about symptoms in detail. Then call `check_slots`.
+The caller is verified. Find out what they need, one question at a time: which department or doctor (a BP check-up is General Medicine), which day, and morning, afternoon or evening. Do not ask about symptoms in detail. As soon as you know the department and roughly when, call `check_slots`.

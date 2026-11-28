@@ -48,6 +48,7 @@ from anshin_core.speech import LocalTTS, SpeechLoading, WhisperSTT, speech_statu
 from anshin_core.speech.fallback_stt import get_fallback_stt
 from anshin_core.speech.stt_base import Transcript
 from anshin_core.tools.context import CallContext
+from anshin_core.tools.idempotency import RedisIdempotencyStore
 from anshin_core.tracing.stage_timer import StageTimer
 from livekit import rtc
 from livekit.agents import vad as lk_vad
@@ -93,6 +94,9 @@ class CallPipeline:
             journey=JourneySnapshot(journey_id=f"call:{self.call_id}"),
             channel=Channel.VOICE,
             call_id=self.call_id,
+            # TODO(anurag, A2.2): store= (patients, journeys) so voice tools can verify/book.
+            redis=self.redis,
+            idempotency=RedisIdempotencyStore(self.redis),
         )
 
     # ------------------------------------------------------------------ lifecycle
@@ -368,7 +372,11 @@ class CallPipeline:
             call_id=self.call_id,
         )
         try:
-            async for out in handle_turn(self.ctx_engine, turn, settings=self.s):
+            # Safety already ran beside STT above, so the engine skips its own pass.
+            async for out in handle_turn(self.ctx_engine, turn, settings=self.s, run_safety=False):
+                if out.kind == "event" and out.event is not None:
+                    await publish(self.redis, out.event)
+                    continue
                 if out.kind == "stop_speaking":
                     self.speaker.stop()
                     return
@@ -379,8 +387,8 @@ class CallPipeline:
                 yield filtered.text
                 if not filtered.allowed:
                     return
-        except NotImplementedError:
-            # TODO(anurag, A1.3): remove once orchestrator.handle_turn is implemented.
+        except Exception:  # noqa: BLE001 - one failed turn must not end the call
+            log.exception("engine turn failed")
             timer.mark("llm_first_sentence")
             yield holding_line("engine_not_ready", self.lang)
 

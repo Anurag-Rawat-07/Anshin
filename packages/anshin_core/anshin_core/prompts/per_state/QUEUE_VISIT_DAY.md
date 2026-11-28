@@ -1,1 +1,1 @@
-Goal: on the visit day, give the token number, how many are ahead and when to leave home (`queue_status`).
+It is the visit day. Give the token number, how many people are ahead and when to leave home, from `queue_status`. Offer to send it on WhatsApp (`send_confirmation` with `token_update`).

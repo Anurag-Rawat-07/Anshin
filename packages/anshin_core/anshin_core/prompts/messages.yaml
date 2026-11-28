@@ -1,0 +1,22 @@
+# WhatsApp / SMS message templates (send_confirmation). Fields come from tool results only.
+# prep_instructions has no text here: its body is the approved document itself.
+booking_confirmed:
+  en: "✅ Appointment confirmed\n{patient} · {when}\n{doctor} · {department}\nReply here to change it."
+  kn: "✅ ಅಪಾಯಿಂಟ್ಮೆಂಟ್ ಖಚಿತವಾಗಿದೆ\n{patient} · {when}\n{doctor} · {department}\nಬದಲಾಯಿಸಲು ಇಲ್ಲಿ ಉತ್ತರಿಸಿ."
+  hi: "✅ अपॉइंटमेंट पक्का हो गया\n{patient} · {when}\n{doctor} · {department}\nबदलने के लिए यहाँ जवाब दीजिए।"
+prep_instructions:
+  en: "📋 Before your visit ({when}):\n{doc}"
+  kn: "📋 ನಿಮ್ಮ ಭೇಟಿಗೆ ಮೊದಲು ({when}):\n{doc}"
+  hi: "📋 आपकी विज़िट से पहले ({when}):\n{doc}"
+token_update:
+  en: "🎫 Token {token} · now serving {now_serving} · {ahead} ahead · leave home by {leave_by}"
+  kn: "🎫 ಟೋಕನ್ {token} · ಈಗ {now_serving} · ನಿಮ್ಮ ಮುಂದೆ {ahead} ಜನ · {leave_by}ಕ್ಕೆ ಮನೆ ಬಿಡಿ"
+  hi: "🎫 टोकन {token} · अभी {now_serving} · आपसे पहले {ahead} · {leave_by} तक घर से निकलें"
+reschedule_link:
+  en: "🔁 To move your appointment on {when}, reply here with a day and time that suits you."
+  kn: "🔁 {when} ಅಪಾಯಿಂಟ್ಮೆಂಟ್ ಬದಲಾಯಿಸಲು, ನಿಮಗೆ ಸರಿಹೊಂದುವ ದಿನ ಮತ್ತು ಸಮಯವನ್ನು ಇಲ್ಲಿ ಬರೆಯಿರಿ."
+  hi: "🔁 {when} का अपॉइंटमेंट बदलने के लिए, अपनी सुविधा का दिन और समय यहाँ लिखिए।"
+callback_created:
+  en: "📞 The front desk will call you back within {within} minutes."
+  kn: "📞 ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ {within} ನಿಮಿಷಗಳೊಳಗೆ ನಿಮಗೆ ಕರೆ ಬರುತ್ತದೆ."
+  hi: "📞 फ्रंट डेस्क {within} मिनट के अंदर आपको कॉल करेगा।"

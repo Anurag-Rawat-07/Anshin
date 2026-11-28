@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -23,6 +24,7 @@ from . import (
     send_confirmation,
     verify_caller,
 )
+from .common import ToolError
 from .context import CallContext
 from .guards import GuardResult, check_state
 
@@ -84,8 +86,9 @@ async def run_tool(
        awaited once with the holding-line key ("Checking the doctor's timings")
     4. a successful result is stored under the idempotency key
 
-    TODO(anurag): timeouts per tool from resilience.timeouts, chaos flag checks for
-    ``booking``, booking failure counter (2 in a row -> create_callback, never confirm).
+    Handlers raise ``ToolError(reason)`` for refusals and failures; the reason goes back to
+    the LLM as is. HTTP calls use the config timeouts (``FHIR_TIMEOUT_MS``); the booking
+    failure counter and the callback fallback live in ``book_slot``.
     """
     t0 = time.perf_counter()
 
@@ -114,6 +117,11 @@ async def run_tool(
             return done(True, result={**g.duplicate_result, "duplicate": True})
         idem_key = g.idempotency_key
 
+    try:  # the LLM may send arguments the handler does not take
+        inspect.signature(tool.handler).bind(ctx, **proposal.args)
+    except TypeError as exc:
+        return done(False, reason=f"Bad arguments for {proposal.tool}: {exc}")
+
     slow_ms = get_settings().slow_tool_holding_line_ms
     task = asyncio.create_task(tool.handler(ctx, **proposal.args))
     held = False
@@ -123,6 +131,8 @@ async def run_tool(
             held = True
             await on_slow(tool.holding_line_key)
         result = await task
+    except ToolError as exc:
+        return done(False, reason=exc.reason, holding_line_played=held)
     except NotImplementedError as exc:
         return done(False, reason=f"{proposal.tool} is not implemented yet ({exc}).")
     except Exception as exc:  # noqa: BLE001 - reason goes back to the LLM

@@ -1,0 +1,238 @@
+"""What the engine needs from the hospital database, as an interface.
+
+``anshin_core`` has no database dependency: the api implements ``EngineStore`` with its
+SQLAlchemy models (``services/api/app/engine_store.py``) and tests use ``InMemoryStore``.
+The agent can plug in its own implementation later (A2.2). See DECISIONS #25.
+"""
+
+from __future__ import annotations
+
+import secrets
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime
+from typing import Any, Protocol
+
+from .journey.machine import JourneySnapshot
+from .journey.states import JourneyState, Urgency
+
+
+@dataclass(frozen=True)
+class PatientRecord:
+    id: str
+    name: str
+    dob: date | None = None
+    gender: str | None = None
+    phone: str | None = None
+    abha_number: str | None = None
+    preferred_lang: str = "kn"
+
+    @property
+    def first_name(self) -> str:
+        return self.name.split()[0] if self.name else ""
+
+    def age(self, today: date) -> int | None:
+        if not self.dob:
+            return None
+        before_birthday = (today.month, today.day) < (self.dob.month, self.dob.day)
+        return today.year - self.dob.year - before_birthday
+
+
+@dataclass(frozen=True)
+class FamilyLinkRecord:
+    caller_patient_id: str
+    patient_id: str
+    relation: str  # how the caller relates to the patient, e.g. "son"
+    can_book: bool = False
+    reports_consent: bool = False
+
+
+@dataclass(frozen=True)
+class IdentityRecord:
+    id: str
+    patient_id: str | None
+    verified_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class OutboxRow:
+    hospital_id: str
+    journey_id: str | None
+    patient_id: str | None
+    channel: str  # whatsapp | sms
+    template: str
+    body: str
+    idempotency_key: str
+
+
+class EngineStore(Protocol):
+    async def hospital_name(self, hospital_id: str) -> str: ...
+    async def identity(
+        self, hospital_id: str, kind: str, value_hash: str
+    ) -> IdentityRecord | None: ...
+    async def mark_identity_verified(self, identity_id: str) -> None: ...
+    async def patient(self, patient_id: str) -> PatientRecord | None: ...
+    async def find_patients(
+        self,
+        hospital_id: str,
+        *,
+        name: str | None = None,
+        dob: date | None = None,
+        abha_number: str | None = None,
+    ) -> list[PatientRecord]: ...
+    async def family_links(self, caller_patient_id: str) -> list[FamilyLinkRecord]: ...
+    async def open_journey(self, hospital_id: str, patient_id: str) -> JourneySnapshot | None: ...
+    async def get_journey(self, journey_id: str) -> JourneySnapshot | None: ...
+    async def create_journey(
+        self, hospital_id: str, patient_id: str, lang: str | None
+    ) -> JourneySnapshot: ...
+    async def save_journey(self, snap: JourneySnapshot, expected_version: int) -> bool:
+        """Optimistic lock: write only if the stored version is ``expected_version``."""
+        ...
+
+    async def create_callback(
+        self,
+        hospital_id: str,
+        journey_id: str | None,
+        call_id: str | None,
+        reason: str,
+        details: str,
+        due_at: datetime,
+    ) -> str: ...
+    async def create_escalation(
+        self,
+        hospital_id: str,
+        journey_id: str,
+        call_id: str | None,
+        urgency: str,
+        target: str,
+        reason: str,
+        summary: dict[str, Any],
+    ) -> str: ...
+    async def enqueue_outbox(self, row: OutboxRow) -> tuple[str, bool]:
+        """Insert unless the idempotency key exists. Returns ``(outbox_id, created)``."""
+        ...
+
+
+def _id(prefix: str) -> str:
+    return f"{prefix}_{secrets.token_hex(5)}"
+
+
+@dataclass
+class InMemoryStore:
+    """For tests and local experiments. Same behaviour as the SQL store, no database."""
+
+    patients: dict[str, PatientRecord] = field(default_factory=dict)
+    identities: dict[tuple[str, str], IdentityRecord] = field(default_factory=dict)
+    links: list[FamilyLinkRecord] = field(default_factory=list)
+    journeys: dict[str, tuple[str, JourneySnapshot, bool]] = field(default_factory=dict)
+    callbacks: dict[str, dict[str, Any]] = field(default_factory=dict)
+    escalations: dict[str, dict[str, Any]] = field(default_factory=dict)
+    outbox: dict[str, tuple[str, OutboxRow]] = field(default_factory=dict)
+    verified: set[str] = field(default_factory=set)
+    name: str = "Anshin Demo Hospital"
+
+    async def hospital_name(self, hospital_id: str) -> str:
+        return self.name
+
+    async def identity(self, hospital_id: str, kind: str, value_hash: str) -> IdentityRecord | None:
+        return self.identities.get((kind, value_hash))
+
+    async def mark_identity_verified(self, identity_id: str) -> None:
+        self.verified.add(identity_id)
+
+    async def patient(self, patient_id: str) -> PatientRecord | None:
+        return self.patients.get(patient_id)
+
+    async def find_patients(
+        self,
+        hospital_id: str,
+        *,
+        name: str | None = None,
+        dob: date | None = None,
+        abha_number: str | None = None,
+    ) -> list[PatientRecord]:
+        out = list(self.patients.values())
+        if name:
+            out = [p for p in out if name.lower() in p.name.lower()]
+        if dob:
+            out = [p for p in out if p.dob == dob]
+        if abha_number:
+            out = [p for p in out if p.abha_number == abha_number]
+        return out
+
+    async def family_links(self, caller_patient_id: str) -> list[FamilyLinkRecord]:
+        return [link for link in self.links if link.caller_patient_id == caller_patient_id]
+
+    async def open_journey(self, hospital_id: str, patient_id: str) -> JourneySnapshot | None:
+        for pid, snap, active in self.journeys.values():
+            if pid == patient_id and active:
+                return snap
+        return None
+
+    async def get_journey(self, journey_id: str) -> JourneySnapshot | None:
+        row = self.journeys.get(journey_id)
+        return row[1] if row else None
+
+    async def create_journey(
+        self, hospital_id: str, patient_id: str, lang: str | None
+    ) -> JourneySnapshot:
+        snap = JourneySnapshot(journey_id=_id("jrn"), lang=lang)
+        self.journeys[snap.journey_id] = (patient_id, snap, True)
+        return snap
+
+    async def save_journey(self, snap: JourneySnapshot, expected_version: int) -> bool:
+        pid, current, active = self.journeys[snap.journey_id]
+        if current.version != expected_version:
+            return False
+        self.journeys[snap.journey_id] = (pid, snap, active)
+        return True
+
+    async def create_callback(
+        self,
+        hospital_id: str,
+        journey_id: str | None,
+        call_id: str | None,
+        reason: str,
+        details: str,
+        due_at: datetime,
+    ) -> str:
+        tid = _id("cb")
+        self.callbacks[tid] = {"journey_id": journey_id, "reason": reason, "details": details}
+        return tid
+
+    async def create_escalation(
+        self,
+        hospital_id: str,
+        journey_id: str,
+        call_id: str | None,
+        urgency: str,
+        target: str,
+        reason: str,
+        summary: dict[str, Any],
+    ) -> str:
+        if journey_id not in self.journeys:
+            raise LookupError(f"journey {journey_id} not found")
+        eid = _id("esc")
+        self.escalations[eid] = {"journey_id": journey_id, "target": target, "summary": summary}
+        return eid
+
+    async def enqueue_outbox(self, row: OutboxRow) -> tuple[str, bool]:
+        if row.idempotency_key in self.outbox:
+            return self.outbox[row.idempotency_key][0], False
+        oid = _id("obx")
+        self.outbox[row.idempotency_key] = (oid, row)
+        return oid, True
+
+    # ---- test helpers
+    def add_journey(
+        self,
+        patient_id: str,
+        state: JourneyState = JourneyState.VERIFY_CALLER,
+        urgency: Urgency = Urgency.LOW,
+        journey_id: str | None = None,
+    ) -> JourneySnapshot:
+        snap = replace(
+            JourneySnapshot(journey_id=journey_id or _id("jrn")), state=state, urgency=urgency
+        )
+        self.journeys[snap.journey_id] = (patient_id, snap, True)
+        return snap

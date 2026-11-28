@@ -65,10 +65,26 @@ async def check_idempotent(ctx: CallContext, tool: str, args: dict[str, Any]) ->
     return GuardResult(ok=True, idempotency_key=key)
 
 
+async def _fhir_slot_is_free(ctx: CallContext, slot_id: str) -> bool:
+    from . import fhir  # local import: fhir -> common -> context, no cycle at import time
+
+    status = await fhir.slot_status(ctx, slot_id)
+    if status is None:
+        raise LookupError(slot_id)
+    return status == "free"
+
+
 async def check_slot_free(ctx: CallContext, slot_id: str) -> GuardResult:
-    if ctx.slot_is_free is None:
+    lookup = ctx.slot_is_free or (lambda sid: _fhir_slot_is_free(ctx, sid))
+    try:
+        free = await lookup(slot_id)
+    except LookupError:
+        return GuardResult.deny(
+            f"There is no slot '{slot_id}'. Use a slot_id exactly as check_slots returned it."
+        )
+    except Exception:  # noqa: BLE001 - FHIR down or slow: deny, never crash
         return GuardResult.deny("Slot availability cannot be checked right now.")
-    if await ctx.slot_is_free(slot_id):
+    if free:
         return GuardResult(ok=True)
     return GuardResult.deny(
         "That slot was just taken. Call check_slots again and offer the caller the next options."

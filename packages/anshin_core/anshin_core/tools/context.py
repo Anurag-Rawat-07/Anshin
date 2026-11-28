@@ -4,10 +4,17 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
 
 from ..journey.machine import JourneySnapshot
 from ..journey.states import Channel
 from .idempotency import IdempotencyStore, InMemoryIdempotencyStore
+
+if TYPE_CHECKING:
+    import httpx
+
+    from ..llm.base import LLMMessage
+    from ..store import EngineStore
 
 #: async (slot_id) -> True if the slot is still free in FHIR, False if taken, raises on error
 SlotFreeLookup = Callable[[str], Awaitable[bool]]
@@ -22,13 +29,35 @@ class CallContext:
     lang: str = "kn"
     #: channel_identity.id of whoever is on the line (hashed number), if known
     caller_identity_id: str | None = None
+    #: the number is on record (a known patient's phone / WhatsApp)
+    caller_known: bool = False
     #: True only once verify_caller succeeded *in this call* (not a past call)
     caller_verified: bool = False
     #: patient the caller *is* (if the caller is a patient)
     caller_patient_id: str | None = None
     #: patient ids the caller may book for (family_link.can_book = true)
     can_book_for: frozenset[str] = frozenset()
+    #: patient id -> how that patient relates to the caller ("mother", "self", ...)
+    relations: dict[str, str] = field(default_factory=dict)
+    #: the patient this conversation is about (set by verify_caller)
+    patient_id: str | None = None
     idempotency: IdempotencyStore = field(default_factory=InMemoryIdempotencyStore)
     slot_is_free: SlotFreeLookup | None = None
     #: consecutive FHIR booking failures in this call (2 -> callback, never confirm)
     booking_failures: int = 0
+    verify_attempts: int = 0
+    #: {"otp_id", "patient_id"} while an OTP is waiting to be read back
+    pending_otp: dict[str, str] | None = None
+
+    # ---- wiring (set by the channel adapter; all optional so tests stay small)
+    store: EngineStore | None = None
+    redis: Any = None
+    #: shared HTTP client for FHIR / queue / SMS / paging mocks (tests inject a transport)
+    http: httpx.AsyncClient | None = None
+    session_id: str | None = None
+    #: False while the journey is provisional (caller not identified yet): nothing about
+    #: it is written to the database
+    journey_persisted: bool = False
+    journey_db_version: int = 1
+    history: list[LLMMessage] = field(default_factory=list)
+    session_started: bool = False

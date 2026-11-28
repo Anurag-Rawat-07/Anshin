@@ -1,4 +1,9 @@
-"""Duty-nurse escalation queue (``escalation`` table + live event)."""
+"""Duty-nurse escalation queue (``escalation`` table + live event).
+
+The ``escalate`` tool writes the row through ``EngineStore.create_escalation`` and pages
+staff; the orchestrator publishes ``escalation.created``. The dashboard nurse page
+(J3.1) lists open rows and lets the nurse accept / close them.
+"""
 
 from __future__ import annotations
 
@@ -6,15 +11,20 @@ from .summary import HandoffSummary
 
 
 async def enqueue(
-    session,
+    store,
     hospital_id: str,
     journey_id: str,
     call_id: str | None,
     summary: HandoffSummary,
     target: str = "duty_nurse",
 ) -> str:
-    """TODO(anurag): insert escalation row (status=open), page staff via /mock/paging,
-    publish ``escalation.created``. Return escalation id. The dashboard nurse page
-    (TODO(jiten)) lists open rows and lets the nurse accept/close.
-    """
-    raise NotImplementedError("TODO(anurag): nurse queue")
+    """Insert an open escalation row; returns its id."""
+    return await store.create_escalation(
+        hospital_id,
+        journey_id,
+        call_id,
+        summary.urgency,
+        target,
+        summary.reason,
+        summary.model_dump(),
+    )

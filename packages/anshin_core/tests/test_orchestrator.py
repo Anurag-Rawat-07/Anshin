@@ -1,0 +1,242 @@
+"""A1.3: handle_turn with a scripted LLM, the in-memory store and the fake hospital mocks."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+from anshin_core.config import Settings
+from anshin_core.identity.resolver import apply_caller, resolve_caller
+from anshin_core.journey.states import Channel
+from anshin_core.journey.states import JourneyState as S
+from anshin_core.llm import LLMError
+from anshin_core.models import Turn
+from anshin_core.orchestrator import handle_turn, split_sentences
+from anshin_core.prompts.builder import build_system_prompt
+from anshin_core.session import ConversationState, InMemorySessionStore, trim_history
+from anshin_core.tools.common import now_ist
+from fakes import (
+    RAVI_PHONE,
+    FakeHospital,
+    ScriptedLLM,
+    call,
+    demo_store,
+    last_tool_result,
+    make_ctx,
+    say,
+)
+
+TOMORROW = (now_ist().date() + timedelta(days=1)).isoformat()
+
+
+async def turn(ctx, text, llm, **kw):
+    outs = [
+        o
+        async for o in handle_turn(
+            ctx, Turn(journey_id="x", channel=ctx.channel, index=0, text=text), llm=llm, **kw
+        )
+    ]
+    reply = "".join(o.text for o in outs if o.kind == "sentence")
+    events = [o.event for o in outs if o.kind == "event"]
+    return reply, events, outs
+
+
+async def ravi_session(h, store, sessions, key="wa:ravi"):
+    """What the WhatsApp endpoint does per message: restore the session or start one."""
+    ctx = make_ctx(h, store)
+    state = await sessions.get(key)
+    if state:
+        state.apply(ctx)
+    else:
+        apply_caller(ctx, await resolve_caller(store, ctx.hospital_id, "whatsapp", RAVI_PHONE))
+    return ctx
+
+
+def pick_1030(messages):
+    opts = last_tool_result(messages, "check_slots")["options"]
+    slot = next(o for o in opts if "10:30" in o["label"])["slot_id"]
+    return [call("book_slot", patient_id="pat_lakshmi", slot_id=slot)]
+
+
+def confirm(messages):
+    aid = last_tool_result(messages, "book_slot")["appointment_id"]
+    return [call("send_confirmation", template="booking_confirmed", appointment_id=aid)]
+
+
+async def test_scripted_kannada_conversation_books_a_slot():
+    """The son books Amma's BP check-up over three WhatsApp messages."""
+    h, store, sessions = FakeHospital(), demo_store(), InMemorySessionStore()
+    llm = ScriptedLLM(
+        [
+            say("ನಮಸ್ಕಾರ. ಅಮ್ಮನವರ ಜನ್ಮ ದಿನಾಂಕ ಹೇಳ್ತೀರಾ?"),
+            [call("verify_caller", method="dob", value="1962-03-14", patient_id="pat_lakshmi")],
+            [
+                call(
+                    "check_slots",
+                    department="General Medicine",
+                    date_from=TOMORROW,
+                    part_of_day="morning",
+                )
+            ],
+            say("ನಾಳೆ ಬೆಳಿಗ್ಗೆ Dr. Rao ಅವರ ಹತ್ತಿರ 10:30 ಮತ್ತು 11 ಗಂಟೆಗೆ ಸಮಯ ಇದೆ. ಯಾವುದು ಆಗುತ್ತೆ?"),
+            pick_1030,
+            confirm,
+            say("ಆಯ್ತು, 10:30ಕ್ಕೆ ಬುಕ್ ಮಾಡಿದ್ದೀನಿ. ವಿವರ WhatsApp ನಲ್ಲಿ ಕಳಿಸ್ತೀನಿ."),
+        ]
+    )
+    all_events = []
+    for text in (
+        "ಅಮ್ಮನಿಗೆ BP check-up ಬೇಕು",
+        "14 March 1962, ನಾಳೆ morning ಆದರೆ ಒಳ್ಳೆಯದು",
+        "10:30 ok",
+    ):
+        ctx = await ravi_session(h, store, sessions)
+        reply, events, _ = await turn(ctx, text, llm)
+        all_events += events
+        await sessions.put("wa:ravi", ConversationState.from_ctx(ctx))
+
+    assert "ಬುಕ್ ಮಾಡಿದ್ದೀನಿ" in reply
+    (appt,) = h.appointments.values()
+    assert appt["patient"] == "pat_lakshmi" and appt["start"].strftime("%H:%M") == "10:30"
+    # the journey was created for Lakshmi when Ravi was verified, then advanced and saved
+    ((pid, snap, _),) = store.journeys.values()
+    assert pid == "pat_lakshmi" and snap.state is S.REMIND_RESCHEDULE and snap.version == 5
+    moves = [
+        (e.payload["from"], e.payload["to"])
+        for e in all_events
+        if e.type == "journey.state_changed"
+    ]
+    assert moves == [
+        ("VERIFY_CALLER", "COLLECT_DETAILS"),
+        ("COLLECT_DETAILS", "OFFER_AND_BOOK"),
+        ("OFFER_AND_BOOK", "CONFIRM_WHATSAPP"),
+        ("CONFIRM_WHATSAPP", "REMIND_RESCHEDULE"),
+    ]
+    tools = [(e.payload["tool"], e.payload["ok"]) for e in all_events if e.type == "tool.result"]
+    assert tools == [
+        ("verify_caller", True),
+        ("check_slots", True),
+        ("book_slot", True),
+        ("send_confirmation", True),
+    ]
+    # events before verification are not tied to a journey; after, they are
+    first_tool = next(e for e in all_events if e.type == "tool.proposed")
+    assert first_tool.journey_id is None
+    assert all_events[-1].journey_id == snap.journey_id
+    ((_, row),) = store.outbox.values()
+    assert row.template == "booking_confirmed" and row.patient_id == "pat_ravi"
+    # the model saw only allowed tools, and the caller's name only after verification
+    first_prompt = llm.calls[0]["messages"][0].content
+    assert "the caller is their son" in first_prompt
+    assert "Lakshmi" not in first_prompt and "pat_lakshmi" not in first_prompt  # no ids either
+    assert "## Language: Kannada" in first_prompt and "book_slot" not in llm.calls[0]["tools"]
+    later_prompt = llm.calls[2]["messages"][0].content
+    assert "Verified in this call" in later_prompt and "Lakshmi" in later_prompt
+    assert "book_slot" in llm.calls[4]["tools"]
+    assert not llm.rounds
+
+
+async def test_escalated_journey_pauses_booking():
+    h, store = FakeHospital(), demo_store()
+    store.add_journey("pat_lakshmi", state=S.ESCALATED, journey_id="jrn_lakshmi")
+    ctx = make_ctx(h, store)
+    apply_caller(ctx, await resolve_caller(store, ctx.hospital_id, "whatsapp", RAVI_PHONE))
+    slot = h.slot_id("prac_rao", now_ist().date() + timedelta(days=1), 9, 0)
+    llm = ScriptedLLM(
+        [
+            [call("verify_caller", method="dob", value="1962-03-14", patient_id="pat_lakshmi")],
+            [call("book_slot", patient_id="pat_lakshmi", slot_id=slot)],
+            say("A nurse is taking care of this. I can't book right now."),
+        ]
+    )
+    reply, events, _ = await turn(ctx, "book 9 am for amma, dob 14-3-1962", llm)
+    assert ctx.journey.journey_id == "jrn_lakshmi" and ctx.journey.state is S.ESCALATED
+    book = next(e for e in events if e.type == "tool.result" and e.payload["tool"] == "book_slot")
+    assert not book.payload["ok"] and "paused" in book.payload["reason"]
+    assert not h.appointments and llm.calls[1]["tools"] == ["create_callback"]
+
+
+async def test_chest_pain_escalates_without_asking_the_llm():
+    h, store = FakeHospital(), demo_store()
+    store.add_journey("pat_lakshmi", journey_id="jrn_lakshmi")
+    ctx = make_ctx(h, store, journey=store.journeys["jrn_lakshmi"][1], journey_persisted=True)
+    ctx.patient_id = "pat_lakshmi"
+    llm = ScriptedLLM([])  # must not be called
+    reply, events, outs = await turn(ctx, "ಅಮ್ಮನಿಗೆ ಬೆಳಿಗ್ಗೆಯಿಂದ ಎದೆ ನೋವು", llm)
+    assert outs[0].kind == "event" and any(o.kind == "stop_speaking" for o in outs)
+    assert "ಡ್ಯೂಟಿ ನರ್ಸ್" in reply
+    types = [e.type for e in events]
+    assert types == ["urgency.changed", "journey.state_changed", "escalation.created"]
+    assert store.journeys["jrn_lakshmi"][1].state is S.ESCALATED  # saved
+    (esc,) = store.escalations.values()
+    assert esc["target"] == "duty_nurse" and "ಎದೆ ನೋವು" in esc["summary"]["last_utterances"][-1]
+    assert h.pages and not llm.calls
+
+
+async def test_voice_llm_fails_twice_holding_line_then_callback():
+    h, store = FakeHospital(), demo_store()
+    ctx = make_ctx(h, store, channel=Channel.VOICE, lang="en")
+    llm = ScriptedLLM([[LLMError("boom")], [LLMError("boom again")]])
+    reply, _, outs = await turn(ctx, "hello", llm)
+    holding = [o.text for o in outs if o.kind == "holding_line"]
+    assert holding == ["One moment please."]
+    assert reply == "The front desk will call you back within the hour."  # also on WhatsApp
+    (ticket,) = store.callbacks.values()
+    assert ticket["reason"] == "LLM unavailable"
+
+
+async def test_output_filter_blocks_doses_and_opens_ticket():
+    h, store = FakeHospital(), demo_store()
+    ctx = make_ctx(h, store, lang="en")
+    llm = ScriptedLLM([say("Sure. Take 500 mg paracetamol twice a day. Anything else?")])
+    reply, _, _ = await turn(ctx, "what should amma take for fever", llm)
+    assert "Sure." in reply and "500 mg" not in reply and "A person from the hospital" in reply
+    assert "Anything else" not in reply
+    assert any("output filter" in t["reason"] for t in store.callbacks.values())
+
+
+async def test_no_llm_key_says_so_and_does_not_crash():
+    ctx = make_ctx(FakeHospital())
+    outs = [
+        o
+        async for o in handle_turn(
+            ctx,
+            Turn(journey_id="x", channel=Channel.WHATSAPP, index=0, text="hi"),
+            settings=Settings(_env_file=None, gemini_api_key=""),
+        )
+    ]
+    assert [o.text for o in outs] == ["Key not set: GEMINI_API_KEY. Anshin can't reply yet."]
+
+
+def test_split_sentences_keeps_titles_times_and_danda():
+    done, rest = split_sentences("Dr. Rao has 10.30 free. ಸರಿ. कल आइए। Then")
+    assert done == ["Dr. Rao has 10.30 free. ", "ಸರಿ. ", "कल आइए। "] and rest == "Then"
+    done, rest = split_sentences("देख रही हूँ।पहले तारीख बताइए। ")
+    assert done == ["देख रही हूँ। ", "पहले तारीख बताइए। "] and rest == ""
+    done, rest = split_sentences("Options:\n9:00\n10:30")
+    assert done == ["Options:\n", "9:00\n"] and rest == "10:30"
+
+
+async def test_session_round_trip_and_history_trim():
+    h, store = FakeHospital(), demo_store()
+    ctx = make_ctx(h, store)
+    apply_caller(ctx, await resolve_caller(store, ctx.hospital_id, "whatsapp", RAVI_PHONE))
+    await turn(ctx, "hi", ScriptedLLM([say("ನಮಸ್ಕಾರ.")]))
+    state = ConversationState.from_ctx(ctx)
+    fresh = make_ctx(h, store)
+    ConversationState.model_validate_json(state.model_dump_json()).apply(fresh)
+    assert fresh.can_book_for == ctx.can_book_for and fresh.relations == ctx.relations
+    assert [m.content for m in fresh.history] == ["hi", "ನಮಸ್ಕಾರ."]
+    from anshin_core.llm import LLMMessage
+
+    msgs = [LLMMessage(role="user", content="u")] + [
+        LLMMessage(role="tool", content="t", tool_call_id="x") for _ in range(40)
+    ]
+    assert trim_history(msgs) == []  # never starts with an orphan tool result
+
+
+async def test_prompt_languages_and_unknown_caller():
+    ctx = make_ctx(FakeHospital(), lang="hi")
+    prompt = await build_system_prompt(ctx)
+    assert "## Language: Hindi" in prompt and "not on record" in prompt
+    assert "Anshin Demo Hospital" in prompt and "{hospital_name}" not in prompt
+    assert "Journey state: VERIFY_CALLER" in prompt and "verify_caller" in prompt

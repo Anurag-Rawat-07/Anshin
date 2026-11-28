@@ -1,1 +1,1 @@
-Goal: remind about the appointment; if they cannot come, offer new slots and call `reschedule`.
+The appointment is booked and confirmed. Answer simple questions about it. If the caller cannot come, find a new time with `check_slots` and move it with `reschedule` (then send `booking_confirmed` again). If they need nothing else, thank them and say goodbye briefly.

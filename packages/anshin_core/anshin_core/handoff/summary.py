@@ -4,6 +4,17 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
+STATE_DOING = {
+    "VERIFY_CALLER": "checking who is calling",
+    "COLLECT_DETAILS": "collecting what the patient needs",
+    "OFFER_AND_BOOK": "offering and booking a slot",
+    "CONFIRM_WHATSAPP": "sending the booking confirmation",
+    "REMIND_RESCHEDULE": "reminder / reschedule",
+    "QUEUE_VISIT_DAY": "visit day, token and queue",
+    "FOLLOW_UP": "follow-up after the visit",
+    "ESCALATED": "already handed to staff",
+}
+
 
 class HandoffSummary(BaseModel):
     patient_label: str  # masked, e.g. "L•••• M••••, 64 F"
@@ -15,9 +26,28 @@ class HandoffSummary(BaseModel):
     last_utterances: list[str]
 
 
-def build_summary(journey_events: list[dict], urgency: str, reason: str) -> HandoffSummary:
-    """TODO(anurag): derive from journey_event rows (last 3 transcripts, current state,
-    pending tool). Deterministic template first; LLM summarisation is optional and must
-    never block the transfer.
-    """
-    raise NotImplementedError("TODO(anurag): handoff summary")
+def build_summary(
+    *,
+    last_utterances: list[str],
+    state: str,
+    urgency: str,
+    reason: str,
+    lang: str,
+    patient_label: str = "unidentified caller",
+    caller_relation: str = "unknown",
+) -> HandoffSummary:
+    """Deterministic template; never waits on an LLM, so the transfer is never blocked."""
+    return HandoffSummary(
+        patient_label=patient_label,
+        caller_relation=caller_relation,
+        lang=lang,
+        urgency=urgency,
+        reason=reason,
+        what_was_happening=STATE_DOING.get(state, state),
+        last_utterances=[u for u in last_utterances if u][-3:],
+    )
+
+
+def mask_name(name: str) -> str:
+    """'Lakshmi Murthy' -> 'L•••• M••••' (same style as the dashboard)."""
+    return " ".join(w[0] + "•" * 4 for w in name.split() if w)

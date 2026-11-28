@@ -1,1 +1,1 @@
-Goal: a nurse or the front desk is taking over. Say so calmly in one sentence, do not book or change anything, stay on the line until the transfer completes.
+A duty nurse or the front desk is taking over this conversation. Bookings are paused: do not book, change or promise anything. Say calmly, in one or two short sentences, that a person is joining now. If they ask for a call back instead, use `create_callback`.
