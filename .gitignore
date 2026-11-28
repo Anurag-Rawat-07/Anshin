@@ -1,0 +1,39 @@
+# Secrets: never commit real keys
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Model weights (download, don't commit)
+models/
+*.bin
+*.safetensors
+*.onnx
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+venv/
+
+# Claude Code: personal, never shared
+CLAUDE.local.md
+.claude/settings.local.json

@@ -1,0 +1,352 @@
+"""Dashboard read APIs (see docs/CONTRACTS.md). OWNER: Jiten."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..db.models import (
+    AuditLog,
+    Call,
+    CallbackTicket,
+    Escalation,
+    Journey,
+    JourneyEvent,
+    MockAppointment,
+    Patient,
+    TurnTiming,
+)
+from ..db.session import get_session
+from ..deps import HOSPITAL_ID, IST, settings
+from ..masking import age, mask_name, mask_phone
+
+router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
+
+
+def _today_start() -> datetime:
+    n = datetime.now(IST)
+    return n.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def _pct(values: list[int], p: float) -> int | None:
+    if not values:
+        return None
+    v = sorted(values)
+    return v[min(len(v) - 1, int(round(p * (len(v) - 1))))]
+
+
+@router.get("/stats")
+async def stats(db: AsyncSession = Depends(get_session)) -> dict:
+    since = _today_start()
+    # Seeded calls happened "within the last day"; count the last 24 h so the demo isn't empty.
+    window = datetime.now(IST) - timedelta(hours=24)
+    calls_today = await db.scalar(
+        select(func.count())
+        .select_from(Call)
+        .where(Call.hospital_id == HOSPITAL_ID, Call.started_at >= window)
+    )
+    live = await db.scalar(
+        select(func.count())
+        .select_from(Call)
+        .where(Call.hospital_id == HOSPITAL_ID, Call.status == "live")
+    )
+    bookings = await db.scalar(
+        select(func.count())
+        .select_from(MockAppointment)
+        .where(MockAppointment.hospital_id == HOSPITAL_ID, MockAppointment.created_at >= window)
+    )
+    nurse = await db.scalar(
+        select(func.count())
+        .select_from(Escalation)
+        .where(Escalation.hospital_id == HOSPITAL_ID, Escalation.created_at >= window)
+    )
+    open_nurse = await db.scalar(
+        select(func.count())
+        .select_from(Escalation)
+        .where(Escalation.hospital_id == HOSPITAL_ID, Escalation.status == "open")
+    )
+    callbacks = await db.scalar(
+        select(func.count())
+        .select_from(CallbackTicket)
+        .where(CallbackTicket.hospital_id == HOSPITAL_ID, CallbackTicket.status == "open")
+    )
+    totals = [
+        t
+        for t in (
+            await db.scalars(
+                select(TurnTiming.total_ms).where(
+                    TurnTiming.hospital_id == HOSPITAL_ID, TurnTiming.total_ms.is_not(None)
+                )
+            )
+        ).all()
+    ]
+    return {
+        "since": since.isoformat(),
+        "window_hours": 24,
+        "calls_today": calls_today or 0,
+        "live_calls": live or 0,
+        "bookings_today": bookings or 0,
+        "sent_to_nurse_today": nurse or 0,
+        "open_escalations": open_nurse or 0,
+        "open_callbacks": callbacks or 0,
+        "p50_turn_ms": _pct(totals, 0.5),
+        "p95_turn_ms": _pct(totals, 0.95),
+        "budget_ms": settings.latency_budget_ms,
+    }
+
+
+@router.get("/calls")
+async def list_calls(limit: int = 50, db: AsyncSession = Depends(get_session)) -> list[dict]:
+    rows = (
+        await db.execute(
+            select(Call, Journey, Patient)
+            .join(Journey, Call.journey_id == Journey.id, isouter=True)
+            .join(Patient, Journey.patient_id == Patient.id, isouter=True)
+            .where(Call.hospital_id == HOSPITAL_ID)
+            .order_by(Call.started_at.desc())
+            .limit(limit)
+        )
+    ).all()
+    return [
+        {
+            "id": c.id,
+            "journey_id": c.journey_id,
+            "channel": c.channel,
+            "lang": c.lang,
+            "status": c.status,
+            "outcome": c.outcome,
+            "started_at": c.started_at,
+            "duration_s": c.duration_s,
+            "caller_relation": c.caller_relation,
+            "patient_masked": mask_name(p.name if p else None),
+            "state": j.state if j else None,
+            "urgency": j.urgency if j else None,
+        }
+        for c, j, p in rows
+    ]
+
+
+@router.get("/calls/{call_id}")
+async def call_detail(call_id: str, db: AsyncSession = Depends(get_session)) -> dict:
+    call = await db.get(Call, call_id)
+    if not call or call.hospital_id != HOSPITAL_ID:
+        raise HTTPException(404, "call not found")
+    journey = await db.get(Journey, call.journey_id) if call.journey_id else None
+    patient = await db.get(Patient, journey.patient_id) if journey else None
+    events = (
+        await db.scalars(
+            select(JourneyEvent).where(JourneyEvent.call_id == call_id).order_by(JourneyEvent.seq)
+        )
+    ).all()
+    timings = (
+        await db.scalars(
+            select(TurnTiming).where(TurnTiming.call_id == call_id).order_by(TurnTiming.turn)
+        )
+    ).all()
+    escalation = await db.scalar(select(Escalation).where(Escalation.call_id == call_id))
+
+    transcript, tools = [], {}
+    for e in events:
+        p = e.payload
+        if e.type in ("turn.transcript", "turn.reply"):
+            transcript.append(
+                {
+                    "seq": e.seq,
+                    "ts": e.created_at,
+                    "speaker": "caller" if e.type == "turn.transcript" else "agent",
+                    "text": p.get("text", ""),
+                    "translation_en": p.get("translation_en"),
+                    "interrupted": p.get("interrupted", False),
+                    "sources": p.get("sources", []),
+                }
+            )
+        elif e.type == "tool.proposed":
+            tools[p["tool_call_id"]] = {
+                "tool_call_id": p["tool_call_id"],
+                "tool": p["tool"],
+                "args": p.get("args", {}),
+                "proposed_at": e.created_at,
+                "ok": None,
+                "ms": None,
+                "reason": None,
+                "result": None,
+            }
+        elif e.type == "tool.result":
+            t = tools.setdefault(
+                p["tool_call_id"],
+                {"tool_call_id": p["tool_call_id"], "tool": p["tool"], "args": {}},
+            )
+            t.update(
+                ok=p.get("ok"),
+                ms=p.get("ms"),
+                reason=p.get("reason"),
+                result=p.get("result"),
+                holding_line_played=p.get("holding_line_played"),
+            )
+    return {
+        "call": {
+            "id": call.id,
+            "channel": call.channel,
+            "lang": call.lang,
+            "room": call.room,
+            "status": call.status,
+            "outcome": call.outcome,
+            "started_at": call.started_at,
+            "duration_s": call.duration_s,
+            "caller_relation": call.caller_relation,
+        },
+        "journey": journey
+        and {
+            "id": journey.id,
+            "state": journey.state,
+            "urgency": journey.urgency,
+            "version": journey.version,
+            "summary": journey.summary,
+            "lang": journey.lang,
+        },
+        "patient": patient
+        and {
+            "id": patient.id,
+            "name_masked": mask_name(patient.name),
+            "phone_masked": mask_phone(patient.phone),
+            "age": age(patient.dob),
+            "gender": patient.gender,
+            "preferred_lang": patient.preferred_lang,
+        },
+        "transcript": transcript,
+        "tools": list(tools.values()),
+        "events": [
+            {
+                "seq": e.seq,
+                "type": e.type,
+                "actor": e.actor,
+                "channel": e.channel,
+                "ts": e.created_at,
+                "payload": e.payload,
+            }
+            for e in events
+        ],
+        "timings": [_timing(t) for t in timings],
+        "escalation": escalation and _escalation(escalation),
+    }
+
+
+def _timing(t: TurnTiming) -> dict:
+    return {
+        "call_id": t.call_id,
+        "turn": t.turn,
+        "end_of_turn_ms": t.end_of_turn_ms,
+        "transcript_ms": t.transcript_ms,
+        "safety_ms": t.safety_ms,
+        "llm_first_sentence_ms": t.llm_first_sentence_ms,
+        "filter_first_audio_ms": t.filter_first_audio_ms,
+        "total_ms": t.total_ms,
+        "budget_ms": t.budget_ms,
+    }
+
+
+def _escalation(e: Escalation) -> dict:
+    return {
+        "id": e.id,
+        "journey_id": e.journey_id,
+        "call_id": e.call_id,
+        "urgency": e.urgency,
+        "target": e.target,
+        "status": e.status,
+        "reason": e.reason,
+        "summary": e.summary,
+        "created_at": e.created_at,
+        "accepted_by": e.accepted_by,
+        "accepted_at": e.accepted_at,
+    }
+
+
+@router.get("/nurse-queue")
+async def nurse_queue(db: AsyncSession = Depends(get_session)) -> list[dict]:
+    rows = (
+        await db.scalars(
+            select(Escalation)
+            .where(Escalation.hospital_id == HOSPITAL_ID)
+            .order_by(Escalation.status != "open", Escalation.created_at.desc())
+        )
+    ).all()
+    return [_escalation(e) for e in rows]
+
+
+class AcceptBody(BaseModel):
+    staff: str = "nurse-on-duty"
+
+
+@router.post("/escalations/{esc_id}/accept")
+async def accept_escalation(
+    esc_id: str, body: AcceptBody, db: AsyncSession = Depends(get_session)
+) -> dict:
+    """Rule 3: a person confirms. Records who accepted (audit_log).
+
+    TODO(jiten): also join the nurse to the LiveKit room if the call is live.
+    """
+    e = await db.get(Escalation, esc_id)
+    if not e:
+        raise HTTPException(404)
+    e.status, e.accepted_by, e.accepted_at = "accepted", body.staff, datetime.now(IST)
+    db.add(
+        AuditLog(
+            hospital_id=HOSPITAL_ID,
+            actor=f"staff:{body.staff}",
+            action="escalation.accept",
+            target_type="escalation",
+            target_id=esc_id,
+        )
+    )
+    await db.commit()
+    return _escalation(e)
+
+
+@router.get("/callbacks")
+async def callbacks(db: AsyncSession = Depends(get_session)) -> list[dict]:
+    rows = (
+        await db.scalars(
+            select(CallbackTicket)
+            .where(CallbackTicket.hospital_id == HOSPITAL_ID)
+            .order_by(CallbackTicket.created_at.desc())
+        )
+    ).all()
+    return [
+        {
+            "id": c.id,
+            "journey_id": c.journey_id,
+            "call_id": c.call_id,
+            "reason": c.reason,
+            "details": c.details,
+            "status": c.status,
+            "due_at": c.due_at,
+            "created_at": c.created_at,
+        }
+        for c in rows
+    ]
+
+
+@router.get("/latency")
+async def latency(limit: int = 200, db: AsyncSession = Depends(get_session)) -> dict:
+    rows = (
+        await db.scalars(
+            select(TurnTiming)
+            .where(TurnTiming.hospital_id == HOSPITAL_ID)
+            .order_by(TurnTiming.created_at.desc(), TurnTiming.turn)
+            .limit(limit)
+        )
+    ).all()
+    totals = [r.total_ms for r in rows if r.total_ms is not None]
+    within = sum(1 for t in totals if t <= settings.latency_budget_ms)
+    return {
+        "target_ms": settings.latency_target_ms,
+        "budget_ms": settings.latency_budget_ms,
+        "p50_ms": _pct(totals, 0.5),
+        "p95_ms": _pct(totals, 0.95),
+        "within_budget_pct": round(100 * within / len(totals), 1) if totals else None,
+        "turns": [_timing(r) for r in rows],
+    }

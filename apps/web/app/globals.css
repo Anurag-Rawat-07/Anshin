@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 210 25% 97%;
+  --foreground: 222 30% 14%;
+  --card: 0 0% 100%;
+  --border: 214 22% 88%;
+  --muted: 212 25% 94%;
+  --muted-foreground: 215 14% 42%;
+  --primary: 174 72% 30%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 174 50% 94%;
+  --destructive: 0 72% 46%;
+  --warning: 38 92% 50%;
+  --success: 152 60% 34%;
+}
+
+body {
+  @apply bg-background text-foreground antialiased;
+}
+
+code {
+  @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em];
+}

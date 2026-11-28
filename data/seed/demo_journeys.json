@@ -1,0 +1,1581 @@
+[
+ {
+  "id": "jrn_lakshmi",
+  "patient_id": "pat_lakshmi",
+  "state": "ESCALATED",
+  "urgency": "HIGH",
+  "version": 8,
+  "summary": "Son booked BP check-up (Kannada). On visit day, patient reported chest pain -> duty nurse.",
+  "calls": [
+   {
+    "id": "call_ravi_books_bp",
+    "channel": "voice",
+    "lang": "kn",
+    "caller_patient_id": "pat_ravi",
+    "caller_relation": "son",
+    "started_minutes_ago": 1380,
+    "duration_s": 146,
+    "outcome": "booked",
+    "room": "anshin-demo-ravi"
+   },
+   {
+    "id": "call_lakshmi_chest",
+    "channel": "voice",
+    "lang": "kn",
+    "caller_patient_id": "pat_lakshmi",
+    "caller_relation": "self",
+    "started_minutes_ago": 38,
+    "duration_s": 71,
+    "outcome": "escalated",
+    "room": "anshin-demo-lakshmi"
+   }
+  ],
+  "appointments": [
+   {
+    "id": "appt_lakshmi_bp",
+    "practitioner_id": "prac_rao",
+    "day_offset": 0,
+    "time": "11:00",
+    "status": "booked",
+    "reason": "BP check-up",
+    "queue_token": 14
+   }
+  ],
+  "events": [
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 0,
+    "channel": "voice",
+    "actor": "system",
+    "type": "call.started",
+    "payload": {
+     "channel": "voice",
+     "lang": "kn",
+     "room": "anshin-demo-ravi",
+     "caller_masked": "R••• M••••• (son)"
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 4,
+    "channel": "voice",
+    "actor": "caller",
+    "type": "turn.transcript",
+    "payload": {
+     "turn": 1,
+     "text": "ನಮಸ್ಕಾರ, ನನ್ನ ಅಮ್ಮನಿಗೆ BP check-up ಬುಕ್ ಮಾಡಬೇಕು.",
+     "lang": "kn",
+     "final": true,
+     "translation_en": "Hello, I need to book a BP check-up for my mother."
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 5,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "tool.proposed",
+    "payload": {
+     "tool_call_id": "t1",
+     "tool": "lookup_patient",
+     "args": {
+      "caller": "known number"
+     }
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 5.14,
+    "channel": "voice",
+    "actor": "system",
+    "type": "tool.result",
+    "payload": {
+     "tool_call_id": "t1",
+     "tool": "lookup_patient",
+     "ok": true,
+     "ms": 140,
+     "result": {
+      "patient_id": "pat_lakshmi",
+      "display_name_masked": "L•••• M••••",
+      "relation": "son",
+      "can_book": true
+     },
+     "reason": null,
+     "holding_line_played": false
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 6,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "turn.reply",
+    "payload": {
+     "turn": 1,
+     "text": "ನಮಸ್ಕಾರ, ಅನ್ಶಿನ್ ಆಸ್ಪತ್ರೆ. ಈ ಕರೆ ರೆಕಾರ್ಡ್ ಆಗುತ್ತದೆ. ಅಮ್ಮನ ಜನ್ಮ ದಿನಾಂಕ ಹೇಳುತ್ತೀರಾ?",
+     "interrupted": false,
+     "sources": [],
+     "translation_en": "Hello, Anshin hospital. This call is recorded. Could you tell me your mother's date of birth?"
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 14,
+    "channel": "voice",
+    "actor": "caller",
+    "type": "turn.transcript",
+    "payload": {
+     "turn": 2,
+     "text": "ಹದಿನಾಲ್ಕು March, ಸಾವಿರದ ಒಂಬೈನೂರ ಅರವತ್ತೆರಡು.",
+     "lang": "kn",
+     "final": true,
+     "translation_en": "Fourteenth March, nineteen sixty-two."
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 15,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "tool.proposed",
+    "payload": {
+     "tool_call_id": "t2",
+     "tool": "verify_caller",
+     "args": {
+      "method": "dob",
+      "value": "1962-03-14",
+      "patient_id": "pat_lakshmi"
+     }
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 15.212,
+    "channel": "voice",
+    "actor": "system",
+    "type": "tool.result",
+    "payload": {
+     "tool_call_id": "t2",
+     "tool": "verify_caller",
+     "ok": true,
+     "ms": 212,
+     "result": {
+      "verified": true
+     },
+     "reason": null,
+     "holding_line_played": false
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 15.3,
+    "channel": "voice",
+    "actor": "system",
+    "type": "journey.state_changed",
+    "payload": {
+     "from": "VERIFY_CALLER",
+     "to": "COLLECT_DETAILS",
+     "version": 2,
+     "actor": "system",
+     "reason": "verify_caller succeeded"
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 16,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "turn.reply",
+    "payload": {
+     "turn": 2,
+     "text": "ಧನ್ಯವಾದ. ಯಾವ ದಿನ ಬರಲು ಅನುಕೂಲ?",
+     "interrupted": false,
+     "sources": [],
+     "translation_en": "Thank you. Which day suits you?"
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 22,
+    "channel": "voice",
+    "actor": "caller",
+    "type": "turn.transcript",
+    "payload": {
+     "turn": 3,
+     "text": "ನಾಳೆ morning ಆದರೆ ಒಳ್ಳೆಯದು.",
+     "lang": "kn",
+     "final": true,
+     "translation_en": "Tomorrow morning would be good."
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 23,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "tool.proposed",
+    "payload": {
+     "tool_call_id": "t3",
+     "tool": "check_slots",
+     "args": {
+      "department": "General Medicine",
+      "date_from": "+1d",
+      "part_of_day": "morning"
+     }
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 23.84,
+    "channel": "voice",
+    "actor": "system",
+    "type": "tool.result",
+    "payload": {
+     "tool_call_id": "t3",
+     "tool": "check_slots",
+     "ok": true,
+     "ms": 840,
+     "result": {
+      "options": [
+       {
+        "slot_id": "slot_prac_rao_+1_1100",
+        "label_spoken": "ನಾಳೆ ಬೆಳಿಗ್ಗೆ 11"
+       },
+       {
+        "slot_id": "slot_prac_rao_+1_1130",
+        "label_spoken": "ನಾಳೆ 11:30"
+       }
+      ]
+     },
+     "reason": null,
+     "holding_line_played": true
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 23.7,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "turn.reply",
+    "payload": {
+     "turn": 3,
+     "text": "ಡಾಕ್ಟರ್ ಸಮಯ ನೋಡುತ್ತಿದ್ದೇನೆ.",
+     "interrupted": false,
+     "sources": [],
+     "translation_en": "Checking the doctor's timings."
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 23.9,
+    "channel": "voice",
+    "actor": "system",
+    "type": "journey.state_changed",
+    "payload": {
+     "from": "COLLECT_DETAILS",
+     "to": "OFFER_AND_BOOK",
+     "version": 3,
+     "actor": "system",
+     "reason": "check_slots succeeded"
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 25,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "turn.reply",
+    "payload": {
+     "turn": 3,
+     "text": "ನಾಳೆ ಬೆಳಿಗ್ಗೆ 11ಕ್ಕೆ ಅಥವಾ 11:30ಕ್ಕೆ Dr. Ananya Rao ಸಿಗುತ್ತಾರೆ. ಯಾವುದು ಬೇಕು?",
+     "interrupted": false,
+     "sources": [],
+     "translation_en": "Dr. Ananya Rao is available tomorrow at 11 or 11:30. Which would you like?"
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 31,
+    "channel": "voice",
+    "actor": "caller",
+    "type": "turn.transcript",
+    "payload": {
+     "turn": 4,
+     "text": "11 ಗಂಟೆ ಓಕೆ.",
+     "lang": "kn",
+     "final": true,
+     "translation_en": "11 o'clock is fine."
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 32,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "tool.proposed",
+    "payload": {
+     "tool_call_id": "t4",
+     "tool": "book_slot",
+     "args": {
+      "patient_id": "pat_lakshmi",
+      "slot_id": "slot_prac_rao_+1_1100"
+     }
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 32.39,
+    "channel": "voice",
+    "actor": "system",
+    "type": "tool.result",
+    "payload": {
+     "tool_call_id": "t4",
+     "tool": "book_slot",
+     "ok": true,
+     "ms": 390,
+     "result": {
+      "appointment_id": "appt_lakshmi_bp",
+      "start": "+1d 11:00",
+      "practitioner": "Dr. Ananya Rao"
+     },
+     "reason": null,
+     "holding_line_played": false
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 32.5,
+    "channel": "voice",
+    "actor": "system",
+    "type": "journey.state_changed",
+    "payload": {
+     "from": "OFFER_AND_BOOK",
+     "to": "CONFIRM_WHATSAPP",
+     "version": 4,
+     "actor": "system",
+     "reason": "book_slot succeeded"
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 33,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "turn.reply",
+    "payload": {
+     "turn": 4,
+     "text": "ಬುಕ್ ಆಗಿದೆ: ನಾಳೆ ಬೆಳಿಗ್ಗೆ 11ಕ್ಕೆ Dr. Ananya Rao. ತಯಾರಿ ಸೂಚನೆಗಳು WhatsApp ನಲ್ಲಿ ಬರುತ್ತವೆ.",
+     "interrupted": false,
+     "sources": [
+      "kn/bp_checkup_prep"
+     ],
+     "translation_en": "Booked: tomorrow 11 am with Dr. Ananya Rao. Preparation instructions will come on WhatsApp."
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 34,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "tool.proposed",
+    "payload": {
+     "tool_call_id": "t5",
+     "tool": "send_confirmation",
+     "args": {
+      "template": "booking_confirmed",
+      "appointment_id": "appt_lakshmi_bp"
+     }
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 34.095,
+    "channel": "voice",
+    "actor": "system",
+    "type": "tool.result",
+    "payload": {
+     "tool_call_id": "t5",
+     "tool": "send_confirmation",
+     "ok": true,
+     "ms": 95,
+     "result": {
+      "outbox_id": "obx_lakshmi_confirm",
+      "channel": "whatsapp"
+     },
+     "reason": null,
+     "holding_line_played": false
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 34.2,
+    "channel": "voice",
+    "actor": "system",
+    "type": "journey.state_changed",
+    "payload": {
+     "from": "CONFIRM_WHATSAPP",
+     "to": "REMIND_RESCHEDULE",
+     "version": 5,
+     "actor": "system",
+     "reason": "send_confirmation succeeded"
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 35,
+    "channel": "voice",
+    "actor": "system",
+    "type": "outbox.sent",
+    "payload": {
+     "outbox_id": "obx_lakshmi_confirm",
+     "channel": "whatsapp",
+     "status": "sent",
+     "fallback_of": null
+    }
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "t": 146,
+    "channel": "voice",
+    "actor": "system",
+    "type": "call.ended",
+    "payload": {
+     "duration_s": 146,
+     "outcome": "booked"
+    }
+   },
+   {
+    "call_id": null,
+    "minutes_ago": 120,
+    "channel": "whatsapp",
+    "actor": "system",
+    "type": "journey.state_changed",
+    "payload": {
+     "from": "REMIND_RESCHEDULE",
+     "to": "QUEUE_VISIT_DAY",
+     "version": 6,
+     "actor": "system",
+     "reason": "visit day"
+    }
+   },
+   {
+    "call_id": null,
+    "minutes_ago": 120,
+    "channel": "whatsapp",
+    "actor": "agent",
+    "type": "whatsapp.message",
+    "payload": {
+     "direction": "out",
+     "thread": "••••5567",
+     "body": "ಇಂದು 11:00 Dr. Ananya Rao. ನಿಮ್ಮ ಟೋಕನ್ 14. 9:50ಕ್ಕೆ ಮನೆಯಿಂದ ಹೊರಡಿ.",
+     "status": "read"
+    }
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "t": 0,
+    "channel": "voice",
+    "actor": "system",
+    "type": "call.started",
+    "payload": {
+     "channel": "voice",
+     "lang": "kn",
+     "room": "anshin-demo-lakshmi",
+     "caller_masked": "L•••• M•••• (self)"
+    }
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "t": 3,
+    "channel": "voice",
+    "actor": "caller",
+    "type": "turn.transcript",
+    "payload": {
+     "turn": 1,
+     "text": "ನಮಸ್ಕಾರ, ನನ್ನ token ಎಷ್ಟು ಹೊತ್ತಿಗೆ ಬರುತ್ತೆ?",
+     "lang": "kn",
+     "final": true,
+     "translation_en": "Hello, when will my token come up?"
+    }
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "t": 4,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "tool.proposed",
+    "payload": {
+     "tool_call_id": "t6",
+     "tool": "verify_caller",
+     "args": {
+      "method": "dob",
+      "value": "1962-03-14",
+      "patient_id": "pat_lakshmi"
+     }
+    }
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "t": 4.18,
+    "channel": "voice",
+    "actor": "system",
+    "type": "tool.result",
+    "payload": {
+     "tool_call_id": "t6",
+     "tool": "verify_caller",
+     "ok": true,
+     "ms": 180,
+     "result": {
+      "verified": true
+     },
+     "reason": null,
+     "holding_line_played": false
+    }
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "t": 5,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "tool.proposed",
+    "payload": {
+     "tool_call_id": "t7",
+     "tool": "queue_status",
+     "args": {
+      "appointment_id": "appt_lakshmi_bp"
+     }
+    }
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "t": 5.12,
+    "channel": "voice",
+    "actor": "system",
+    "type": "tool.result",
+    "payload": {
+     "tool_call_id": "t7",
+     "tool": "queue_status",
+     "ok": true,
+     "ms": 120,
+     "result": {
+      "token": 14,
+      "now_serving": 9,
+      "ahead": 5,
+      "leave_by": "09:50"
+     },
+     "reason": null,
+     "holding_line_played": false
+    }
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "t": 6,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "turn.reply",
+    "payload": {
+     "turn": 1,
+     "text": "ನಿಮ್ಮ ಟೋಕನ್ 14. ಈಗ 9 ನಡೀತಿದೆ, ನಿಮ್ಮ ಮುಂದೆ 5 ಜನ ಇದ್ದಾರೆ.",
+     "interrupted": false,
+     "sources": [],
+     "translation_en": "Your token is 14. Number 9 is being served now; 5 people are ahead of you."
+    }
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "t": 14,
+    "channel": "voice",
+    "actor": "caller",
+    "type": "turn.transcript",
+    "payload": {
+     "turn": 2,
+     "text": "ಸರಿ. ಆದರೆ ಬೆಳಿಗ್ಗೆಯಿಂದ ಸ್ವಲ್ಪ ಎದೆ ನೋವು ಇದೆ, ಉಸಿರಾಟದ ತೊಂದರೆ ಕೂಡ.",
+     "lang": "kn",
+     "final": true,
+     "translation_en": "Okay. But since morning I have some chest pain, and difficulty breathing too."
+    }
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "t": 14.2,
+    "channel": "voice",
+    "actor": "system",
+    "type": "urgency.changed",
+    "payload": {
+     "from": "LOW",
+     "to": "HIGH",
+     "reason": "chest pain + breathing difficulty",
+     "signals": [
+      {
+       "source": "keyword",
+       "urgency": "HIGH",
+       "detail": "ಎದೆ ನೋವು",
+       "lang": "kn"
+      },
+      {
+       "source": "keyword",
+       "urgency": "HIGH",
+       "detail": "ಉಸಿರಾಟದ ತೊಂದರೆ",
+       "lang": "kn"
+      },
+      {
+       "source": "classifier",
+       "urgency": "HIGH",
+       "detail": "indicbert p=0.93",
+       "lang": "kn"
+      }
+     ]
+    }
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "t": 14.4,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "turn.reply",
+    "payload": {
+     "turn": 2,
+     "text": "ನಿಮ್ಮ ಟೋಕನ್ ಬರಲು ಸುಮಾರು",
+     "interrupted": true,
+     "sources": [],
+     "translation_en": "Your token should come in about"
+    }
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "t": 14.5,
+    "channel": "voice",
+    "actor": "system",
+    "type": "journey.state_changed",
+    "payload": {
+     "from": "QUEUE_VISIT_DAY",
+     "to": "ESCALATED",
+     "version": 8,
+     "actor": "system",
+     "reason": "urgency HIGH"
+    }
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "t": 14.6,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "tool.proposed",
+    "payload": {
+     "tool_call_id": "t8",
+     "tool": "escalate",
+     "args": {
+      "target": "duty_nurse",
+      "reason": "chest pain, breathing difficulty"
+     }
+    }
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "t": 14.76,
+    "channel": "voice",
+    "actor": "system",
+    "type": "tool.result",
+    "payload": {
+     "tool_call_id": "t8",
+     "tool": "escalate",
+     "ok": true,
+     "ms": 160,
+     "result": {
+      "escalation_id": "esc_lakshmi"
+     },
+     "reason": null,
+     "holding_line_played": false
+    }
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "t": 15,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "turn.reply",
+    "payload": {
+     "turn": 3,
+     "text": "ಈಗಲೇ ನಿಮ್ಮನ್ನು ಡ್ಯೂಟಿ ನರ್ಸ್‌ಗೆ ಸಂಪರ್ಕಿಸುತ್ತಿದ್ದೇನೆ. ದಯವಿಟ್ಟು ಲೈನ್‌ನಲ್ಲಿರಿ.",
+     "interrupted": false,
+     "sources": [],
+     "translation_en": "I'm connecting you to the duty nurse right now. Please stay on the line."
+    }
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "t": 15.2,
+    "channel": "voice",
+    "actor": "system",
+    "type": "escalation.created",
+    "payload": {
+     "escalation_id": "esc_lakshmi",
+     "urgency": "HIGH",
+     "target": "duty_nurse",
+     "summary": "64 F, Kannada. Reports chest pain since morning and difficulty breathing. Visit today 11:00 with Dr. Ananya Rao (BP check-up). Booked by son."
+    }
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "t": 71,
+    "channel": "voice",
+    "actor": "system",
+    "type": "call.ended",
+    "payload": {
+     "duration_s": 71,
+     "outcome": "escalated"
+    }
+   }
+  ],
+  "timings": [
+   {
+    "call_id": "call_ravi_books_bp",
+    "turn": 1,
+    "end_of_turn_ms": 210,
+    "transcript_ms": 260,
+    "safety_ms": 22,
+    "llm_first_sentence_ms": 520,
+    "filter_first_audio_ms": 140,
+    "total_ms": 1152,
+    "budget_ms": 1500
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "turn": 2,
+    "end_of_turn_ms": 190,
+    "transcript_ms": 240,
+    "safety_ms": 18,
+    "llm_first_sentence_ms": 480,
+    "filter_first_audio_ms": 130,
+    "total_ms": 1058,
+    "budget_ms": 1500
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "turn": 3,
+    "end_of_turn_ms": 220,
+    "transcript_ms": 280,
+    "safety_ms": 25,
+    "llm_first_sentence_ms": 610,
+    "filter_first_audio_ms": 150,
+    "total_ms": 1285,
+    "budget_ms": 1500
+   },
+   {
+    "call_id": "call_ravi_books_bp",
+    "turn": 4,
+    "end_of_turn_ms": 200,
+    "transcript_ms": 250,
+    "safety_ms": 20,
+    "llm_first_sentence_ms": 560,
+    "filter_first_audio_ms": 140,
+    "total_ms": 1170,
+    "budget_ms": 1500
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "turn": 1,
+    "end_of_turn_ms": 180,
+    "transcript_ms": 270,
+    "safety_ms": 21,
+    "llm_first_sentence_ms": 540,
+    "filter_first_audio_ms": 150,
+    "total_ms": 1161,
+    "budget_ms": 1500
+   },
+   {
+    "call_id": "call_lakshmi_chest",
+    "turn": 2,
+    "end_of_turn_ms": 170,
+    "transcript_ms": 230,
+    "safety_ms": 35,
+    "llm_first_sentence_ms": 0,
+    "filter_first_audio_ms": 120,
+    "total_ms": 555,
+    "budget_ms": 1500
+   }
+  ],
+  "escalation": {
+   "id": "esc_lakshmi",
+   "call_id": "call_lakshmi_chest",
+   "urgency": "HIGH",
+   "target": "duty_nurse",
+   "status": "open",
+   "reason": "chest pain + breathing difficulty (keywords: ಎದೆ ನೋವು, ಉಸಿರಾಟದ ತೊಂದರೆ)",
+   "summary": {
+    "patient_label": "L•••• M••••, 64 F",
+    "caller_relation": "self",
+    "lang": "kn",
+    "urgency": "HIGH",
+    "reason": "Chest pain since morning, difficulty breathing",
+    "what_was_happening": "Asking about token for today's 11:00 BP check-up with Dr. Ananya Rao",
+    "last_utterances": [
+     "ನಮಸ್ಕಾರ, ನನ್ನ token ಎಷ್ಟು ಹೊತ್ತಿಗೆ ಬರುತ್ತೆ?",
+     "ಸರಿ. ಆದರೆ ಬೆಳಿಗ್ಗೆಯಿಂದ ಸ್ವಲ್ಪ ಎದೆ ನೋವು ಇದೆ, ಉಸಿರಾಟದ ತೊಂದರೆ ಕೂಡ."
+    ]
+   },
+   "minutes_ago": 37
+  },
+  "whatsapp": [
+   {
+    "thread_patient_id": "pat_ravi",
+    "direction": "out",
+    "minutes_ago": 1375,
+    "status": "read",
+    "body": "✅ ಬುಕ್ ಆಗಿದೆ: ಲಕ್ಷ್ಮಿ ಮೂರ್ತಿ, ನಾಳೆ 11:00, Dr. Ananya Rao (General Medicine).\nತಯಾರಿ: ಭೇಟಿಗೆ 30 ನಿಮಿಷ ಮೊದಲು ಟೀ/ಕಾಫಿ ಬೇಡ. ಔಷಧಿ ಚೀಟಿ ತನ್ನಿ.\nಬದಲಾಯಿಸಲು 'RESCHEDULE' ಎಂದು ಉತ್ತರಿಸಿ."
+   },
+   {
+    "thread_patient_id": "pat_lakshmi",
+    "direction": "out",
+    "minutes_ago": 120,
+    "status": "read",
+    "body": "ಇಂದು 11:00 Dr. Ananya Rao. ನಿಮ್ಮ ಟೋಕನ್ 14. 9:50ಕ್ಕೆ ಮನೆಯಿಂದ ಹೊರಡಿ."
+   }
+  ],
+  "callbacks": [],
+  "lang": "kn"
+ },
+ {
+  "id": "jrn_farhan",
+  "patient_id": "pat_farhan",
+  "state": "REMIND_RESCHEDULE",
+  "urgency": "LOW",
+  "version": 7,
+  "summary": "Hindi caller moved diabetes follow-up; WhatsApp failed, SMS fallback delivered.",
+  "calls": [
+   {
+    "id": "call_farhan_reschedule",
+    "channel": "voice",
+    "lang": "hi",
+    "caller_patient_id": "pat_farhan",
+    "caller_relation": "self",
+    "started_minutes_ago": 190,
+    "duration_s": 98,
+    "outcome": "rescheduled",
+    "room": "anshin-demo-farhan"
+   }
+  ],
+  "appointments": [
+   {
+    "id": "appt_farhan_dm",
+    "practitioner_id": "prac_iyer",
+    "day_offset": 2,
+    "time": "09:30",
+    "status": "booked",
+    "reason": "Diabetes follow-up",
+    "queue_token": 6
+   }
+  ],
+  "events": [
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 0,
+    "channel": "voice",
+    "actor": "system",
+    "type": "call.started",
+    "payload": {
+     "channel": "voice",
+     "lang": "hi",
+     "room": "anshin-demo-farhan",
+     "caller_masked": "F••••• S•••••"
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 3,
+    "channel": "voice",
+    "actor": "caller",
+    "type": "turn.transcript",
+    "payload": {
+     "turn": 1,
+     "text": "नमस्ते, मुझे आज का appointment बदलना है।",
+     "lang": "hi",
+     "final": true,
+     "translation_en": "Hello, I need to change today's appointment."
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 4,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "tool.proposed",
+    "payload": {
+     "tool_call_id": "t1",
+     "tool": "verify_caller",
+     "args": {
+      "method": "dob",
+      "value": "1981-11-23",
+      "patient_id": "pat_farhan"
+     }
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 4.19,
+    "channel": "voice",
+    "actor": "system",
+    "type": "tool.result",
+    "payload": {
+     "tool_call_id": "t1",
+     "tool": "verify_caller",
+     "ok": true,
+     "ms": 190,
+     "result": {
+      "verified": true
+     },
+     "reason": null,
+     "holding_line_played": false
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 5,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "turn.reply",
+    "payload": {
+     "turn": 1,
+     "text": "ज़रूर। आप किस दिन आ सकते हैं?",
+     "interrupted": false,
+     "sources": [],
+     "translation_en": "Sure. Which day can you come?"
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 11,
+    "channel": "voice",
+    "actor": "caller",
+    "type": "turn.transcript",
+    "payload": {
+     "turn": 2,
+     "text": "परसों सुबह।",
+     "lang": "hi",
+     "final": true,
+     "translation_en": "Day after tomorrow, morning."
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 12,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "tool.proposed",
+    "payload": {
+     "tool_call_id": "t2",
+     "tool": "check_slots",
+     "args": {
+      "practitioner_id": "prac_iyer",
+      "date_from": "+2d",
+      "part_of_day": "morning"
+     }
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 12.31,
+    "channel": "voice",
+    "actor": "system",
+    "type": "tool.result",
+    "payload": {
+     "tool_call_id": "t2",
+     "tool": "check_slots",
+     "ok": true,
+     "ms": 310,
+     "result": {
+      "options": [
+       {
+        "slot_id": "slot_prac_iyer_+2_0930",
+        "label_spoken": "परसों सुबह 9:30"
+       }
+      ]
+     },
+     "reason": null,
+     "holding_line_played": false
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 13,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "turn.reply",
+    "payload": {
+     "turn": 2,
+     "text": "परसों सुबह 9:30 बजे Dr. Meera Iyer के साथ समय है। ठीक है?",
+     "interrupted": false,
+     "sources": [],
+     "translation_en": "Day after tomorrow at 9:30 am with Dr. Meera Iyer. Is that okay?"
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 18,
+    "channel": "voice",
+    "actor": "caller",
+    "type": "turn.transcript",
+    "payload": {
+     "turn": 3,
+     "text": "हाँ ठीक है।",
+     "lang": "hi",
+     "final": true,
+     "translation_en": "Yes, that's fine."
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 19,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "tool.proposed",
+    "payload": {
+     "tool_call_id": "t3",
+     "tool": "reschedule",
+     "args": {
+      "patient_id": "pat_farhan",
+      "appointment_id": "appt_farhan_dm",
+      "new_slot_id": "slot_prac_iyer_+2_0930"
+     }
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 19.42,
+    "channel": "voice",
+    "actor": "system",
+    "type": "tool.result",
+    "payload": {
+     "tool_call_id": "t3",
+     "tool": "reschedule",
+     "ok": true,
+     "ms": 420,
+     "result": {
+      "appointment_id": "appt_farhan_dm",
+      "start": "+2d 09:30"
+     },
+     "reason": null,
+     "holding_line_played": false
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 19.5,
+    "channel": "voice",
+    "actor": "system",
+    "type": "journey.state_changed",
+    "payload": {
+     "from": "REMIND_RESCHEDULE",
+     "to": "CONFIRM_WHATSAPP",
+     "version": 5,
+     "actor": "system",
+     "reason": "reschedule succeeded"
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 20,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "turn.reply",
+    "payload": {
+     "turn": 3,
+     "text": "हो गया। पुष्टि WhatsApp पर आएगी।",
+     "interrupted": false,
+     "sources": [],
+     "translation_en": "Done. The confirmation will come on WhatsApp."
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 21,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "tool.proposed",
+    "payload": {
+     "tool_call_id": "t4",
+     "tool": "send_confirmation",
+     "args": {
+      "template": "booking_confirmed",
+      "appointment_id": "appt_farhan_dm"
+     }
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 21.088,
+    "channel": "voice",
+    "actor": "system",
+    "type": "tool.result",
+    "payload": {
+     "tool_call_id": "t4",
+     "tool": "send_confirmation",
+     "ok": true,
+     "ms": 88,
+     "result": {
+      "outbox_id": "obx_farhan_wa",
+      "channel": "whatsapp"
+     },
+     "reason": null,
+     "holding_line_played": false
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 21.2,
+    "channel": "voice",
+    "actor": "system",
+    "type": "journey.state_changed",
+    "payload": {
+     "from": "CONFIRM_WHATSAPP",
+     "to": "REMIND_RESCHEDULE",
+     "version": 6,
+     "actor": "system",
+     "reason": "send_confirmation succeeded"
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 51,
+    "channel": "voice",
+    "actor": "system",
+    "type": "outbox.sent",
+    "payload": {
+     "outbox_id": "obx_farhan_wa",
+     "channel": "whatsapp",
+     "status": "failed",
+     "fallback_of": null
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 52,
+    "channel": "voice",
+    "actor": "system",
+    "type": "outbox.sent",
+    "payload": {
+     "outbox_id": "obx_farhan_sms",
+     "channel": "sms",
+     "status": "sent",
+     "fallback_of": "obx_farhan_wa"
+    }
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "t": 98,
+    "channel": "voice",
+    "actor": "system",
+    "type": "call.ended",
+    "payload": {
+     "duration_s": 98,
+     "outcome": "rescheduled"
+    }
+   }
+  ],
+  "timings": [
+   {
+    "call_id": "call_farhan_reschedule",
+    "turn": 1,
+    "end_of_turn_ms": 230,
+    "transcript_ms": 290,
+    "safety_ms": 24,
+    "llm_first_sentence_ms": 650,
+    "filter_first_audio_ms": 160,
+    "total_ms": 1354,
+    "budget_ms": 1500
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "turn": 2,
+    "end_of_turn_ms": 210,
+    "transcript_ms": 260,
+    "safety_ms": 19,
+    "llm_first_sentence_ms": 590,
+    "filter_first_audio_ms": 150,
+    "total_ms": 1229,
+    "budget_ms": 1500
+   },
+   {
+    "call_id": "call_farhan_reschedule",
+    "turn": 3,
+    "end_of_turn_ms": 260,
+    "transcript_ms": 340,
+    "safety_ms": 30,
+    "llm_first_sentence_ms": 820,
+    "filter_first_audio_ms": 170,
+    "total_ms": 1620,
+    "budget_ms": 1500
+   }
+  ],
+  "escalation": null,
+  "whatsapp": [
+   {
+    "thread_patient_id": "pat_farhan",
+    "direction": "out",
+    "minutes_ago": 188,
+    "status": "failed",
+    "body": "✅ अपॉइंटमेंट बदला गया: परसों 9:30, Dr. Meera Iyer (Diabetology)."
+   }
+  ],
+  "sms": [
+   {
+    "patient_id": "pat_farhan",
+    "minutes_ago": 188,
+    "body": "Anshin: Appointment moved to day-after 9:30 AM, Dr. Meera Iyer. Reply R to reschedule."
+   }
+  ],
+  "callbacks": [],
+  "lang": "hi"
+ },
+ {
+  "id": "jrn_asha",
+  "patient_id": "pat_asha",
+  "state": "OFFER_AND_BOOK",
+  "urgency": "LOW",
+  "version": 3,
+  "summary": "Booking system failed twice: details kept, callback created, booking NOT confirmed.",
+  "calls": [
+   {
+    "id": "call_asha_fhir_down",
+    "channel": "voice",
+    "lang": "en",
+    "caller_patient_id": "pat_asha",
+    "caller_relation": "self",
+    "started_minutes_ago": 75,
+    "duration_s": 84,
+    "outcome": "callback",
+    "room": "anshin-demo-asha"
+   }
+  ],
+  "appointments": [],
+  "events": [
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 0,
+    "channel": "voice",
+    "actor": "system",
+    "type": "call.started",
+    "payload": {
+     "channel": "voice",
+     "lang": "en",
+     "room": "anshin-demo-asha",
+     "caller_masked": "A••• V••••"
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 3,
+    "channel": "voice",
+    "actor": "caller",
+    "type": "turn.transcript",
+    "payload": {
+     "turn": 1,
+     "text": "Hi, I'd like to see a cardiologist this week.",
+     "lang": "en",
+     "final": true,
+     "translation_en": "Hi, I'd like to see a cardiologist this week."
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 4,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "tool.proposed",
+    "payload": {
+     "tool_call_id": "t1",
+     "tool": "verify_caller",
+     "args": {
+      "method": "otp",
+      "value": "481920"
+     }
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 4.23,
+    "channel": "voice",
+    "actor": "system",
+    "type": "tool.result",
+    "payload": {
+     "tool_call_id": "t1",
+     "tool": "verify_caller",
+     "ok": true,
+     "ms": 230,
+     "result": {
+      "verified": true
+     },
+     "reason": null,
+     "holding_line_played": false
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 4.3,
+    "channel": "voice",
+    "actor": "system",
+    "type": "journey.state_changed",
+    "payload": {
+     "from": "VERIFY_CALLER",
+     "to": "COLLECT_DETAILS",
+     "version": 2,
+     "actor": "system",
+     "reason": "verify_caller succeeded"
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 9,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "tool.proposed",
+    "payload": {
+     "tool_call_id": "t2",
+     "tool": "check_slots",
+     "args": {
+      "department": "Cardiology",
+      "date_from": "+1d"
+     }
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 9.35,
+    "channel": "voice",
+    "actor": "system",
+    "type": "tool.result",
+    "payload": {
+     "tool_call_id": "t2",
+     "tool": "check_slots",
+     "ok": true,
+     "ms": 350,
+     "result": {
+      "options": [
+       {
+        "slot_id": "slot_prac_patil_+1_1030",
+        "label_spoken": "tomorrow 10:30"
+       }
+      ]
+     },
+     "reason": null,
+     "holding_line_played": false
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 9.4,
+    "channel": "voice",
+    "actor": "system",
+    "type": "journey.state_changed",
+    "payload": {
+     "from": "COLLECT_DETAILS",
+     "to": "OFFER_AND_BOOK",
+     "version": 3,
+     "actor": "system",
+     "reason": "check_slots succeeded"
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 10,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "turn.reply",
+    "payload": {
+     "turn": 1,
+     "text": "Dr. Suresh Patil can see you tomorrow at 10:30. Shall I book it?",
+     "interrupted": false,
+     "sources": [],
+     "translation_en": "Dr. Suresh Patil can see you tomorrow at 10:30. Shall I book it?"
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 15,
+    "channel": "voice",
+    "actor": "caller",
+    "type": "turn.transcript",
+    "payload": {
+     "turn": 2,
+     "text": "Yes please.",
+     "lang": "en",
+     "final": true,
+     "translation_en": "Yes please."
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 16,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "tool.proposed",
+    "payload": {
+     "tool_call_id": "t3",
+     "tool": "book_slot",
+     "args": {
+      "patient_id": "pat_asha",
+      "slot_id": "slot_prac_patil_+1_1030"
+     }
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 18.0,
+    "channel": "voice",
+    "actor": "system",
+    "type": "tool.result",
+    "payload": {
+     "tool_call_id": "t3",
+     "tool": "book_slot",
+     "ok": false,
+     "ms": 2000,
+     "result": null,
+     "reason": "FHIR Appointment timed out (attempt 1)",
+     "holding_line_played": true
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 16.7,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "turn.reply",
+    "payload": {
+     "turn": 2,
+     "text": "Booking that for you, one moment.",
+     "interrupted": false,
+     "sources": [],
+     "translation_en": "Booking that for you, one moment."
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 18.2,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "tool.proposed",
+    "payload": {
+     "tool_call_id": "t4",
+     "tool": "book_slot",
+     "args": {
+      "patient_id": "pat_asha",
+      "slot_id": "slot_prac_patil_+1_1030"
+     }
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 20.2,
+    "channel": "voice",
+    "actor": "system",
+    "type": "tool.result",
+    "payload": {
+     "tool_call_id": "t4",
+     "tool": "book_slot",
+     "ok": false,
+     "ms": 2000,
+     "result": null,
+     "reason": "FHIR Appointment timed out (attempt 2): callback, never confirm",
+     "holding_line_played": false
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 20.3,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "tool.proposed",
+    "payload": {
+     "tool_call_id": "t5",
+     "tool": "create_callback",
+     "args": {
+      "reason": "booking system unavailable",
+      "details": "Cardiology, Dr. Patil, tomorrow 10:30 requested"
+     }
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 20.36,
+    "channel": "voice",
+    "actor": "system",
+    "type": "tool.result",
+    "payload": {
+     "tool_call_id": "t5",
+     "tool": "create_callback",
+     "ok": true,
+     "ms": 60,
+     "result": {
+      "ticket_id": "cb_asha",
+      "within_minutes": 60
+     },
+     "reason": null,
+     "holding_line_played": false
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 21,
+    "channel": "voice",
+    "actor": "agent",
+    "type": "turn.reply",
+    "payload": {
+     "turn": 3,
+     "text": "I couldn't complete the booking right now. The front desk will call you back within the hour.",
+     "interrupted": false,
+     "sources": [],
+     "translation_en": "I couldn't complete the booking right now. The front desk will call you back within the hour."
+    }
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "t": 84,
+    "channel": "voice",
+    "actor": "system",
+    "type": "call.ended",
+    "payload": {
+     "duration_s": 84,
+     "outcome": "callback"
+    }
+   }
+  ],
+  "timings": [
+   {
+    "call_id": "call_asha_fhir_down",
+    "turn": 1,
+    "end_of_turn_ms": 200,
+    "transcript_ms": 240,
+    "safety_ms": 21,
+    "llm_first_sentence_ms": 610,
+    "filter_first_audio_ms": 140,
+    "total_ms": 1211,
+    "budget_ms": 1500
+   },
+   {
+    "call_id": "call_asha_fhir_down",
+    "turn": 2,
+    "end_of_turn_ms": 240,
+    "transcript_ms": 300,
+    "safety_ms": 26,
+    "llm_first_sentence_ms": 900,
+    "filter_first_audio_ms": 160,
+    "total_ms": 1626,
+    "budget_ms": 1500
+   }
+  ],
+  "escalation": null,
+  "whatsapp": [],
+  "callbacks": [
+   {
+    "id": "cb_asha",
+    "call_id": "call_asha_fhir_down",
+    "reason": "booking system unavailable",
+    "details": "Cardiology, Dr. Suresh Patil, tomorrow 10:30 requested. Not confirmed.",
+    "status": "open",
+    "within_minutes": 60,
+    "minutes_ago": 74
+   }
+  ],
+  "lang": "en"
+ }
+]

@@ -1,0 +1,193 @@
+# Anshin: one command, no .env required.
+#   docker compose up --build   ->  http://localhost:3000
+name: anshin
+
+x-env: &default-env
+  env_file:
+    - path: .env
+      required: false
+
+x-py-env: &py-env
+  LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  OPENAI_COMPATIBLE_BASE_URL: ${OPENAI_COMPATIBLE_BASE_URL:-}
+  OPENAI_COMPATIBLE_API_KEY: ${OPENAI_COMPATIBLE_API_KEY:-}
+  LLM_MODEL: ${LLM_MODEL:-gemini-2.0-flash}
+  SPEECH_URL: ${SPEECH_URL:-http://speech:8001}
+  WHISPER_MODEL: ${WHISPER_MODEL:-small}
+  WHISPER_FALLBACK_MODEL: ${WHISPER_FALLBACK_MODEL:-tiny}
+  WHISPER_MODEL_KN: ${WHISPER_MODEL_KN:-vasista22/whisper-kannada-small}
+  WHISPER_FALLBACK_MODEL_KN: ${WHISPER_FALLBACK_MODEL_KN:-vasista22/whisper-kannada-tiny}
+  TTS_ENGINE: ${TTS_ENGINE:-mms}
+  WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+  WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+  LIVEKIT_URL: ${LIVEKIT_URL:-ws://livekit:7880}
+  LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
+  LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-secret}
+  DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://anshin:anshin@postgres:5432/anshin}
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+  FHIR_BASE_URL: ${FHIR_BASE_URL:-http://api:8000/mock/fhir}
+  ABHA_BASE_URL: ${ABHA_BASE_URL:-http://api:8000/mock/abha}
+  SAFETY_URL: ${SAFETY_URL:-http://safety:8100}
+  ENABLE_EMOTION2VEC: ${ENABLE_EMOTION2VEC:-false}
+  STT_TIMEOUT_MS: ${STT_TIMEOUT_MS:-800}
+  LLM_FIRST_TOKEN_TIMEOUT_MS: ${LLM_FIRST_TOKEN_TIMEOUT_MS:-1200}
+  SLOW_TOOL_HOLDING_LINE_MS: ${SLOW_TOOL_HOLDING_LINE_MS:-700}
+  DATA_DIR: /data
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: anshin
+      POSTGRES_PASSWORD: anshin
+      POSTGRES_DB: anshin
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U anshin -d anshin"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    command: ["--config", "/etc/livekit.yaml", "--dev", "--bind", "0.0.0.0"]
+    volumes:
+      - ./infra/livekit/livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "7880:7880"
+      - "7881:7881/tcp"
+      - "50000-50100:50000-50100/udp"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:7880/ >/dev/null 2>&1 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *default-env
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    environment:
+      <<: *py-env
+      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/data:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  safety:
+    <<: *default-env
+    build:
+      context: .
+      dockerfile: services/safety/Dockerfile
+    environment:
+      <<: *py-env
+    expose:
+      - "8100"
+    volumes:
+      - ./data:/data:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  speech:
+    <<: *default-env
+    build:
+      context: services/speech
+    environment:
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
+      WHISPER_FALLBACK_MODEL: ${WHISPER_FALLBACK_MODEL:-tiny}
+      WHISPER_MODEL_KN: ${WHISPER_MODEL_KN:-vasista22/whisper-kannada-small}
+      WHISPER_FALLBACK_MODEL_KN: ${WHISPER_FALLBACK_MODEL_KN:-vasista22/whisper-kannada-tiny}
+      TTS_ENGINE: ${TTS_ENGINE:-mms}
+    expose:
+      - "8001"
+    volumes:
+      # Models download here on first start (not at build time) and survive restarts.
+      - speech_models:/models
+    restart: unless-stopped
+    healthcheck:
+      # Liveness only: /health answers instantly with status "loading" or "ready".
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  agent:
+    <<: *default-env
+    build:
+      context: .
+      dockerfile: services/agent/Dockerfile
+    environment:
+      <<: *py-env
+    # Shares LiveKit's network namespace so the 127.0.0.1 ICE candidates that the
+    # dev server advertises are reachable from the agent (see docs/DECISIONS.md).
+    network_mode: "service:livekit"
+    volumes:
+      - ./data:/data:ro
+    restart: unless-stopped
+    depends_on:
+      livekit:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      speech:
+        condition: service_started  # the agent waits for "ready" itself, never crashes
+    healthcheck:
+      test: ["CMD", "python", "-m", "agent.healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  web:
+    build:
+      context: apps/web
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+        NEXT_PUBLIC_LIVEKIT_URL: ws://localhost:7880
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      NEXT_PUBLIC_LIVEKIT_URL: ws://localhost:7880
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/dashboard').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+volumes:
+  pgdata:
+  speech_models:

@@ -1,0 +1,11 @@
+[
+  {
+    "id": "hsp_blr_demo",
+    "name": "Anshin Demo Hospital",
+    "city": "Bengaluru",
+    "timezone": "Asia/Kolkata",
+    "languages": ["kn", "hi", "en"],
+    "phone_display": "080-0000-0000",
+    "duty_nurse": "Nurse Kavya (demo)"
+  }
+]

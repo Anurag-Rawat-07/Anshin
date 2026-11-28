@@ -1,0 +1,234 @@
+"""Shared Pydantic schemas. Source of truth is docs/CONTRACTS.md; apps/web/lib/types.ts mirrors
+this.
+
+If you change a shape here, change CONTRACTS.md and types.ts in the same PR.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+from .journey.states import Actor, Channel, JourneyState, Urgency
+
+__all__ = [
+    "Actor",
+    "Channel",
+    "JourneyState",
+    "Urgency",
+    "Turn",
+    "ToolProposal",
+    "ToolResult",
+    "StageTimings",
+    "SafetySignal",
+    "SafetyDecision",
+    "Event",
+    "EventType",
+    "EVENT_TYPES",
+]
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+# ---------------------------------------------------------------------------
+# Engine-level objects
+# ---------------------------------------------------------------------------
+
+
+class Turn(BaseModel):
+    """One caller utterance (voice) or message (text) handed to the orchestrator."""
+
+    call_id: str | None = None
+    journey_id: str
+    channel: Channel
+    index: int
+    text: str
+    lang: Literal["kn", "hi", "en", "mixed"] = "mixed"
+    is_final: bool = True
+    keypad: str | None = None  # DTMF digit(s) if the caller pressed keys
+    started_at: datetime = Field(default_factory=utcnow)
+
+
+class ToolProposal(BaseModel):
+    """What the LLM *proposes* (rule 1). Code decides whether it runs."""
+
+    tool_call_id: str
+    tool: str
+    args: dict[str, Any] = Field(default_factory=dict)
+
+
+class ToolResult(BaseModel):
+    """What code decided. ``reason`` goes back to the LLM so it asks instead of guessing."""
+
+    tool_call_id: str
+    tool: str
+    ok: bool
+    ms: int = 0
+    result: dict[str, Any] | None = None
+    reason: str | None = None  # guard failure or error explanation, for the LLM
+    holding_line_played: bool = False
+
+
+class StageTimings(BaseModel):
+    """Per-turn latency breakdown (budget: ~1.1 s target, 1.5 s max on p95)."""
+
+    turn: int
+    end_of_turn_ms: int | None = None
+    transcript_ms: int | None = None
+    safety_ms: int | None = None
+    llm_first_sentence_ms: int | None = None
+    filter_first_audio_ms: int | None = None
+    total_ms: int | None = None
+    budget_ms: int = 1500
+
+
+class SafetySignal(BaseModel):
+    source: Literal["keyword", "classifier", "voice_distress", "human_request"]
+    urgency: Urgency
+    detail: str = ""
+    lang: str | None = None
+
+
+class SafetyDecision(BaseModel):
+    urgency: Urgency
+    action: Literal[
+        "continue",  # LOW
+        "calm_and_offer_person",  # MEDIUM: slower, calmer voice, offer a person
+        "transfer_front_desk",  # explicit request for a human
+        "stop_and_transfer_nurse",  # HIGH: stop mid-sentence, pause bookings, nurse
+    ]
+    signals: list[SafetySignal] = Field(default_factory=list)
+    rules_only: bool = False  # classifier was unavailable
+
+
+# ---------------------------------------------------------------------------
+# Live events (WebSocket /ws/dashboard and journey_event rows)
+# ---------------------------------------------------------------------------
+
+EventType = Literal[
+    "system.heartbeat",
+    "call.started",
+    "call.ended",
+    "turn.transcript",
+    "turn.reply",
+    "tool.proposed",
+    "tool.result",
+    "journey.state_changed",
+    "urgency.changed",
+    "escalation.created",
+    "stage.timing",
+    "whatsapp.message",
+    "outbox.sent",
+]
+EVENT_TYPES: tuple[str, ...] = EventType.__args__  # type: ignore[attr-defined]
+
+
+class Event(BaseModel):
+    """Envelope for every live event. ``payload`` shape depends on ``type`` (see below)."""
+
+    type: EventType
+    ts: datetime = Field(default_factory=utcnow)
+    hospital_id: str
+    journey_id: str | None = None
+    call_id: str | None = None
+    seq: int | None = None  # journey_event.seq once persisted
+    channel: Channel | None = None
+    actor: Actor | None = None
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+
+# Typed payloads (validate with PAYLOADS[type].model_validate(event.payload)).
+
+
+class CallStarted(BaseModel):
+    channel: Channel
+    lang: str
+    room: str | None = None
+    caller_masked: str
+
+
+class CallEnded(BaseModel):
+    duration_s: int
+    outcome: Literal["booked", "escalated", "callback", "info", "abandoned", "rescheduled"]
+
+
+class TurnTranscript(BaseModel):
+    turn: int
+    text: str
+    lang: str
+    final: bool = True
+    translation_en: str | None = None  # dashboard convenience; optional
+
+
+class TurnReply(BaseModel):
+    turn: int
+    text: str  # only what was actually spoken (barge-in drops the rest)
+    interrupted: bool = False
+    sources: list[str] = Field(default_factory=list)  # approved doc ids used
+    translation_en: str | None = None
+
+
+class ToolProposed(BaseModel):
+    tool_call_id: str
+    tool: str
+    args: dict[str, Any]
+
+
+class StateChanged(BaseModel):
+    from_: JourneyState = Field(alias="from")
+    to: JourneyState
+    version: int
+    actor: Actor = Actor.SYSTEM
+    reason: str = ""
+
+    model_config = {"populate_by_name": True}
+
+
+class UrgencyChanged(BaseModel):
+    from_: Urgency = Field(alias="from")
+    to: Urgency
+    reason: str = ""
+    signals: list[SafetySignal] = Field(default_factory=list)
+
+    model_config = {"populate_by_name": True}
+
+
+class EscalationCreated(BaseModel):
+    escalation_id: str
+    urgency: Urgency
+    target: Literal["duty_nurse", "front_desk"]
+    summary: str
+
+
+class WhatsAppMessage(BaseModel):
+    direction: Literal["in", "out"]
+    thread: str  # masked number
+    body: str
+    status: Literal["queued", "sent", "delivered", "read", "failed"]
+
+
+class OutboxSent(BaseModel):
+    outbox_id: str
+    channel: Literal["whatsapp", "sms"]
+    status: Literal["sent", "failed", "fallback"]
+    fallback_of: str | None = None
+
+
+PAYLOADS: dict[str, type[BaseModel]] = {
+    "call.started": CallStarted,
+    "call.ended": CallEnded,
+    "turn.transcript": TurnTranscript,
+    "turn.reply": TurnReply,
+    "tool.proposed": ToolProposed,
+    "tool.result": ToolResult,
+    "journey.state_changed": StateChanged,
+    "urgency.changed": UrgencyChanged,
+    "escalation.created": EscalationCreated,
+    "stage.timing": StageTimings,
+    "whatsapp.message": WhatsAppMessage,
+    "outbox.sent": OutboxSent,
+}

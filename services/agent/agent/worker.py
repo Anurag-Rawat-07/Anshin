@@ -1,0 +1,105 @@
+"""LiveKit Agents worker. OWNER: Anurag.
+
+Speech is local (services/speech), so the worker always registers with LiveKit
+(ws://livekit:7880, devkey/secret) and joins every caller room. It never exits because of
+a missing key or a loading model:
+
+* LLM key missing -> mode ``listen_only``: the caller is transcribed (captions, safety) and
+  Anshin says, in the caller's language, that the key is not set.
+* Speech service still loading -> the agent stays in the room, tells the browser
+  ``voice models loading`` (data topic ``agent_status``) and starts talking once ready.
+
+A heartbeat (Redis ``anshin:agent:heartbeat`` + a file for the Docker healthcheck) reports
+the mode to /status.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import pathlib
+import sys
+import threading
+import time
+
+import redis
+from anshin_core.config import get_settings, missing_keys
+
+from .healthcheck import HEARTBEAT_FILE
+
+log = logging.getLogger("anshin.agent")
+HEARTBEAT_KEY = "anshin:agent:heartbeat"
+HEARTBEAT_EVERY_S = 5
+STATE: dict = {"mode": "starting", "missing_keys": []}
+
+
+def _heartbeat_loop() -> None:
+    r = redis.Redis.from_url(get_settings().redis_url, decode_responses=True)
+    while True:
+        pathlib.Path(HEARTBEAT_FILE).touch()
+        try:
+            r.set(HEARTBEAT_KEY, json.dumps({"ts": time.time(), **STATE}), ex=60)
+        except Exception as exc:  # noqa: BLE001 - redis down must not kill the worker
+            log.warning("heartbeat failed: %s", exc)
+        time.sleep(HEARTBEAT_EVERY_S)
+
+
+def start_heartbeat() -> None:
+    threading.Thread(target=_heartbeat_loop, daemon=True).start()
+
+
+def prewarm(proc) -> None:  # proc: livekit.agents.JobProcess
+    """Load the Silero VAD once per process (bundled model, no download)."""
+    from livekit.plugins import silero
+
+    from . import pipeline  # noqa: F401 - import heavy modules now, not on the first call
+
+    proc.userdata["vad"] = silero.VAD.load()
+
+
+async def entrypoint(ctx) -> None:  # ctx: livekit.agents.JobContext
+    from .pipeline import CallPipeline
+
+    await ctx.connect()
+    log.info("joined room %s", ctx.room.name)
+    await CallPipeline(ctx, vad=ctx.proc.userdata["vad"]).run()
+
+
+def run_livekit_worker() -> None:
+    from livekit.agents import WorkerOptions, cli
+
+    s = get_settings()
+    sys.argv = [sys.argv[0], "start"]
+    cli.run_app(
+        WorkerOptions(
+            entrypoint_fnc=entrypoint,
+            prewarm_fnc=prewarm,
+            ws_url=s.livekit_url,
+            api_key=s.livekit_api_key,
+            api_secret=s.livekit_api_secret,
+            agent_name="",  # empty -> automatically dispatched to every new room
+        )
+    )
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    missing = [k for k in missing_keys() if k == "LLM"]
+    STATE.update(mode="listen_only" if missing else "ready", missing_keys=missing)
+    if missing:
+        log.warning("Key not set: LLM. Joining calls in listen-only mode (captions + safety).")
+    start_heartbeat()
+    while True:
+        try:
+            run_livekit_worker()
+            log.warning("LiveKit worker exited; restarting in 5 s")
+        except SystemExit as exc:
+            log.warning("LiveKit worker stopped (%s); restarting in 5 s", exc.code)
+        except Exception:  # noqa: BLE001 - stay up; /status shows the error mode
+            log.exception("LiveKit worker crashed; restarting in 5 s")
+        STATE["mode"] = "error"
+        time.sleep(5)
+
+
+if __name__ == "__main__":
+    main()

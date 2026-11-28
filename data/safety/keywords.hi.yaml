@@ -1,0 +1,21 @@
+# Hindi (Devanagari). Romanised Hindi lives in keywords.en.yaml.
+high:
+  - सीने में दर्द        # chest pain
+  - छाती में दर्द
+  - सांस लेने में तकलीफ  # difficulty breathing
+  - सांस नहीं           # can't breathe
+  - बेहोश              # unconscious
+  - दिल का दौरा         # heart attack
+  - बहुत खून            # a lot of blood
+  - दौरा पड़            # seizure
+medium:
+  - चक्कर              # dizziness
+  - तेज़ बुखार           # high fever
+  - उल्टी               # vomiting
+  - बहुत दर्द            # severe pain
+  - कमज़ोरी             # weakness
+human_request:
+  - इंसान से बात        # talk to a human
+  - किसी व्यक्ति से
+  - नर्स से बात
+  - रिसेप्शन

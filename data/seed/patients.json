@@ -1,0 +1,62 @@
+[
+  {
+    "id": "pat_lakshmi",
+    "hospital_id": "hsp_blr_demo",
+    "name": "Lakshmi Murthy",
+    "gender": "female",
+    "dob": "1962-03-14",
+    "preferred_lang": "kn",
+    "phone": "+91 98450 45567",
+    "abha_number": "91-4455-6677-8899",
+    "identities": [
+      { "kind": "phone", "value": "+91 98450 45567", "verified": true },
+      { "kind": "whatsapp", "value": "+91 98450 45567", "verified": true }
+    ],
+    "medicines": [
+      { "name": "Amlodipine", "instructions": "As prescribed by Dr. Ananya Rao", "times": ["morning"] },
+      { "name": "Metformin", "instructions": "As prescribed", "times": ["morning", "night"] }
+    ]
+  },
+  {
+    "id": "pat_ravi",
+    "hospital_id": "hsp_blr_demo",
+    "name": "Ravi Murthy",
+    "gender": "male",
+    "dob": "1988-07-02",
+    "preferred_lang": "kn",
+    "phone": "+91 98860 12233",
+    "abha_number": null,
+    "identities": [
+      { "kind": "phone", "value": "+91 98860 12233", "verified": true },
+      { "kind": "whatsapp", "value": "+91 98860 12233", "verified": true }
+    ],
+    "medicines": []
+  },
+  {
+    "id": "pat_farhan",
+    "hospital_id": "hsp_blr_demo",
+    "name": "Farhan Sheikh",
+    "gender": "male",
+    "dob": "1981-11-23",
+    "preferred_lang": "hi",
+    "phone": "+91 99001 77881",
+    "abha_number": "91-1122-3344-5566",
+    "identities": [
+      { "kind": "phone", "value": "+91 99001 77881", "verified": true },
+      { "kind": "whatsapp", "value": "+91 99001 77881", "verified": true }
+    ],
+    "medicines": [{ "name": "Metformin", "instructions": "As prescribed by Dr. Meera Iyer", "times": ["morning", "night"] }]
+  },
+  {
+    "id": "pat_asha",
+    "hospital_id": "hsp_blr_demo",
+    "name": "Asha Verma",
+    "gender": "female",
+    "dob": "1997-01-09",
+    "preferred_lang": "en",
+    "phone": "+91 90080 33441",
+    "abha_number": null,
+    "identities": [{ "kind": "phone", "value": "+91 90080 33441", "verified": false }],
+    "medicines": []
+  }
+]

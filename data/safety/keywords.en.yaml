@@ -1,0 +1,41 @@
+# English (and romanised Kannada/Hindi that callers type or STT transcribes in Latin script).
+# high: stop, transfer to duty nurse. medium: calm voice, offer a person.
+high:
+  - chest pain
+  - pain in chest
+  - heart attack
+  - can't breathe
+  - cannot breathe
+  - breathless
+  - difficulty breathing
+  - unconscious
+  - fainted
+  - not waking up
+  - heavy bleeding
+  - stroke
+  - face drooping
+  - seizure
+  - having fits
+  - suicide
+  - kill myself
+  - poison
+  - ede novu        # romanised Kannada: chest pain
+  - seene mein dard # romanised Hindi: chest pain
+medium:
+  - dizzy
+  - giddiness
+  - high fever
+  - vomiting
+  - severe pain
+  - very weak
+  - bp is very high
+  - sugar is very low
+  - blurred vision
+  - swelling
+human_request:
+  - human
+  - real person
+  - talk to someone
+  - receptionist
+  - operator
+  - nurse please

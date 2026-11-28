@@ -1,0 +1,41 @@
+# Spoken while something slow happens (> SLOW_TOOL_HOLDING_LINE_MS) or after a failure.
+checking_timings:
+  en: "Checking the doctor's timings."
+  kn: "ಡಾಕ್ಟರ್ ಸಮಯ ನೋಡುತ್ತಿದ್ದೇನೆ."
+  hi: "डॉक्टर का समय देख रही हूँ।"
+booking:
+  en: "Booking that for you, one moment."
+  kn: "ಬುಕ್ ಮಾಡುತ್ತಿದ್ದೇನೆ, ಒಂದು ನಿಮಿಷ."
+  hi: "बुक कर रही हूँ, एक पल।"
+one_moment:
+  en: "One moment please."
+  kn: "ಒಂದು ನಿಮಿಷ."
+  hi: "एक पल रुकिए।"
+front_desk_callback:
+  en: "The front desk will call you back within the hour."
+  kn: "ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ ಒಂದು ಗಂಟೆಯೊಳಗೆ ನಿಮಗೆ ಕರೆ ಬರುತ್ತದೆ."
+  hi: "फ्रंट डेस्क एक घंटे के अंदर आपको कॉल करेगा।"
+keypad_offer:
+  en: "I'm having trouble hearing you. Press 1 if {option} works, or 2 for another time."
+  kn: "ನಿಮ್ಮ ಮಾತು ಸರಿಯಾಗಿ ಕೇಳಿಸುತ್ತಿಲ್ಲ. {option} ಸರಿಯಾದರೆ 1 ಒತ್ತಿ, ಬೇರೆ ಸಮಯಕ್ಕೆ 2 ಒತ್ತಿ."
+  hi: "आपकी आवाज़ ठीक से नहीं आ रही। {option} ठीक हो तो 1 दबाइए, दूसरे समय के लिए 2।"
+nurse_transfer:
+  en: "I'm connecting you to our duty nurse right now."
+  kn: "ಈಗಲೇ ನಿಮ್ಮನ್ನು ಡ್ಯೂಟಿ ನರ್ಸ್‌ಗೆ ಸಂಪರ್ಕಿಸುತ್ತಿದ್ದೇನೆ."
+  hi: "मैं आपको अभी ड्यूटी नर्स से जोड़ रही हूँ।"
+greeting:
+  en: "Hello, this is Anshin at the hospital. How can I help you?"
+  kn: "ನಮಸ್ಕಾರ, ಆಸ್ಪತ್ರೆಯಿಂದ ಅನ್ಶಿನ್ ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ. ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಲಿ?"
+  hi: "नमस्ते, अस्पताल से अंशिन बोल रही हूँ। मैं आपकी क्या मदद करूँ?"
+llm_key_not_set:
+  en: "I can hear you, but my language model key is not set yet, so I cannot answer. Please ask the team to add it."
+  kn: "ನಿಮ್ಮ ಮಾತು ಕೇಳಿಸುತ್ತಿದೆ, ಆದರೆ ಉತ್ತರಿಸಲು ಬೇಕಾದ ಕೀ ಇನ್ನೂ ಸೇರಿಸಿಲ್ಲ."
+  hi: "मैं आपको सुन पा रही हूँ, लेकिन जवाब देने के लिए ज़रूरी की अभी सेट नहीं है।"
+engine_not_ready:
+  en: "Sorry, I cannot help with that yet. The front desk will call you back."
+  kn: "ಕ್ಷಮಿಸಿ, ಇದಕ್ಕೆ ಈಗ ಸಹಾಯ ಮಾಡಲು ಆಗುತ್ತಿಲ್ಲ. ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ ನಿಮಗೆ ಕರೆ ಬರುತ್ತದೆ."
+  hi: "माफ़ कीजिए, अभी मैं इसमें मदद नहीं कर सकती। फ्रंट डेस्क आपको कॉल करेगा।"
+language_menu:
+  kn: "ಕನ್ನಡಕ್ಕೆ ಒಂದು ಒತ್ತಿ."
+  hi: "हिंदी के लिए दो दबाइए।"
+  en: "For English, press three."

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "anshin-agent"
+version = "0.1.0"
+description = "LiveKit Agents worker: VAD -> local Whisper STT -> safety -> orchestrator -> output filter -> local TTS."
+requires-python = ">=3.11"
+# anshin_core is installed separately from packages/anshin_core (see Dockerfile).
+dependencies = [
+  "livekit-agents>=1.2,<2",
+  "livekit-plugins-silero>=1.2,<2",  # LiveKit VAD (end of turn, barge-in)
+  "numpy>=1.26",
+  "livekit-api>=1.0,<2",
+  "redis>=5.0,<6",
+]
+
+[tool.setuptools]
+packages = ["agent"]

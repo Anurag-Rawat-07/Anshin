@@ -1,0 +1,40 @@
+# packages/anshin_core (owner: anurag)
+
+The shared engine, installed into the api, agent and safety images. Every channel calls `orchestrator.handle_turn`.
+
+## Rules the code must enforce
+
+- **The LLM never commits actions.** It yields text and `ToolProposal`s only. Everything with a side effect goes through `tools/registry.run_tool`.
+- **Every tool goes through guards** (`tools/guards.py`), cheap checks first:
+  1. the current state allows the tool (`journey/transitions.ALLOWED_TOOLS`);
+  2. the caller was verified *in this call*;
+  3. the caller may book for this patient (self, or `family_link.can_book`);
+  4. the idempotency key is new (a repeat returns the earlier result, never runs twice);
+  5. the slot is still free in FHIR.
+  A failed check returns a `reason` that goes back to the LLM so it asks instead of guessing. `run_tool` never raises.
+- **Urgency only rises** within a call (`safety/scorer.py`, `journey.machine.raise_urgency`). HIGH → `ESCALATED`, bookings paused. Only `Actor.STAFF` leaves `ESCALATED`.
+- **Every external call has a timeout from `config.py`**:
+  - STT: measured Whisper time + `STT_TIMEOUT_MS` (800 ms), then the fallback model, then the keypad;
+  - LLM first token: 1.2 s, then a holding line, one retry, then a callback;
+  - a tool slower than 700 ms gets a holding line;
+  - booking fails twice in a row → keep the details, create a callback, **never confirm**;
+  - safety classifier down → keyword rules alone, with a lower bar.
+  The decisions live in `resilience/fallbacks.py` as pure functions. Keep them pure and tested.
+- **Spoken or sent facts need a RAG source** (approved docs in pgvector). With no source, say "I don't know, a person will call you" and open a ticket. `safety/output_filter.py` blocks diagnoses and doses.
+- **Outgoing messages go through the outbox** (`events/outbox.py`), keyed by an idempotency key. Never call WhatsApp or SMS directly from a tool.
+- Chaos flags (`resilience/chaos.py`, Redis `anshin:chaos:<flag>`) must be honoured where the matching failure is simulated.
+- Speech goes only through `speech/whisper_stt.py` and `speech/local_tts.py` (local service, no keys). Keep the `STTProvider` / `TTSProvider` interfaces.
+
+## Contracts
+
+`models.py` mirrors `docs/CONTRACTS.md` and `apps/web/lib/types.ts`. Change all three together.
+
+## Python style
+
+- Python 3.11, full type hints, `async` for I/O, Pydantic v2 models.
+- `ruff` + `black`, line length 100. Settings come from `config.Settings` only. Each new field has a safe default and goes into `.env.example`.
+- No module-level side effects (network, file I/O) on import.
+
+## Tests
+
+`make test` (pytest, Python 3.11 container). Add a test with every rule change: guards, state machine, scorer, fallbacks, speech clients. Tests must not need network, models or keys (use `httpx.MockTransport`, `fakeredis`).

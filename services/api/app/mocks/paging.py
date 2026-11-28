@@ -1,0 +1,40 @@
+"""Staff paging mock (duty nurse / front desk). Pages are kept in Redis for the demo."""
+
+from __future__ import annotations
+
+import json
+import secrets
+import time
+
+from fastapi import APIRouter
+from pydantic import BaseModel
+
+from ..deps import get_redis
+
+router = APIRouter(prefix="/mock/paging", tags=["mock: staff paging"])
+KEY = "anshin:mock:pages"
+
+
+class Page(BaseModel):
+    target: str = "duty_nurse"
+    message: str
+    journey_id: str | None = None
+    urgency: str = "HIGH"
+
+
+@router.post("/page")
+async def page(req: Page) -> dict:
+    item = {
+        "page_id": f"pg_{secrets.token_hex(4)}",
+        "ts": time.time(),
+        **req.model_dump(),
+        "delivered": True,
+    }
+    await get_redis().lpush(KEY, json.dumps(item))
+    await get_redis().ltrim(KEY, 0, 99)
+    return item
+
+
+@router.get("/pages")
+async def pages() -> list[dict]:
+    return [json.loads(x) for x in await get_redis().lrange(KEY, 0, 49)]

@@ -1,0 +1,37 @@
+.PHONY: up down logs ps seed lint format test test-web clean stt-eval
+
+up:            ## Build and start everything (no .env needed)
+	docker compose up --build -d
+	@echo "Dashboard: http://localhost:3000   API docs: http://localhost:8000/docs"
+
+down:          ## Stop everything (keeps the database volume)
+	docker compose down
+
+clean:         ## Stop everything and drop the database volume
+	docker compose down -v
+
+logs:          ## Follow logs of all services
+	docker compose logs -f --tail=100
+
+ps:
+	docker compose ps
+
+seed:          ## Re-run the idempotent seed
+	docker compose exec api python -m app.db.seed
+
+lint:          ## ruff + black --check for Python, eslint + prettier --check for web
+	docker run --rm --user "$$(id -u):$$(id -g)" -e HOME=/tmp -v "$(CURDIR):/src" -w /src python:3.11-slim sh -c "pip install -q --user ruff black && PATH=/tmp/.local/bin:$$PATH && ruff check --no-cache . && black --check ."
+	cd apps/web && npm run lint && npm run format:check
+
+format:
+	docker run --rm --user "$$(id -u):$$(id -g)" -e HOME=/tmp -v "$(CURDIR):/src" -w /src python:3.11-slim sh -c "pip install -q --user ruff black && PATH=/tmp/.local/bin:$$PATH && ruff check --no-cache --fix . && black ."
+	cd apps/web && npm run format
+
+test:          ## anshin_core unit tests in a clean Python 3.11 container
+	docker run --rm -v "$(CURDIR):/src:ro" -e DATA_DIR=/src/data python:3.11-slim \
+		sh -c "cp -r /src/packages/anshin_core /tmp/ac && cd /tmp/ac && pip install -q --root-user-action=ignore '.[dev]' && pytest -q -p no:cacheprovider"
+
+stt-eval:      ## STT CER/WER + avg time per clip on data/eval_audio/{kn,hi,en} (stack must be up)
+	@# Compare models: make stt-eval MODELS="small vasista22/whisper-kannada-small" LANGS=kn VERBOSE=1
+	docker compose exec -T -e MODELS="$(MODELS)" -e LANGS="$(LANGS)" -e VERBOSE="$(VERBOSE)" \
+		api python - < services/speech/eval/stt_eval.py

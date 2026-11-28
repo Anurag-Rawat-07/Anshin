@@ -1,0 +1,11 @@
+[
+  {
+    "id": "fl_ravi_lakshmi",
+    "hospital_id": "hsp_blr_demo",
+    "caller_patient_id": "pat_ravi",
+    "patient_id": "pat_lakshmi",
+    "relation": "son",
+    "can_book": true,
+    "reports_consent": false
+  }
+]

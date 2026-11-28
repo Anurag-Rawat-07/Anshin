@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "anshin-safety"
+version = "0.1.0"
+description = "Safety ML service: IndicBERT transcript classifier, emotion2vec voice distress (flagged), keyword rules."
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn[standard]>=0.30,<1",
+]
+
+[project.optional-dependencies]
+# Heavy; only installed with  docker compose build --build-arg INSTALL_ML=true safety
+ml = ["torch>=2.3", "transformers>=4.44", "sentencepiece>=0.2"]
+
+[tool.setuptools]
+packages = ["safety"]

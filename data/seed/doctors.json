@@ -1,0 +1,29 @@
+[
+  {
+    "id": "prac_rao",
+    "hospital_id": "hsp_blr_demo",
+    "name": "Dr. Ananya Rao",
+    "gender": "female",
+    "department": "General Medicine",
+    "languages": ["kn", "en"],
+    "qualification": "MBBS, MD (General Medicine)"
+  },
+  {
+    "id": "prac_patil",
+    "hospital_id": "hsp_blr_demo",
+    "name": "Dr. Suresh Patil",
+    "gender": "male",
+    "department": "Cardiology",
+    "languages": ["kn", "hi", "en"],
+    "qualification": "MBBS, MD, DM (Cardiology)"
+  },
+  {
+    "id": "prac_iyer",
+    "hospital_id": "hsp_blr_demo",
+    "name": "Dr. Meera Iyer",
+    "gender": "female",
+    "department": "Diabetology",
+    "languages": ["hi", "en"],
+    "qualification": "MBBS, MD (Medicine), Diabetology"
+  }
+]

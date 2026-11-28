@@ -1,0 +1,21 @@
+# Kannada. Keep phrases short: STT output varies, substrings match more.
+high:
+  - ಎದೆ ನೋವು          # chest pain
+  - ಎದೆನೋವು
+  - ಉಸಿರಾಟದ ತೊಂದರೆ    # difficulty breathing
+  - ಉಸಿರು ಕಟ್ಟು        # breath stuck
+  - ಪ್ರಜ್ಞೆ ತಪ್ಪಿ        # lost consciousness
+  - ಹೃದಯಾಘಾತ          # heart attack
+  - ತುಂಬಾ ರಕ್ತ          # a lot of blood
+  - ಫಿಟ್ಸ್             # fits
+medium:
+  - ತಲೆ ಸುತ್ತು          # dizziness
+  - ತುಂಬಾ ಜ್ವರ          # high fever
+  - ವಾಂತಿ              # vomiting
+  - ತುಂಬಾ ನೋವು         # severe pain
+  - ಸುಸ್ತು              # weakness
+human_request:
+  - ಮನುಷ್ಯ             # human
+  - ಯಾರಾದರೂ ವ್ಯಕ್ತಿ      # some person
+  - ನರ್ಸ್ ಜೊತೆ          # with a nurse
+  - ರಿಸೆಪ್ಷನ್

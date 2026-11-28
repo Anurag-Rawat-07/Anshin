@@ -1,0 +1,139 @@
+# Contracts
+
+This file is the source of truth for both developers. It is mirrored in `packages/anshin_core/anshin_core/models.py` (Pydantic) and `apps/web/lib/types.ts` (TypeScript). Change all three in the same PR.
+
+Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with a timezone. All IDs are strings.
+
+## REST: status
+
+| Method | Path | Response |
+|---|---|---|
+| GET | `/health` | `{"ok": true}` |
+| GET | `/status` | see below |
+
+```json
+{
+  "keys": {
+    "LLM":      {"name": "LLM", "set": false, "env": ["GEMINI_API_KEY"], "feature": "Agent replies and tool proposals", "fallback": "Calls still connect: Anshin transcribes the caller and says its key is not set"},
+    "WHATSAPP": {"name": "WHATSAPP", "set": false, "env": ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"], "feature": "...", "fallback": "..."}
+  },
+  "services": {"api": "ok", "postgres": "ok", "redis": "ok", "safety": "ok", "livekit": "ok",
+               "speech": {"status": "loading", "models": {"whisper:small": "ready", "tts:facebook/mms-tts-kan": "loading"},
+                          "whisper_model": "small", "whisper_model_kn": "vasista22/whisper-kannada-small",
+                          "whisper_fallback_model": "tiny", "whisper_fallback_model_kn": "vasista22/whisper-kannada-tiny",
+                          "tts_engine": "mms"},
+               "agent": {"status": "listen_only", "mode": "listen_only", "missing_keys": ["LLM"], "ts": 1764340000.0}},
+  "chaos": {"stt": false, "llm": false, "booking": false, "whatsapp": false, "safety_classifier": false},
+  "llm": {"provider": "gemini", "model": "gemini-2.0-flash"},
+  "hospital_id": "hsp_blr_demo"
+}
+```
+
+## REST: dashboard (`/api/dashboard`)
+
+| Method | Path | Response |
+|---|---|---|
+| GET | `/stats` | `{calls_today, live_calls, bookings_today, sent_to_nurse_today, open_escalations, open_callbacks, p50_turn_ms, p95_turn_ms, budget_ms, window_hours}` |
+| GET | `/calls?limit=50` | `CallSummary[]`: `{id, journey_id, channel, lang, status: "live"\|"ended", outcome, started_at, duration_s, caller_relation, patient_masked, state, urgency}` |
+| GET | `/calls/{call_id}` | `CallDetail`: `{call, journey: {id, state, urgency, version, summary, lang}, patient (masked), transcript[], tools[], events[], timings[], escalation}` |
+| GET | `/nurse-queue` | `Escalation[]` (open first) |
+| POST | `/escalations/{id}/accept` | body `{staff}` → `Escalation` (writes `audit_log`) |
+| GET | `/callbacks` | `CallbackTicket[]` |
+| GET | `/latency?limit=200` | `{target_ms, budget_ms, p50_ms, p95_ms, within_budget_pct, turns: StageTimings[]}` |
+
+`CallDetail.transcript[]`: `{seq, ts, speaker: "caller"|"agent", text, translation_en?, interrupted, sources[]}`
+`CallDetail.tools[]`: `{tool_call_id, tool, args, ok, ms, reason, result, holding_line_played}`
+
+## REST: journeys, calls, channels
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/journeys` | list: `{id, patient_id, state, urgency, version, lang, summary, updated_at}` |
+| GET | `/api/journeys/{id}` | same + `calls[]`. `lang` (`kn`\|`hi`\|`en`\|null) is the caller's language, fixed once per call |
+| GET | `/api/journeys/{id}/events?after_seq=0` | `journey_event` rows |
+| GET | `/api/calls/live` | live calls |
+| POST | `/api/calls/events` | body `Event` → persisted + broadcast (agent fallback to Redis pub/sub) |
+| POST | `/api/calls/{id}/start`, `/api/calls/{id}/end` | TODO(anurag) |
+| POST | `/api/livekit/token` | body `{lang, display_name}` → `{token, room, identity, voice: "loading"\|"ready"\|"down", agent_ready, missing_keys}` |
+| GET | `/api/whatsapp/threads` | `{patient_id, name_masked, phone_masked, lang, messages, last}` |
+| GET | `/api/whatsapp/threads/{patient_id}` | `SimMessage[]`: `{id, channel: "whatsapp"\|"sms", direction: "in"\|"out", body, status, created_at}` |
+| POST | `/api/whatsapp/threads/{patient_id}/messages` | body `{body}` → `{inbound, reply}`; runs `orchestrator.handle_turn` |
+| GET/POST | `/webhooks/whatsapp` | real Meta Cloud API (TODO(jiten)) |
+| GET | `/api/patient/{patient_id}/home` | `{patient, journey, appointment, queue: {token, now_serving, ahead, leave_by}, medicines}` |
+| POST | `/api/patient/{patient_id}/call-staff` | `{ticket_id, within_minutes}` |
+| POST | `/api/otp/request` | body `{phone, purpose}` → `{otp_id, demo_code, expires_in_s}` (demo shows the code) |
+| POST | `/api/otp/verify` | body `{otp_id, code}` → `{verified}` |
+| GET | `/api/chaos` | `{flags: {flag: bool}, info: {flag: text}}` |
+| PUT | `/api/chaos/{flag}` | body `{enabled}`; flags: `stt`, `llm`, `booking`, `whatsapp`, `safety_classifier` |
+| POST | `/api/audit/reveal` | body `{patient_id, field: "name"\|"phone"\|"dob"\|"abha_number", staff, reason}` → `{value, logged: true}` |
+| GET | `/api/audit` | recent audit rows |
+
+Mocks are documented in `/docs` under `/mock/*`.
+
+## WebSocket: `/ws/dashboard`
+
+Server → client only. Every message uses this envelope:
+
+```json
+{
+  "type": "turn.transcript",
+  "ts": "2026-11-28T09:12:03.120Z",
+  "hospital_id": "hsp_blr_demo",
+  "journey_id": "jrn_lakshmi",
+  "call_id": "call_lakshmi_chest",
+  "seq": 27,
+  "channel": "voice",
+  "actor": "caller",
+  "payload": { }
+}
+```
+
+- When a client connects, it receives a `system.heartbeat` with `{hello: true}`, then the last 30 events with `"replay": true`.
+- A `system.heartbeat` follows every 5 s.
+- Producers publish the envelope (JSON) on the Redis channel **`anshin:events`** (`anshin_core.events.journey_events.publish`). The api persists events that have a `journey_id` as `journey_event` rows, assigns `seq`, and fans them out.
+
+| type | payload |
+|---|---|
+| `system.heartbeat` | `{"clients": 2}` |
+| `call.started` | `{"channel": "voice", "lang": "kn", "room": "anshin-call-1a2b", "caller_masked": "R••• M••••• (son)"}` |
+| `call.ended` | `{"duration_s": 146, "outcome": "booked"}`; outcome ∈ booked, escalated, callback, info, abandoned, rescheduled |
+| `turn.transcript` | `{"turn": 2, "text": "ನಾಳೆ morning ಆದರೆ ಒಳ್ಳೆಯದು.", "lang": "kn", "final": true, "translation_en": "Tomorrow morning would be good."}` |
+| `turn.reply` | `{"turn": 2, "text": "ನಿಮ್ಮ ಟೋಕನ್ ಬರಲು ಸುಮಾರು", "interrupted": true, "sources": ["kn/opd_timings"], "translation_en": "..."}`; `text` is only what was actually spoken |
+| `tool.proposed` | `{"tool_call_id": "t4", "tool": "book_slot", "args": {"patient_id": "pat_lakshmi", "slot_id": "slot_prac_rao_20261129_1100"}}` |
+| `tool.result` | `{"tool_call_id": "t4", "tool": "book_slot", "ok": false, "ms": 2000, "result": null, "reason": "That slot was just taken. Call check_slots again...", "holding_line_played": true}` |
+| `journey.state_changed` | `{"from": "OFFER_AND_BOOK", "to": "CONFIRM_WHATSAPP", "version": 4, "actor": "system", "reason": "book_slot succeeded"}` |
+| `urgency.changed` | `{"from": "LOW", "to": "HIGH", "reason": "chest pain", "signals": [{"source": "keyword", "urgency": "HIGH", "detail": "ಎದೆ ನೋವು", "lang": "kn"}]}` |
+| `escalation.created` | `{"escalation_id": "esc_lakshmi", "urgency": "HIGH", "target": "duty_nurse", "summary": "64 F, Kannada. Chest pain since morning..."}` |
+| `stage.timing` | `{"turn": 3, "end_of_turn_ms": 220, "transcript_ms": 280, "safety_ms": 25, "llm_first_sentence_ms": 610, "filter_first_audio_ms": 150, "total_ms": 1285, "budget_ms": 1500}` |
+| `whatsapp.message` | `{"direction": "out", "thread": "••••5567", "body": "✅ ...", "status": "delivered"}` |
+| `outbox.sent` | `{"outbox_id": "obx_2", "channel": "sms", "status": "sent", "fallback_of": "obx_1"}` |
+
+Enums:
+
+- `JourneyState`: `VERIFY_CALLER`, `COLLECT_DETAILS`, `OFFER_AND_BOOK`, `CONFIRM_WHATSAPP`, `REMIND_RESCHEDULE`, `QUEUE_VISIT_DAY`, `FOLLOW_UP`, `ESCALATED`
+- `Urgency`: `LOW`, `MEDIUM`, `HIGH`
+- `Channel`: `voice`, `whatsapp`, `app`, `dashboard`, `sms`
+- `Actor`: `caller`, `agent`, `system`, `staff`
+
+`services.speech.status` is separate from `keys`: speech is local and needs no key. `"down"` means the speech container is unreachable. `services.agent.mode` is `ready` (LLM key set), `listen_only` (no LLM key: captions and safety only), or `error`.
+
+## Speech service (internal, `SPEECH_URL=http://speech:8001`)
+
+| Method | Path | Request | Response |
+|---|---|---|---|
+| GET | `/health` | | always 200, instant: `{"status": "loading"\|"ready", "models": {"whisper:small": "ready", ...}, "whisper_model", "whisper_model_kn", "whisper_fallback_model", "whisper_fallback_model_kn", "tts_engine", "uptime_s"}` |
+| POST | `/stt` | multipart: `audio` (file: WAV/any ffmpeg format, or raw PCM16 mono when `sample_rate` is set), `language` = `kn`\|`hi`\|`en`\|`auto`, `model` = `primary`\|`fallback`\|*a loaded model id* (eval/debug), optional `sample_rate` | `{"text": "ಎದೆ ನೋವು ಇದೆ", "language": "kn", "language_probability": 0.94, "detected": false, "model": "vasista22/whisper-kannada-small", "audio_ms": 1820, "duration_ms": 640, "script_fixed": false, "repetition_trimmed": false}`; `duration_ms` = processing time |
+| POST | `/tts` | JSON `{"text": "...", "language": "kn"\|"hi"\|"en", "speaking_rate": 1.0}` (0.5–1.5; 0.85 = calm voice) | `audio/wav` (16-bit mono), headers `X-Sample-Rate`, `X-Engine` (`mms`\|`indic_parler`), `X-Duration-Ms`, `X-Audio-Ms` |
+
+Routing: `kn` → `WHISPER_MODEL_KN` (Kannada fine-tune), `hi`/`en` → `WHISPER_MODEL`; `model=fallback` → `WHISPER_FALLBACK_MODEL_KN` / `WHISPER_FALLBACK_MODEL`. `language=auto` detects with the stock model, then routes (`"detected": true`). The agent uses `auto` only for a call's first utterance, then sends the fixed language.
+
+While models load, `/stt` and `/tts` return **503** `{"status": "loading", "detail": "..."}`. Clients: `anshin_core.speech.WhisperSTT` (raises `SpeechLoading`, or `StageTimeout` after measured Whisper time + `STT_TIMEOUT_MS`) and `anshin_core.speech.LocalTTS`.
+
+## Agent ↔ browser (LiveKit)
+
+- Room name: `anshin-call-<hex>`. The participant metadata is `{"lang": "kn"}`.
+- Keypad: data packets on topic **`dtmf`** with payload `{"digit": "1"}`. `0` means "a person, please".
+- Captions (agent → browser): topic **`captions`**, `{"speaker": "caller"|"agent", "text": "...", "final": false}`. Partials arrive about every second while the caller speaks.
+- Agent status (agent → browser): topic **`agent_status`**, `{"voice": "loading"|"ready"|"down", "llm": true, "lang": "kn"|"hi"|"en"|null, "lang_locked": false, "message": "Voice models loading…"|null}`.
+- Language choice: the agent speaks a menu after the greeting ("1 ಕನ್ನಡ, 2 हिंदी, 3 English"). Until the language is locked, keypad `1`/`2`/`3` choose it; otherwise the first utterance's detected language is used. Once locked, it never changes during the call and is stored on the journey (`journey.lang`).
+- Agent heartbeat: Redis key `anshin:agent:heartbeat` = `{"ts", "mode": "ready"|"listen_only"|"error", "missing_keys"}`.

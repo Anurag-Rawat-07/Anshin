@@ -1,0 +1,422 @@
+"""Streaming voice pipeline for one call. OWNER: Anurag.
+
+    caller audio -> LiveKit Silero VAD (turn-taking, barge-in)
+      -> while speaking: re-transcribe the growing buffer every ~1 s (live captions)
+      -> end of turn: local Whisper /stt (measured baseline + STT_TIMEOUT_MS)
+           -> on timeout: WHISPER_FALLBACK_MODEL -> keypad
+      -> safety (keywords + classifier) -> orchestrator.handle_turn (LLM proposes,
+         state machine decides) -> output filter -> local /tts, sentence by sentence
+
+Stage timings are recorded per turn (end_of_turn, transcript, safety, llm_first_sentence,
+filter_first_audio) and published as ``stage.timing``.
+
+Language: chosen once per call. The greeting is in the room's language hint, followed by
+a keypad menu ("1 ಕನ್ನಡ, 2 हिंदी, 3 English"). A key press, or else the language detected
+on the first utterance, locks it; from then on STT gets that fixed language (never
+re-detected), and prompts and TTS use it. It is stored on the journey snapshot and in
+Redis (``anshin:call:<room>:lang``).
+
+Browser data topics: ``captions`` {speaker, text, final},
+``agent_status`` {voice, llm, lang, lang_locked, message}.
+Keypad: topic ``dtmf`` {digit} (see keypad.py).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import logging
+import time
+from collections.abc import AsyncIterator
+from dataclasses import replace
+
+import redis.asyncio as aioredis
+from anshin_core.config import get_settings, key_status
+from anshin_core.events.journey_events import publish
+from anshin_core.journey import JourneySnapshot
+from anshin_core.journey.states import Channel
+from anshin_core.models import Event, Turn
+from anshin_core.orchestrator import handle_turn
+from anshin_core.resilience import chaos
+from anshin_core.resilience.fallbacks import FallbackAction, on_stt_timeout
+from anshin_core.resilience.timeouts import StageTimeout
+from anshin_core.safety import KeywordRules, UrgencyScorer
+from anshin_core.safety.classifier_client import classify_sentence
+from anshin_core.safety.output_filter import filter_sentence
+from anshin_core.speech import LocalTTS, SpeechLoading, WhisperSTT, speech_status
+from anshin_core.speech.fallback_stt import get_fallback_stt
+from anshin_core.speech.stt_base import Transcript
+from anshin_core.tools.context import CallContext
+from anshin_core.tracing.stage_timer import StageTimer
+from livekit import rtc
+from livekit.agents import vad as lk_vad
+
+from .holding import holding_line
+from .keypad import DTMF_TOPIC, parse_keypad
+from .speaker import Speaker
+
+log = logging.getLogger("anshin.pipeline")
+IN_SR = 16000
+MIN_PARTIAL_AUDIO_S = 0.5
+SPEECH_POLL_S = 2.0
+LANGS = ("kn", "hi", "en")
+KEYPAD_LANG = {"1": "kn", "2": "hi", "3": "en"}
+
+
+class CallPipeline:
+    def __init__(self, ctx, *, vad) -> None:  # ctx: livekit.agents.JobContext
+        self.ctx = ctx
+        self.room: rtc.Room = ctx.room
+        self.vad = vad
+        self.s = get_settings()
+        self.redis = aioredis.from_url(self.s.redis_url, decode_responses=True)
+        self.stt = WhisperSTT(settings=self.s)
+        self.stt_fallback = get_fallback_stt(self.s)
+        self.tts = LocalTTS(settings=self.s)
+        self.speaker = Speaker(self.room, self.tts)
+        self.rules = KeywordRules.load()
+        self.scorer = UrgencyScorer()
+        self.lang = "kn"  # hint until locked
+        self.lang_locked = False
+        self.call_id = self.room.name
+        self.voice_ready = False
+        self.turn_index = 0
+        self._in_speech = False
+        self._buffer = bytearray()
+        self._turns: asyncio.Queue[tuple[bytes, float]] = asyncio.Queue()
+        self._tasks: list[asyncio.Task] = []
+        # TODO(anurag, A2.2): resolve caller -> patient -> open journey via the api.
+        self.ctx_engine = CallContext(
+            hospital_id=self.s.hospital_id,
+            journey=JourneySnapshot(journey_id=f"call:{self.call_id}"),
+            channel=Channel.VOICE,
+            call_id=self.call_id,
+        )
+
+    # ------------------------------------------------------------------ lifecycle
+    async def run(self) -> None:
+        participant = await self.ctx.wait_for_participant()
+        with contextlib.suppress(ValueError, AttributeError):
+            self.lang = json.loads(participant.metadata or "{}").get("lang", "kn")
+        self.ctx_engine.lang = self.lang
+        await self.speaker.publish()
+        self.room.on("track_subscribed", self._on_track)
+        self.room.on("data_received", self._on_data)
+        for pub in participant.track_publications.values():
+            if pub.track and pub.track.kind == rtc.TrackKind.KIND_AUDIO:
+                self._on_track(pub.track, pub, participant)
+
+        await self._event(
+            "call.started",
+            {
+                "channel": "voice",
+                "lang": self.lang,
+                "room": self.room.name,
+                "caller_masked": "caller",
+            },
+        )
+        self._tasks.append(asyncio.create_task(self._turn_worker()))
+        await self._wait_for_voice()
+        await self._say([holding_line("greeting", self.lang)])
+        if not self.lang_locked:
+            await self._language_menu()
+
+        done = asyncio.Event()
+        self.room.on("disconnected", lambda *_: done.set())
+        self.room.on("participant_disconnected", lambda *_: done.set())
+        await done.wait()
+        for t in self._tasks:
+            t.cancel()
+        await self._event("call.ended", {"duration_s": 0, "outcome": "info"})
+
+    async def _wait_for_voice(self) -> None:
+        """Never crash while the speech service loads: tell the browser and keep polling."""
+        while True:
+            status = (await speech_status()).get("status")
+            self.voice_ready = status == "ready"
+            await self._status(status)
+            if self.voice_ready:
+                return
+            await asyncio.sleep(SPEECH_POLL_S)
+
+    # ------------------------------------------------------------------ audio in
+    async def _status(self, voice: str | None = None) -> None:
+        await self._data(
+            "agent_status",
+            {
+                "voice": voice or ("ready" if self.voice_ready else "loading"),
+                "llm": key_status(self.s)["LLM"].set,
+                "lang": self.lang if self.lang_locked else None,
+                "lang_locked": self.lang_locked,
+                "message": None if self.voice_ready else "Voice models loading…",
+            },
+        )
+
+    # ---------------------------------------------------------------- language
+    async def _language_menu(self) -> None:
+        """'1 ಕನ್ನಡ, 2 हिंदी, 3 English': each option spoken in its own language."""
+        for lang in LANGS:
+            if self.lang_locked:
+                return
+            await self._say([holding_line("language_menu", lang)], lang=lang)
+
+    async def _lock_language(self, lang: str, source: str) -> None:
+        """Fix the caller's language for the rest of the call (never re-detected)."""
+        if self.lang_locked:
+            return
+        if lang not in LANGS:
+            lang = self.lang if self.lang in LANGS else "kn"
+        self.lang, self.lang_locked = lang, True
+        self.ctx_engine.lang = lang
+        self.ctx_engine.journey = replace(self.ctx_engine.journey, lang=lang)
+        with contextlib.suppress(Exception):
+            await self.redis.set(f"anshin:call:{self.call_id}:lang", lang, ex=86400)
+        # TODO(anurag, A2.2): once the call resolves its journey, persist journey.lang.
+        log.info("language locked to %s (%s)", lang, source)
+        await self._status()
+
+    def _on_track(self, track, publication, participant) -> None:
+        if track.kind == rtc.TrackKind.KIND_AUDIO:
+            self._tasks.append(asyncio.create_task(self._listen(track)))
+
+    async def _listen(self, track: rtc.Track) -> None:
+        audio = rtc.AudioStream(track, sample_rate=IN_SR, num_channels=1)
+        vad_stream = self.vad.stream()
+
+        async def feed() -> None:
+            async for ev in audio:
+                if self._in_speech:
+                    self._buffer.extend(bytes(ev.frame.data))
+                vad_stream.push_frame(ev.frame)
+
+        feeder = asyncio.create_task(feed())
+        partials: asyncio.Task | None = None
+        try:
+            async for ev in vad_stream:
+                if ev.type == lk_vad.VADEventType.START_OF_SPEECH:
+                    self._in_speech = True
+                    self._buffer = bytearray()
+                    if self.speaker.speaking:  # barge-in
+                        self.speaker.stop()
+                    partials = asyncio.create_task(self._partials())
+                elif ev.type == lk_vad.VADEventType.END_OF_SPEECH:
+                    self._in_speech = False
+                    if partials:
+                        partials.cancel()
+                    pcm = b"".join(bytes(f.data) for f in ev.frames) or bytes(self._buffer)
+                    ended_at = time.perf_counter() - float(getattr(ev, "silence_duration", 0.0))
+                    await self._turns.put((pcm, ended_at))
+        finally:
+            feeder.cancel()
+
+    async def _partials(self) -> None:
+        """Live captions: re-transcribe the growing utterance about every second."""
+        interval = self.s.stt_partial_interval_ms / 1000
+        while self._in_speech:
+            await asyncio.sleep(interval)
+            # Before the language is locked, partials would need detection + a model per
+            # second and would queue in front of the first final transcript: skip them.
+            if not self.voice_ready or not self.lang_locked:
+                continue
+            if len(self._buffer) < IN_SR * 2 * MIN_PARTIAL_AUDIO_S:
+                continue
+            try:
+                t = await self.stt.transcribe(bytes(self._buffer), lang=self._hint(), final=False)
+            except Exception as exc:  # noqa: BLE001 - captions are best effort
+                log.warning("partial transcript failed: %r", exc)
+                continue
+            log.info("partial (%d ms audio): %s", t.audio_ms or 0, t.text[:80])
+            if self._in_speech and t.text:
+                await self._data("captions", {"speaker": "caller", "text": t.text, "final": False})
+
+    def _on_data(self, packet: rtc.DataPacket) -> None:
+        if packet.topic != DTMF_TOPIC:
+            return
+        digit = parse_keypad(packet.data)
+        if digit is not None:
+            self._tasks.append(asyncio.create_task(self._keypad(digit)))
+
+    async def _keypad(self, digit: str) -> None:
+        if not self.lang_locked and digit in KEYPAD_LANG:
+            self.speaker.stop()
+            await self._lock_language(KEYPAD_LANG[digit], "keypad")
+            await self._say([holding_line("greeting", self.lang)])
+            return
+        decision = self.scorer.score([], keypad=digit)
+        if decision.action == "transfer_front_desk":
+            # TODO(anurag, A3.3): escalate(target=front_desk) through the tool layer.
+            await self._say([holding_line("front_desk_callback", self.lang)])
+        # TODO(anurag, A4.1): route other digits to the orchestrator as Turn(keypad=digit).
+
+    # ------------------------------------------------------------------- turns
+    async def _turn_worker(self) -> None:
+        while True:
+            pcm, ended_at = await self._turns.get()
+            try:
+                await self._handle(pcm, ended_at)
+            except Exception:  # noqa: BLE001 - one bad turn must not end the call
+                log.exception("turn failed")
+
+    def _hint(self) -> str:
+        """Fixed language once locked; ``auto`` (detect) only until then."""
+        return self.lang if self.lang_locked else "auto"
+
+    async def _transcribe_final(self, pcm: bytes) -> Transcript | None:
+        """Primary Whisper -> fallback Whisper -> keypad (failure table row 1)."""
+        providers = [self.stt, self.stt_fallback]
+        tried_fallback = False
+        for i, provider in enumerate(providers):
+            if provider is None:
+                continue
+            if await chaos.is_failing(self.redis, chaos.FailureFlag.STT):
+                await asyncio.sleep(self.stt.budget_ms(len(pcm) // 32) / 1000)
+                err: Exception = StageTimeout("stt", self.stt.budget_ms(len(pcm) // 32))
+            else:
+                try:
+                    return await provider.transcribe(pcm, lang=self._hint(), final=True)
+                except SpeechLoading:
+                    self.voice_ready = False
+                    self._tasks.append(asyncio.create_task(self._wait_for_voice()))
+                    return None
+                except Exception as exc:  # noqa: BLE001
+                    err = exc
+            tried_fallback = i == 1
+            action = on_stt_timeout(
+                fallback_available=self.stt_fallback is not None,
+                fallback_already_tried=tried_fallback,
+            )
+            log.warning("stt failed (%s) -> %s", err, action)
+            if action is FallbackAction.KEYPAD:
+                break
+        await self._say([holding_line("keypad_offer", self.lang).format(option="1")])
+        return None
+
+    async def _handle(self, pcm: bytes, ended_at: float) -> None:
+        if not self.voice_ready:
+            return
+        self.turn_index += 1
+        timer = StageTimer(self.turn_index, self.s.latency_budget_ms, t0=ended_at)
+        timer.mark("end_of_turn")
+
+        transcript = await self._transcribe_final(pcm)
+        if transcript is None or not transcript.text:
+            return
+        timer.mark("transcript")
+        if not self.lang_locked:
+            await self._lock_language(transcript.lang, "detected on first utterance")
+        await self._data("captions", {"speaker": "caller", "text": transcript.text, "final": True})
+        await self._event(
+            "turn.transcript",
+            {
+                "turn": self.turn_index,
+                "text": transcript.text,
+                "lang": transcript.lang,
+                "final": True,
+            },
+            actor="caller",
+        )
+
+        # Safety beside every turn: keywords always, classifier if available.
+        signals = self.rules.match(transcript.text)
+        classifier = await classify_sentence(
+            transcript.text,
+            self.lang,
+            chaos_down=await chaos.is_failing(self.redis, chaos.FailureFlag.SAFETY_CLASSIFIER),
+        )
+        before = self.scorer.urgency
+        decision = self.scorer.score(signals, classifier_available=classifier.available)
+        timer.mark("safety")
+        if decision.urgency != before:
+            await self._event(
+                "urgency.changed",
+                {
+                    "from": before.value,
+                    "to": decision.urgency.value,
+                    "signals": [s.model_dump() for s in decision.signals],
+                },
+            )
+        if decision.action == "stop_and_transfer_nurse":
+            # TODO(anurag, A3.3): escalate tool + nurse summary + pause bookings.
+            spoken = await self._say([holding_line("nurse_transfer", self.lang)], timer=timer)
+            await self._reply_event(spoken.text, spoken.interrupted)
+            return
+
+        style = "calm" if decision.action == "calm_and_offer_person" else "normal"
+        spoken = await self._say(self._reply_sentences(transcript, timer), style=style, timer=timer)
+        await self._reply_event(spoken.text, spoken.interrupted)
+        await self._event("stage.timing", timer.result().model_dump())
+
+    async def _reply_sentences(
+        self, transcript: Transcript, timer: StageTimer
+    ) -> AsyncIterator[str]:
+        """LLM reply sentence by sentence, each through the output filter."""
+        if not key_status(self.s)["LLM"].set:
+            timer.mark("llm_first_sentence")
+            yield holding_line("llm_key_not_set", self.lang)
+            return
+        turn = Turn(
+            journey_id=self.ctx_engine.journey.journey_id,
+            channel=Channel.VOICE,
+            index=self.turn_index,
+            text=transcript.text,
+            call_id=self.call_id,
+        )
+        try:
+            async for out in handle_turn(self.ctx_engine, turn, settings=self.s):
+                if out.kind == "stop_speaking":
+                    self.speaker.stop()
+                    return
+                if out.kind not in ("sentence", "holding_line") or not out.text:
+                    continue
+                timer.mark("llm_first_sentence")
+                filtered = filter_sentence(out.text, lang=self.lang)
+                yield filtered.text
+                if not filtered.allowed:
+                    return
+        except NotImplementedError:
+            # TODO(anurag, A1.3): remove once orchestrator.handle_turn is implemented.
+            timer.mark("llm_first_sentence")
+            yield holding_line("engine_not_ready", self.lang)
+
+    # ------------------------------------------------------------------ output
+    async def _say(
+        self,
+        sentences,
+        *,
+        style="normal",
+        timer: StageTimer | None = None,
+        lang: str | None = None,
+    ):
+        def first_audio() -> None:
+            if timer:
+                timer.mark("filter_first_audio")
+
+        return await self.speaker.say(
+            sentences, lang=lang or self.lang, style=style, on_first_audio=first_audio
+        )
+
+    async def _reply_event(self, text: str, interrupted: bool) -> None:
+        await self._data("captions", {"speaker": "agent", "text": text, "final": True})
+        await self._event(
+            "turn.reply", {"turn": self.turn_index, "text": text, "interrupted": interrupted}
+        )
+
+    async def _data(self, topic: str, payload: dict) -> None:
+        with contextlib.suppress(Exception):
+            await self.room.local_participant.publish_data(
+                json.dumps(payload, ensure_ascii=False), reliable=True, topic=topic
+            )
+
+    async def _event(self, type_: str, payload: dict, actor: str = "system") -> None:
+        await publish(
+            self.redis,
+            Event(
+                type=type_,
+                hospital_id=self.s.hospital_id,
+                call_id=self.call_id,
+                channel=Channel.VOICE,
+                actor=actor,
+                payload=payload,
+            ),
+        )
