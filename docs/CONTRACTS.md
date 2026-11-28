@@ -57,7 +57,7 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | POST | `/api/livekit/token` | body `{lang, display_name}` → `{token, room, identity, url: null, voice: "loading"\|"ready"\|"down", agent_ready, missing_keys}` (`url` is always null; the browser uses `NEXT_PUBLIC_LIVEKIT_URL`) |
 | GET | `/api/whatsapp/threads` | `{patient_id, name_masked, phone_masked, lang, messages, last}` |
 | GET | `/api/whatsapp/threads/{patient_id}` | `SimMessage[]`: `{id, channel: "whatsapp"\|"sms", direction: "in"\|"out", body, status, created_at}` |
-| POST | `/api/whatsapp/threads/{patient_id}/messages` | body `{body}` → `{inbound, reply}`; runs `orchestrator.handle_turn` |
+| POST | `/api/whatsapp/threads/{patient_id}/messages` | body `{body, lang?}` → `{inbound, reply}`; runs `orchestrator.handle_turn`. `lang` (`kn`\|`hi`\|`en`) defaults to the patient's preferred language. `make chat` uses this endpoint from the terminal |
 | GET/POST | `/webhooks/whatsapp` | real Meta Cloud API (TODO(jiten)) |
 | GET | `/api/patient/{patient_id}/home` | `{patient, journey, appointment, queue: {token, now_serving, ahead, leave_by}, medicines}` |
 | POST | `/api/patient/{patient_id}/call-staff` | `{ticket_id, within_minutes}` |
@@ -91,6 +91,7 @@ Server → client only. Every message uses this envelope:
 - When a client connects, it receives a `system.heartbeat` with `{hello: true}`, then the last 30 events with `"replay": true`.
 - A `system.heartbeat` follows every 5 s.
 - Producers publish the envelope (JSON) on the Redis channel **`anshin:events`** (`anshin_core.events.journey_events.publish`). The api persists events that have a `journey_id` as `journey_event` rows, assigns `seq`, and fans them out.
+- `call.started` creates the `call` row (status `live`, id = `call_id`) and `call.ended` closes it (`status`, `outcome`, `ended_at`, `duration_s`; computed from `started_at` when the payload sends `0`). This is what fills `/api/dashboard/calls` and `/api/calls/live`. Repeats are idempotent.
 
 | type | payload |
 |---|---|

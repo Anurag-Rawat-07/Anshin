@@ -8,6 +8,8 @@ FEES_INR = {"OPD_CONSULT": 500, "CARDIOLOGY_CONSULT": 800, "BP_CHECK": 200, "ECG
 
 @router.get("/estimate")
 async def estimate(service: str = "OPD_CONSULT") -> dict:
+    """Fee estimate in INR for a service code; ``known=false`` and ``amount_inr=null`` for
+    an unknown code. ``services`` lists the known codes."""
     return {
         "service": service,
         "amount_inr": FEES_INR.get(service),

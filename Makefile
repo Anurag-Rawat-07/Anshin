@@ -1,4 +1,4 @@
-.PHONY: up down logs ps seed lint format test test-web clean llm-smoke stt-eval
+.PHONY: up down logs ps seed lint format test test-web clean chat migrate-check mock-smoke llm-smoke stt-eval
 
 up:            ## Build and start everything (no .env needed)
 	docker compose up --build -d
@@ -30,6 +30,15 @@ format:
 test:          ## anshin_core unit tests in a clean Python 3.11 container
 	docker run --rm -v "$(CURDIR):/src:ro" -e DATA_DIR=/src/data python:3.11-slim \
 		sh -c "cp -r /src/packages/anshin_core /tmp/ac && cd /tmp/ac && pip install -q --root-user-action=ignore '.[dev]' && pytest -q -p no:cacheprovider"
+
+chat:          ## Terminal WhatsApp-simulator client: make chat ARGS="--phone 9845045567 --lang kn"
+	docker compose exec api python scripts/chat.py $(or $(ARGS),--help)
+
+migrate-check: ## J1.2: Alembic upgrade/check/downgrade/upgrade on a throwaway DB (stack up)
+	bash services/api/scripts/migration_check.sh
+
+mock-smoke:    ## J1.1: curl every /mock endpoint + check /docs descriptions (stack up)
+	bash services/api/scripts/mock_smoke.sh
 
 llm-smoke:     ## A0.1: stream one reply + one tool call, or print "Key not set: LLM" (stack up)
 	docker compose exec -T api python -m anshin_core.llm

@@ -23,6 +23,8 @@ class Sms(BaseModel):
 
 @router.post("/send")
 async def send(req: Sms) -> dict:
+    """Send an SMS (the WhatsApp fallback). Stored, never delivered; only the last 4 digits
+    of the number are kept."""
     item = {
         "message_id": f"sms_{secrets.token_hex(4)}",
         "ts": time.time(),
@@ -38,4 +40,5 @@ async def send(req: Sms) -> dict:
 
 @router.get("/messages")
 async def messages() -> list[dict]:
+    """The last 50 SMS sent, newest first."""
     return [json.loads(x) for x in await get_redis().lrange(KEY, 0, 49)]

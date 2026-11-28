@@ -6,6 +6,8 @@ so WhatsApp picks up exactly where the call stopped. OWNER: Jiten (UI/API) + Anu
 
 from __future__ import annotations
 
+from typing import Literal
+
 from anshin_core.journey import JourneySnapshot
 from anshin_core.journey.states import Channel, JourneyState, Urgency
 from anshin_core.models import Event, Turn
@@ -87,6 +89,7 @@ async def thread(patient_id: str, db: AsyncSession = Depends(get_session)) -> li
 
 class Inbound(BaseModel):
     body: str
+    lang: Literal["kn", "hi", "en"] | None = None  # default: the patient's preferred language
 
 
 @router.post("/threads/{patient_id}/messages")
@@ -115,10 +118,11 @@ async def send(patient_id: str, msg: Inbound, db: AsyncSession = Depends(get_ses
         urgency=Urgency(journey.urgency) if journey else Urgency.LOW,
         version=journey.version if journey else 1,
     )
-    ctx = CallContext(
-        hospital_id=HOSPITAL_ID, journey=snap, channel=Channel.WHATSAPP, lang=p.preferred_lang
+    lang = msg.lang or p.preferred_lang
+    ctx = CallContext(hospital_id=HOSPITAL_ID, journey=snap, channel=Channel.WHATSAPP, lang=lang)
+    turn = Turn(
+        journey_id=snap.journey_id, channel=Channel.WHATSAPP, index=0, text=msg.body, lang=lang
     )
-    turn = Turn(journey_id=snap.journey_id, channel=Channel.WHATSAPP, index=0, text=msg.body)
     reply_parts: list[str] = []
     try:
         async for out in handle_turn(ctx, turn):

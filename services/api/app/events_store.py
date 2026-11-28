@@ -2,11 +2,46 @@
 
 from __future__ import annotations
 
+from anshin_core.events.call_rows import CALL_EVENTS, call_ended_fields, call_started_fields
 from anshin_core.models import Event
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .db.models import JourneyEvent
+from .db.models import Call, Journey, JourneyEvent
+
+
+async def apply_call_event(session: AsyncSession, event: Event) -> None:
+    """Create / close the ``call`` row for ``call.started`` / ``call.ended``.
+
+    Idempotent: a repeated start keeps the existing row; an end without a start creates an
+    ended row so the call still shows up. ``journey_id`` is linked only if that journey
+    exists (the agent's provisional ``call:<room>`` journeys are not rows yet, A2.2).
+    """
+    if event.type not in CALL_EVENTS or not event.call_id:
+        return
+    call = await session.get(Call, event.call_id)
+    if event.type == "call.started":
+        if call is None:
+            call = Call(**call_started_fields(event))
+            session.add(call)
+    else:
+        if call is None:  # missed the start: still list the call, as ended
+            call = Call(
+                id=event.call_id,
+                hospital_id=event.hospital_id,
+                channel=event.channel or "voice",
+                started_at=event.ts,
+            )
+            session.add(call)
+            started_at = None
+        else:
+            started_at = call.started_at
+        for k, v in call_ended_fields(event, started_at=started_at).items():
+            setattr(call, k, v)
+    if event.journey_id and call.journey_id is None:
+        if await session.get(Journey, event.journey_id) is not None:
+            call.journey_id = event.journey_id
+    await session.commit()
 
 
 async def persist_event(session: AsyncSession, event: Event) -> Event:

@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# J1.1 "Done when": every mock under /mock/* works with curl and is documented in /docs.
+# Needs the stack up (make up) plus curl and python3 on the host. Leaves the demo data as
+# it found it: the test booking is cancelled (slot freed) and the booking toggle is reset.
+#   API=http://localhost:8000 bash services/api/scripts/mock_smoke.sh
+set -uo pipefail
+
+API="${API:-http://localhost:8000}"
+TMP="$(mktemp -d)"
+PASS=0
+FAIL=0
+trap 'curl -s -o /dev/null -X PUT "$API/api/chaos/booking" -H "content-type: application/json" -d "{\"enabled\": false}"; rm -rf "$TMP"' EXIT
+
+# check NAME EXPECTED_STATUS METHOD PATH [JSON_BODY] [EXTRA_HEADER]
+check() {
+  local name="$1" want="$2" method="$3" path="$4" body="${5:-}" header="${6:-}"
+  local args=(-s -o "$TMP/body" -w "%{http_code}" -X "$method" "$API$path")
+  [ -n "$body" ] && args+=(-H "content-type: application/json" -d "$body")
+  [ -n "$header" ] && args+=(-H "$header")
+  local got
+  got="$(curl "${args[@]}")"
+  if [ "$got" = "$want" ]; then
+    PASS=$((PASS + 1))
+    printf "  ok    %-52s %s\n" "$name" "$got"
+  else
+    FAIL=$((FAIL + 1))
+    printf "  FAIL  %-52s got %s, want %s: %s\n" "$name" "$got" "$want" "$(head -c 200 "$TMP/body")"
+  fi
+}
+
+# jget EXPR  (python expression over the last response, bound to d)
+jget() { python3 -c "import json,sys; d=json.load(open('$TMP/body')); print($1)"; }
+
+expect() {  # expect NAME PYTHON_BOOL_EXPR
+  if [ "$(jget "$2")" = "True" ]; then
+    PASS=$((PASS + 1))
+    printf "  ok    %-52s\n" "$1"
+  else
+    FAIL=$((FAIL + 1))
+    printf "  FAIL  %-52s %s\n" "$1" "$(head -c 200 "$TMP/body")"
+  fi
+}
+
+echo "FHIR R4 ($API/mock/fhir)"
+check "CapabilityStatement" 200 GET /mock/fhir/metadata
+expect "  fhirVersion 4.0.1" 'd["fhirVersion"] == "4.0.1"'
+check "Patient search by ABHA identifier" 200 GET "/mock/fhir/Patient?identifier=91-4455-6677-8899"
+expect "  one Bundle entry (Lakshmi)" 'd["resourceType"] == "Bundle" and d["total"] == 1'
+check "Patient search by telecom" 200 GET "/mock/fhir/Patient?telecom=%2B919845045567"
+expect "  telecom finds pat_lakshmi" 'd["entry"][0]["resource"]["id"] == "pat_lakshmi"'
+check "Patient read" 200 GET /mock/fhir/Patient/pat_ravi
+check "Patient read unknown -> OperationOutcome" 404 GET /mock/fhir/Patient/nope
+expect "  404 is an OperationOutcome" 'd["resourceType"] == "OperationOutcome"'
+check "Practitioner search" 200 GET /mock/fhir/Practitioner
+PRAC="$(jget 'd["entry"][0]["resource"]["id"]')"
+check "Practitioner read" 200 GET "/mock/fhir/Practitioner/$PRAC"
+check "Schedule search by actor" 200 GET "/mock/fhir/Schedule?actor=Practitioner/$PRAC"
+check "Slot search (free)" 200 GET "/mock/fhir/Slot?practitioner=$PRAC&_count=5"
+expect "  has free slots" 'd["total"] > 0 and all(e["resource"]["status"] == "free" for e in d["entry"])'
+SLOT="$(jget 'd["entry"][-1]["resource"]["id"]')"
+check "Slot search with a bad date -> 400" 400 GET "/mock/fhir/Slot?start=ge-not-a-date"
+check "Slot read" 200 GET "/mock/fhir/Slot/$SLOT"
+
+KEY="smoke-$(date +%s)-$RANDOM"
+APPT_BODY="{\"resourceType\": \"Appointment\", \"status\": \"booked\", \"description\": \"mock smoke test\", \"slot\": [{\"reference\": \"Slot/$SLOT\"}], \"participant\": [{\"actor\": {\"reference\": \"Patient/pat_ravi\"}, \"status\": \"accepted\"}]}"
+check "Appointment create (book)" 201 POST /mock/fhir/Appointment "$APPT_BODY" "If-None-Exist: identifier=urn:anshin:idempotency|$KEY"
+APPT="$(jget 'd["id"]')"
+check "Appointment create, same idempotency key -> same" 200 POST /mock/fhir/Appointment "$APPT_BODY" "If-None-Exist: identifier=urn:anshin:idempotency|$KEY"
+expect "  returns the first appointment" "d['id'] == '$APPT'"
+check "Appointment double booking -> 409 conflict" 409 POST /mock/fhir/Appointment "$APPT_BODY" "If-None-Exist: identifier=urn:anshin:idempotency|$KEY-other"
+expect "  409 is OperationOutcome conflict" 'd["issue"][0]["code"] == "conflict"'
+check "Appointment create without a slot -> 400" 400 POST /mock/fhir/Appointment '{"resourceType": "Appointment"}'
+check "Appointment read" 200 GET "/mock/fhir/Appointment/$APPT"
+check "Appointment search by patient + status" 200 GET "/mock/fhir/Appointment?patient=pat_ravi&status=booked"
+expect "  finds the booking" "any(e['resource']['id'] == '$APPT' for e in d['entry'])"
+
+echo "Queue / token ($API/mock/queue)"
+check "Token for the appointment" 200 GET "/mock/queue/tokens/$APPT"
+expect "  token, now_serving, ahead, leave_by" '{"token", "now_serving", "ahead", "leave_by"} <= set(d)'
+check "Set now serving" 200 POST "/mock/queue/now-serving/$PRAC" '{"now_serving": 9}'
+
+echo "FHIR cancel + booking failure toggle"
+check "Appointment cancel (PATCH) frees the slot" 200 PATCH "/mock/fhir/Appointment/$APPT" '{"status": "cancelled"}'
+check "Slot is free again" 200 GET "/mock/fhir/Slot/$SLOT"
+expect "  slot status free" 'd["status"] == "free"'
+check "Chaos: booking failure on" 200 PUT /api/chaos/booking '{"enabled": true}'
+check "Appointment create while booking is down -> 503" 503 POST /mock/fhir/Appointment "$APPT_BODY"
+check "Chaos: booking failure off" 200 PUT /api/chaos/booking '{"enabled": false}'
+
+echo "ABHA, ABDM sandbox v3 shape ($API/mock/abha)"
+check "Request OTP" 200 POST /mock/abha/v3/profile/login/request/otp '{"loginId": "9845045567"}'
+TXN="$(jget 'd["txnId"]')"
+check "Verify with a wrong OTP -> 401" 401 POST /mock/abha/v3/profile/login/verify "{\"authData\": {\"authMethods\": [\"otp\"], \"otp\": {\"txnId\": \"$TXN\", \"otpValue\": \"000000\"}}}"
+check "Verify OTP" 200 POST /mock/abha/v3/profile/login/verify "{\"authData\": {\"authMethods\": [\"otp\"], \"otp\": {\"txnId\": \"$TXN\", \"otpValue\": \"123456\"}}}"
+expect "  returns Lakshmi's ABHA account" 'd["accounts"][0]["ABHANumber"] == "91-4455-6677-8899"'
+TOKEN="$(jget 'd["token"]')"
+check "Verify again (txn is single-use) -> 401" 401 POST /mock/abha/v3/profile/login/verify "{\"authData\": {\"authMethods\": [\"otp\"], \"otp\": {\"txnId\": \"$TXN\", \"otpValue\": \"123456\"}}}"
+check "Profile" 200 GET /mock/abha/v3/profile/account "" "X-token: Bearer $TOKEN"
+check "Profile with a bad token -> 401" 401 GET /mock/abha/v3/profile/account "" "X-token: Bearer nope"
+check "Link care context" 200 POST /mock/abha/v3/link/carecontext '{"abhaNumber": "91-4455-6677-8899", "patient": [{"referenceNumber": "pat_lakshmi", "display": "Lakshmi", "careContexts": [{"referenceNumber": "opd-visit", "display": "OPD visit"}]}]}' "X-token: Bearer $TOKEN"
+expect "  status SUCCESS" 'd["status"] == "SUCCESS"'
+check "Link someone else's ABHA -> 403" 403 POST /mock/abha/v3/link/carecontext '{"abhaNumber": "91-1122-3344-5566", "patient": [{"referenceNumber": "pat_farhan"}]}' "X-token: Bearer $TOKEN"
+check "List links" 200 GET /mock/abha/v3/link/carecontext "" "X-token: Bearer $TOKEN"
+
+echo "Billing, insurance, SMS, paging"
+check "Billing estimate" 200 GET "/mock/billing/estimate?service=ECG"
+expect "  ECG costs 350 INR" 'd["amount_inr"] == 350'
+check "Insurance eligibility" 200 POST /mock/insurance/eligibility '{"policy_number": "POL123"}'
+check "SMS send" 200 POST /mock/sms/send '{"to": "+919886012233", "body": "mock smoke test"}'
+check "SMS list" 200 GET /mock/sms/messages
+check "Paging send" 200 POST /mock/paging/page '{"target": "duty_nurse", "message": "mock smoke test", "urgency": "LOW"}'
+check "Paging list" 200 GET /mock/paging/pages
+
+echo "Documentation (/docs)"
+check "OpenAPI schema" 200 GET /openapi.json
+expect "every /mock operation has a description" \
+  'all(op.get("description") for p, ops in d["paths"].items() if p.startswith("/mock") for op in ops.values())'
+python3 - "$TMP/body" <<'EOF'
+import json, sys
+d = json.load(open(sys.argv[1]))
+ops = [(m.upper(), p) for p, o in d["paths"].items() if p.startswith("/mock") for m in o]
+print(f"  {len(ops)} mock operations in /docs:", ", ".join(sorted({p.split('/')[2] for _, p in ops})))
+EOF
+
+echo
+echo "$PASS passed, $FAIL failed"
+[ "$FAIL" -eq 0 ]

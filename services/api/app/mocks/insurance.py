@@ -13,6 +13,7 @@ class EligibilityRequest(BaseModel):
 
 @router.post("/eligibility")
 async def eligibility(req: EligibilityRequest) -> dict:
+    """OPD eligibility for a policy number (policies starting with X are ineligible)."""
     eligible = not req.policy_number.upper().startswith("X")
     return {
         "policy_number": req.policy_number,
