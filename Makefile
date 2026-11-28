@@ -1,4 +1,4 @@
-.PHONY: up down logs ps seed lint format test test-web clean chat migrate-check mock-smoke llm-smoke stt-eval
+.PHONY: up down logs ps seed lint format test test-web clean engine-e2e chat migrate-check mock-smoke llm-smoke stt-eval
 
 up:            ## Build and start everything (no .env needed)
 	docker compose up --build -d
@@ -30,6 +30,9 @@ format:
 test:          ## anshin_core unit tests in a clean Python 3.11 container
 	docker run --rm -v "$(CURDIR):/src:ro" -e DATA_DIR=/src/data python:3.11-slim \
 		sh -c "cp -r /src/packages/anshin_core /tmp/ac && cd /tmp/ac && pip install -q --root-user-action=ignore '.[dev]' && pytest -q -p no:cacheprovider"
+
+engine-e2e:    ## A1.2-A1.4 live: tools on real mocks + a WhatsApp booking with the real LLM, on a throwaway DB (E2E_LANG=kn|hi|en)
+	bash services/api/scripts/engine_e2e.sh $(or $(E2E_LANG),kn)
 
 chat:          ## Terminal WhatsApp-simulator client: make chat ARGS="--phone 9845045567 --lang kn"
 	docker compose exec api python scripts/chat.py $(or $(ARGS),--help)

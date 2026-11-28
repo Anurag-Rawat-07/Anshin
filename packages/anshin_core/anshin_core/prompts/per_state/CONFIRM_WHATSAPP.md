@@ -1,1 +1,1 @@
-Goal: tell them the confirmation and preparation instructions will come on WhatsApp, then call `send_confirmation` with template `booking_confirmed`.
+The appointment is booked. Call `send_confirmation` with template `booking_confirmed` and the appointment_id. For a BP check-up, also send `prep_instructions`. Then tell the caller in one or two sentences: booked for when and with whom, and that the details are coming on WhatsApp.

@@ -18,16 +18,21 @@ OutboxStatus = Literal["pending", "sent", "delivered", "failed", "fallback"]
 class OutboxMessage(BaseModel):
     hospital_id: str
     journey_id: str | None
+    patient_id: str | None  # recipient; the number is looked up at delivery
     channel: OutboxChannel
-    to_hash: str
     template: str
     body: str
     idempotency_key: str
 
 
-async def enqueue(session, msg: OutboxMessage) -> str:
-    """TODO(jiten): INSERT ... ON CONFLICT (idempotency_key) DO NOTHING; return id."""
-    raise NotImplementedError("TODO(jiten): outbox enqueue")
+async def enqueue(store, msg: OutboxMessage) -> tuple[str, bool]:
+    """Insert the row unless its idempotency key exists. Returns ``(outbox_id, created)``.
+
+    Goes through ``EngineStore.enqueue_outbox`` (api: INSERT ... ON CONFLICT DO NOTHING).
+    """
+    from ..store import OutboxRow
+
+    return await store.enqueue_outbox(OutboxRow(**msg.model_dump()))
 
 
 async def deliver_pending(session, redis) -> int:

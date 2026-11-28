@@ -25,6 +25,12 @@ The shared engine, installed into the api, agent and safety images. Every channe
 - Chaos flags (`resilience/chaos.py`, Redis `anshin:chaos:<flag>`) must be honoured where the matching failure is simulated.
 - Speech goes only through `speech/whisper_stt.py` and `speech/local_tts.py` (local service, no keys). Keep the `STTProvider` / `TTSProvider` interfaces.
 
+## Wiring
+
+- The engine never imports the api. Database access goes through `store.EngineStore` (api: `services/api/app/engine_store.py`; tests: `InMemoryStore`). Text channels save `session.ConversationState` in Redis between messages.
+- Tools raise `tools.common.ToolError(reason)`; the reason goes back to the LLM unchanged. HTTP goes through `tools.common.http(ctx)` (timeouts from config) and `tools/fhir.py`.
+- Prompts: `prompts/system.md` (rules, English) + `language.<lang>.md` + `per_state/<STATE>.md`, assembled by `prompts/builder.py`. Dates the caller hears come from code (`tools.common.spoken_label`), never from the model.
+
 ## Contracts
 
 `models.py` mirrors `docs/CONTRACTS.md` and `apps/web/lib/types.ts`. Change all three together.

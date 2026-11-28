@@ -23,9 +23,9 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
 **Engine (Anurag)**
 - [x] **A1.1 State machine + guards.** States are VERIFY_CALLER → COLLECT_DETAILS → OFFER_AND_BOOK → CONFIRM_WHATSAPP → REMIND_RESCHEDULE → QUEUE_VISIT_DAY → FOLLOW_UP, with ESCALATED reachable from any state. Five checks run before any commit: caller verified, slot free, caller may book for this patient, idempotency key, state allows the tool. A failed check sends its reason back to the LLM.
   Done when: unit tests cover every check passing and failing.
-- [ ] **A1.2 Tools.** `verify_caller` (OTP via the mock), `lookup_patient`, `check_slots`, `book_slot`, `reschedule`, `send_confirmation` (writes to the outbox), `queue_status`, `create_callback`, `escalate`. Needs: A1.1, J1.1.
+- [x] **A1.2 Tools.** `verify_caller` (OTP via the mock), `lookup_patient`, `check_slots`, `book_slot`, `reschedule`, `send_confirmation` (writes to the outbox), `queue_status`, `create_callback`, `escalate`. Needs: A1.1, J1.1.
   Done when: each tool works against the mocks in a test.
-- [ ] **A1.3 Orchestrator `handle_turn`.** Resolve the hashed identity to a patient or family link, then load the open journey. Build the prompt for the current state and language, stream the LLM reply, run any proposed tools through the guards, commit, append a `journey_event` and emit WebSocket events and stage timings. Needs: A0.1, A1.2, J1.2.
+- [x] **A1.3 Orchestrator `handle_turn`.** Resolve the hashed identity to a patient or family link, then load the open journey. Build the prompt for the current state and language, stream the LLM reply, run any proposed tools through the guards, commit, append a `journey_event` and emit WebSocket events and stage timings. Needs: A0.1, A1.2, J1.2.
   Done when: a scripted text conversation books a slot.
 - [ ] **A1.4 Prompts.** System and per-state prompts in kn/hi/en. The reply language stays fixed to the caller's language, and mixed Kannada-English input is handled.
   Done when: the Kannada booking conversation reads naturally.

@@ -1,4 +1,6 @@
-"""Prompt files. Load with ``load_prompt('system', lang)`` / ``load_holding_line(key, lang)``."""
+"""Prompt files: ``system.md`` (rules), ``language.<lang>.md``, ``per_state/<STATE>.md``,
+``holding_lines.yaml`` and ``messages.yaml``. The system prompt is assembled by
+``prompts.builder.build_system_prompt``."""
 
 from __future__ import annotations
 

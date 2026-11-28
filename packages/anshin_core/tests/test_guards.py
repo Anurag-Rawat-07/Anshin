@@ -71,8 +71,8 @@ async def test_run_tool_reports_reason_never_raises():
         ),
         ctx(),
     )
-    # handler is still a stub: reported as a reason, not an exception
-    assert not res.ok and "not implemented" in res.reason
+    # no hospital mocks reachable in unit tests: a reason for the LLM, never an exception
+    assert not res.ok and "did not respond" in res.reason
 
 
 def test_llm_only_sees_allowed_tools():

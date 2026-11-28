@@ -1,0 +1,180 @@
+"""A1.2 / A1.3 / A1.4 live check, run by engine_e2e.sh inside a throwaway api.
+
+1. tools: every tool through ``run_tool`` against the real /mock/* endpoints and the SQL
+   store (FHIR, queue, SMS, paging, Postgres).
+2. conversation: Ravi books his mother Lakshmi's BP check-up over the WhatsApp simulator
+   endpoint, in the language given (default Kannada), with the real LLM. Prints the
+   transcript, the tool calls and the journey, then checks the booking in the database.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import sys
+import time
+from dataclasses import replace
+from datetime import timedelta
+
+import httpx
+from anshin_core.identity.resolver import apply_caller, resolve_caller
+from anshin_core.journey.machine import JourneySnapshot
+from anshin_core.journey.states import Channel
+from anshin_core.journey.states import JourneyState as S
+from anshin_core.models import ToolProposal
+from anshin_core.tools.common import now_ist
+from anshin_core.tools.context import CallContext
+from anshin_core.tools.registry import run_tool
+from app.deps import HOSPITAL_ID, get_redis
+from app.engine_store import SqlEngineStore
+
+API = "http://localhost:8000"
+RAVI_PHONE = "+91 98860 12233"
+CONVERSATIONS = {
+    "kn": [
+        "ನಮಸ್ಕಾರ, ನಮ್ಮ ಅಮ್ಮನಿಗೆ BP check-up ಗೆ appointment ಬೇಕಿತ್ತು",
+        "ಅವರ ಜನ್ಮ ದಿನಾಂಕ 14 ಮಾರ್ಚ್ 1962",
+        "ನಾಳೆ morning ಆದರೆ ಒಳ್ಳೆಯದು",
+        "ಮೊದಲನೆಯದು ಆಗುತ್ತೆ",
+        "ಸರಿ, ಧನ್ಯವಾದಗಳು",
+    ],
+    "hi": [
+        "नमस्ते, मेरी माँ के लिए BP check-up का appointment चाहिए",
+        "उनकी जन्म तारीख 14 मार्च 1962 है",
+        "कल morning में हो जाए तो अच्छा",
+        "पहला वाला ठीक है",
+        "ठीक है, धन्यवाद",
+    ],
+    "en": [
+        "Hi, I need a BP check-up appointment for my mother",
+        "Her date of birth is 14 March 1962",
+        "Tomorrow morning would be good",
+        "The first one works",
+        "Okay, thank you",
+    ],
+}
+results: list[tuple[str, bool, str]] = []
+
+
+def check(name: str, ok: bool, detail: str = "") -> None:
+    results.append((name, ok, detail))
+    print(f"  {'ok  ' if ok else 'FAIL'}  {name}{'  ' + detail if detail else ''}")
+
+
+async def tools_against_mocks() -> None:
+    print("== A1.2: every tool against the real mocks + SQL store")
+    store = SqlEngineStore()
+    async with httpx.AsyncClient(timeout=10) as client:
+        ctx = CallContext(
+            hospital_id=HOSPITAL_ID,
+            journey=JourneySnapshot("session:e2e-tools"),
+            channel=Channel.WHATSAPP,
+            lang="en",
+            store=store,
+            redis=get_redis(),
+            http=client,
+        )
+        apply_caller(ctx, await resolve_caller(store, HOSPITAL_ID, "whatsapp", RAVI_PHONE))
+
+        async def run(tool: str, **args):
+            return await run_tool(ToolProposal(tool_call_id=tool, tool=tool, args=args), ctx)
+
+        r = await run("lookup_patient")
+        check("lookup_patient (known number + family)", r.ok and len(r.result["patients"]) == 2)
+        r = await run("verify_caller", method="dob", value="1962-03-14", patient_id="pat_lakshmi")
+        check("verify_caller dob (son for mother)", r.ok and ctx.caller_verified, r.reason or "")
+        ctx.journey = replace(ctx.journey, state=S.COLLECT_DETAILS)
+        tomorrow = (now_ist().date() + timedelta(days=1)).isoformat()
+        r = await run(
+            "check_slots", department="General Medicine", date_from=tomorrow, part_of_day="morning"
+        )
+        opts = (r.result or {}).get("options", [])
+        check("check_slots (FHIR Slot search)", r.ok and len(opts) > 0, r.reason or "")
+        ctx.journey = replace(ctx.journey, state=S.OFFER_AND_BOOK)
+        r = await run("book_slot", patient_id="pat_lakshmi", slot_id=opts[-1]["slot_id"])
+        check("book_slot (FHIR Appointment, guards)", r.ok, r.reason or "")
+        aid = r.result["appointment_id"]
+        r2 = await run("book_slot", patient_id="pat_lakshmi", slot_id=opts[-1]["slot_id"])
+        check("book_slot repeat -> earlier result", r2.ok and r2.result.get("duplicate") is True)
+        ctx.journey = replace(ctx.journey, state=S.CONFIRM_WHATSAPP)
+        r = await run("send_confirmation", template="booking_confirmed", appointment_id=aid)
+        check("send_confirmation (outbox row)", r.ok and r.result["queued"], r.reason or "")
+        ctx.journey = replace(ctx.journey, state=S.REMIND_RESCHEDULE)
+        r = await run(
+            "reschedule",
+            patient_id="pat_lakshmi",
+            appointment_id=aid,
+            new_slot_id=opts[0]["slot_id"],
+        )
+        check("reschedule (book new, cancel old)", r.ok, r.reason or "")
+        ctx.journey = replace(ctx.journey, state=S.QUEUE_VISIT_DAY)
+        r = await run("queue_status", appointment_id=r.result["appointment_id"])
+        check("queue_status (queue mock)", r.ok and "token" in (r.result or {}), r.reason or "")
+        r = await run("create_callback", reason="e2e check")
+        check("create_callback (callback_ticket row)", r.ok, r.reason or "")
+        r = await run("escalate", target="front_desk", reason="e2e check")
+        check("escalate (paging mock)", r.ok and r.result["paged"], r.reason or "")
+
+
+async def conversation(lang: str) -> None:
+    print(f"\n== A1.3 / A1.4: scripted WhatsApp conversation ({lang}), real LLM")
+    async with httpx.AsyncClient(base_url=API, timeout=90) as http:
+        for text in CONVERSATIONS[lang]:
+            t0 = time.perf_counter()
+            r = await http.post(
+                "/api/whatsapp/threads/pat_ravi/messages", json={"body": text, "lang": lang}
+            )
+            ms = int((time.perf_counter() - t0) * 1000)
+            r.raise_for_status()
+            print(f"\n  Ravi   › {text}")
+            print(f"  Anshin › {r.json()['reply']['body']}   ({ms} ms)")
+        journeys = [
+            j for j in (await http.get("/api/journeys")).json() if j["patient_id"] == "pat_lakshmi"
+        ]
+        jrn = next((j for j in journeys if j["id"] != "jrn_lakshmi"), None)
+        appts = (
+            await http.get(
+                "/mock/fhir/Appointment", params={"patient": "pat_lakshmi", "status": "booked"}
+            )
+        ).json()
+        print()
+        if jrn:
+            events = (await http.get(f"/api/journeys/{jrn['id']}/events")).json()
+            for e in events:
+                p = e["payload"]
+                if e["type"] == "tool.result":
+                    status = "ok" if p["ok"] else f"refused: {p['reason']}"
+                    print(f"  tool  {p['tool']:<18} {p['ms']:>5} ms  {status}")
+                elif e["type"] == "journey.state_changed":
+                    print(f"  state {p['from']} -> {p['to']}")
+        check("a new journey for Lakshmi", jrn is not None)
+        check(
+            "journey reached CONFIRM_WHATSAPP or later",
+            bool(jrn) and jrn["state"] in ("CONFIRM_WHATSAPP", "REMIND_RESCHEDULE"),
+            jrn["state"] if jrn else "",
+        )
+        booked = [
+            e["resource"]
+            for e in appts.get("entry", [])
+            if e["resource"]["description"] != "mock smoke test"
+        ]
+        check(
+            "an appointment is booked for Lakshmi (FHIR)", len(booked) >= 1, f"{len(booked)} booked"
+        )
+
+
+async def main() -> None:
+    lang = sys.argv[1] if len(sys.argv) > 1 else "kn"
+    phase = sys.argv[2] if len(sys.argv) > 2 else "all"
+    if phase in ("all", "tools"):
+        await tools_against_mocks()
+    if phase in ("all", "chat"):
+        await conversation(lang)
+    failed = [n for n, ok, _ in results if not ok]
+    print(f"\n{len(results) - len(failed)} passed, {len(failed)} failed")
+    print(json.dumps({"failed": failed}, ensure_ascii=False))
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
