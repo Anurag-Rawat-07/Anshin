@@ -33,6 +33,8 @@ async def queue_info(a: MockAppointment) -> dict:
 
 @router.get("/tokens/{appointment_id}")
 async def token(appointment_id: str, db: AsyncSession = Depends(get_session)) -> dict:
+    """Visit-day token for an appointment: token, now serving, people ahead, leave-by time
+    (IST, appointment start minus travel and registration)."""
     a = await db.get(MockAppointment, appointment_id)
     if not a:
         raise HTTPException(404)
@@ -45,5 +47,6 @@ class NowServing(BaseModel):
 
 @router.post("/now-serving/{practitioner_id}")
 async def set_now_serving(practitioner_id: str, body: NowServing) -> dict:
+    """Move a doctor's queue (demo control): set the token now being served."""
     await get_redis().set(f"anshin:queue:now_serving:{practitioner_id}", body.now_serving)
     return {"practitioner_id": practitioner_id, "now_serving": body.now_serving}

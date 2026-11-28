@@ -6,8 +6,10 @@ Appointment create) so the failure row can be demoed live.
 
 Supported search params (subset of the spec):
   GET /Slot?practitioner=<id>|schedule=Schedule/<id>&status=free&start=ge2026-01-01&start=le...
-  GET /Appointment?patient=<id>|actor=<id>
-  GET /Patient?identifier=<abha>|name=<text>
+  GET /Appointment?patient=<id>&actor=<id>&status=booked
+  GET /Patient?identifier=<abha>&name=<text>&telecom=<phone>
+Errors are FHIR ``OperationOutcome`` resources (404 not-found, 400 invalid, 409 conflict,
+503 transient).
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ import secrets
 from datetime import datetime
 
 from anshin_core.resilience.chaos import FailureFlag, is_failing
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -113,8 +115,28 @@ def _r(body: dict, status: int = 200) -> JSONResponse:
     return JSONResponse(body, status_code=status, media_type=FHIR_JSON)
 
 
+def outcome(status: int, code: str, diagnostics: str) -> JSONResponse:
+    """FHIR OperationOutcome error (``code`` from the FHIR issue-type value set)."""
+    return _r(
+        {
+            "resourceType": "OperationOutcome",
+            "issue": [{"severity": "error", "code": code, "diagnostics": diagnostics}],
+        },
+        status,
+    )
+
+
+def not_found(resource: str, rid: str) -> JSONResponse:
+    return outcome(404, "not-found", f"{resource}/{rid} not found")
+
+
+def _digits(phone: str | None) -> str:
+    return "".join(ch for ch in phone or "" if ch.isdigit())[-10:]
+
+
 @router.get("/metadata")
 async def capability() -> JSONResponse:
+    """CapabilityStatement: FHIR 4.0.1, the five resources this mock serves."""
     return _r(
         {
             "resourceType": "CapabilityStatement",
@@ -137,26 +159,37 @@ async def capability() -> JSONResponse:
 
 @router.get("/Patient")
 async def search_patients(
-    identifier: str | None = None, name: str | None = None, db: AsyncSession = Depends(get_session)
+    identifier: str | None = None,
+    name: str | None = None,
+    telecom: str | None = None,
+    db: AsyncSession = Depends(get_session),
 ) -> JSONResponse:
+    """Search patients by ABHA number (``identifier=[system|]value``), ``name`` (contains)
+    or ``telecom`` (phone; the last 10 digits are compared). Returns a searchset Bundle."""
     q = select(Patient).where(Patient.hospital_id == HOSPITAL_ID)
     if identifier:
         q = q.where(Patient.abha_number == identifier.split("|")[-1])
     if name:
         q = q.where(Patient.name.ilike(f"%{name}%"))
-    return _r(bundle([fhir_patient(p) for p in (await db.scalars(q)).all()]))
+    rows = (await db.scalars(q)).all()
+    if telecom:
+        want = _digits(telecom.split("|")[-1])
+        rows = [p for p in rows if want and _digits(p.phone) == want]
+    return _r(bundle([fhir_patient(p) for p in rows]))
 
 
 @router.get("/Patient/{pid}")
 async def read_patient(pid: str, db: AsyncSession = Depends(get_session)) -> JSONResponse:
+    """Read one Patient (404 OperationOutcome if unknown)."""
     p = await db.get(Patient, pid)
     if not p:
-        raise HTTPException(404)
+        return not_found("Patient", pid)
     return _r(fhir_patient(p))
 
 
 @router.get("/Practitioner")
 async def search_practitioners(db: AsyncSession = Depends(get_session)) -> JSONResponse:
+    """All doctors, with department (extension) and languages (communication)."""
     rows = (
         await db.scalars(
             select(MockPractitioner).where(MockPractitioner.hospital_id == HOSPITAL_ID)
@@ -167,9 +200,10 @@ async def search_practitioners(db: AsyncSession = Depends(get_session)) -> JSONR
 
 @router.get("/Practitioner/{pid}")
 async def read_practitioner(pid: str, db: AsyncSession = Depends(get_session)) -> JSONResponse:
+    """Read one Practitioner."""
     d = await db.get(MockPractitioner, pid)
     if not d:
-        raise HTTPException(404)
+        return not_found("Practitioner", pid)
     return _r(fhir_practitioner(d))
 
 
@@ -177,6 +211,8 @@ async def read_practitioner(pid: str, db: AsyncSession = Depends(get_session)) -
 async def search_schedules(
     actor: str | None = None, db: AsyncSession = Depends(get_session)
 ) -> JSONResponse:
+    """One Schedule per doctor (``sch_<practitioner id>``); filter with
+    ``actor=Practitioner/<id>``."""
     q = select(MockPractitioner).where(MockPractitioner.hospital_id == HOSPITAL_ID)
     if actor:
         q = q.where(MockPractitioner.id == actor.split("/")[-1])
@@ -204,6 +240,13 @@ async def search_slots(
     _count: int = 50,
     db: AsyncSession = Depends(get_session),
 ) -> JSONResponse:
+    """Free slots by default. Filter by ``practitioner``, ``schedule``, ``status`` and
+    ``start`` with FHIR date prefixes (``start=ge2026-12-01T00:00:00+05:30&start=lt...``);
+    a bad date is a 400 OperationOutcome."""
+    try:
+        filters = _date_filters(start)
+    except ValueError as exc:
+        return outcome(400, "invalid", f"bad start parameter: {exc}")
     q = select(MockSlot).where(MockSlot.hospital_id == HOSPITAL_ID)
     if practitioner:
         q = q.where(MockSlot.practitioner_id == practitioner.split("/")[-1])
@@ -211,7 +254,7 @@ async def search_slots(
         q = q.where(MockSlot.practitioner_id == schedule.split("/")[-1].removeprefix("sch_"))
     if status:
         q = q.where(MockSlot.status == status)
-    for f in _date_filters(start):
+    for f in filters:
         q = q.where(f)
     rows = (await db.scalars(q.order_by(MockSlot.start).limit(_count))).all()
     return _r(bundle([fhir_slot(s) for s in rows]))
@@ -219,29 +262,38 @@ async def search_slots(
 
 @router.get("/Slot/{sid}")
 async def read_slot(sid: str, db: AsyncSession = Depends(get_session)) -> JSONResponse:
+    """Read one Slot (``free`` or ``busy``)."""
     s = await db.get(MockSlot, sid)
     if not s:
-        raise HTTPException(404)
+        return not_found("Slot", sid)
     return _r(fhir_slot(s))
 
 
 @router.get("/Appointment")
 async def search_appointments(
-    patient: str | None = None, actor: str | None = None, db: AsyncSession = Depends(get_session)
+    patient: str | None = None,
+    actor: str | None = None,
+    status: str | None = None,
+    db: AsyncSession = Depends(get_session),
 ) -> JSONResponse:
+    """Appointments by ``patient``, ``actor`` (practitioner) and ``status``
+    (booked | cancelled | fulfilled)."""
     q = select(MockAppointment).where(MockAppointment.hospital_id == HOSPITAL_ID)
     if patient:
         q = q.where(MockAppointment.patient_id == patient.split("/")[-1])
     if actor:
         q = q.where(MockAppointment.practitioner_id == actor.split("/")[-1])
+    if status:
+        q = q.where(MockAppointment.status == status)
     return _r(bundle([fhir_appointment(a) for a in (await db.scalars(q)).all()]))
 
 
 @router.get("/Appointment/{aid}")
 async def read_appointment(aid: str, db: AsyncSession = Depends(get_session)) -> JSONResponse:
+    """Read one Appointment."""
     a = await db.get(MockAppointment, aid)
     if not a:
-        raise HTTPException(404)
+        return not_found("Appointment", aid)
     return _r(fhir_appointment(a))
 
 
@@ -254,22 +306,11 @@ async def create_appointment(
     """Book: body is a FHIR Appointment with ``slot[0].reference`` and a Patient participant.
 
     Conditional create: ``If-None-Exist: identifier=urn:anshin:idempotency|<key>`` returns
-    the existing appointment instead of booking twice.
+    the existing appointment (200) instead of booking twice. 201 on a new booking, 409
+    OperationOutcome if the slot is taken, 503 while the ``booking`` chaos flag is on.
     """
     if await is_failing(get_redis(), FailureFlag.BOOKING):
-        return _r(
-            {
-                "resourceType": "OperationOutcome",
-                "issue": [
-                    {
-                        "severity": "error",
-                        "code": "transient",
-                        "diagnostics": "Simulated outage (Dev / Failure toggles: booking)",
-                    }
-                ],
-            },
-            503,
-        )
+        return outcome(503, "transient", "Simulated outage (Dev / Failure toggles: booking)")
     key = if_none_exist.split("|")[-1] if if_none_exist else None
     if key and (
         existing := await db.scalar(
@@ -284,19 +325,15 @@ async def create_appointment(
             for p in body["participant"]
             if p["actor"]["reference"].startswith("Patient/")
         )
-    except (KeyError, IndexError, StopIteration) as exc:
-        raise HTTPException(400, "Appointment needs slot[0] and a Patient participant") from exc
+    except (KeyError, IndexError, StopIteration, AttributeError, TypeError):
+        return outcome(400, "invalid", "Appointment needs slot[0] and a Patient participant")
+    if not await db.get(Patient, patient_id):
+        return outcome(400, "invalid", f"Patient/{patient_id} not found")
     slot = await db.get(MockSlot, slot_id, with_for_update=True)
-    if not slot or slot.status != "free":
-        return _r(
-            {
-                "resourceType": "OperationOutcome",
-                "issue": [
-                    {"severity": "error", "code": "conflict", "diagnostics": "Slot is not free"}
-                ],
-            },
-            409,
-        )
+    if not slot:
+        return outcome(400, "invalid", f"Slot/{slot_id} not found")
+    if slot.status != "free":
+        return outcome(409, "conflict", "Slot is not free")
     slot.status = "busy"
     a = MockAppointment(
         id=f"appt_{secrets.token_hex(5)}",
@@ -318,10 +355,13 @@ async def create_appointment(
 async def update_appointment(
     aid: str, body: dict, db: AsyncSession = Depends(get_session)
 ) -> JSONResponse:
-    """Minimal patch: ``{"status": "cancelled"}`` frees the slot."""
+    """Minimal patch: ``{"status": "cancelled"}`` frees the slot (reschedule = cancel the
+    old appointment, then book the new slot)."""
     a = await db.get(MockAppointment, aid)
     if not a:
-        raise HTTPException(404)
+        return not_found("Appointment", aid)
+    if body.get("status") not in (None, "cancelled"):
+        return outcome(400, "not-supported", "only status=cancelled can be patched")
     if body.get("status") == "cancelled" and a.status != "cancelled":
         a.status = "cancelled"
         if a.slot_id and (slot := await db.get(MockSlot, a.slot_id)):

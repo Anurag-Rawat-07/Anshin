@@ -43,6 +43,9 @@ make lint                          # ruff + black --check (Docker), then eslint 
 make format                        # ruff --fix + black, then prettier --write
 make stt-eval                      # STT CER/WER + time per clip (stack up); MODELS="..." LANGS=kn VERBOSE=1
 make llm-smoke                     # A0.1: stream a reply + one tool call, or "Key not set: LLM" (stack up)
+make mock-smoke                    # J1.1: curl every /mock endpoint (FHIR, ABHA, queue, billing, SMS, paging) + /docs check
+make migrate-check                 # J1.2: Alembic upgrade/check/downgrade/upgrade on a throwaway DB
+make chat ARGS="--phone 9845045567 --lang kn"   # terminal WhatsApp simulator (same endpoint) + live tool/state events
 docker compose config -q           # validate compose
 docker compose exec api python -m app.db.seed
 cd apps/web && npm run lint && npm run typecheck && npm run build

@@ -35,7 +35,7 @@ import redis.asyncio as aioredis
 from anshin_core.config import get_settings, key_status
 from anshin_core.events.journey_events import publish
 from anshin_core.journey import JourneySnapshot
-from anshin_core.journey.states import Channel
+from anshin_core.journey.states import Channel, Urgency
 from anshin_core.models import Event, Turn
 from anshin_core.orchestrator import handle_turn
 from anshin_core.resilience import chaos
@@ -82,6 +82,7 @@ class CallPipeline:
         self.call_id = self.room.name
         self.voice_ready = False
         self.turn_index = 0
+        self._started = time.monotonic()
         self._in_speech = False
         self._buffer = bytearray()
         self._turns: asyncio.Queue[tuple[bytes, float]] = asyncio.Queue()
@@ -107,6 +108,7 @@ class CallPipeline:
             if pub.track and pub.track.kind == rtc.TrackKind.KIND_AUDIO:
                 self._on_track(pub.track, pub, participant)
 
+        self._started = time.monotonic()
         await self._event(
             "call.started",
             {
@@ -128,7 +130,10 @@ class CallPipeline:
         await done.wait()
         for t in self._tasks:
             t.cancel()
-        await self._event("call.ended", {"duration_s": 0, "outcome": "info"})
+        # TODO(anurag, A1.3): outcome booked / rescheduled / callback from the journey.
+        outcome = "escalated" if self.scorer.urgency == Urgency.HIGH else "info"
+        duration_s = int(time.monotonic() - self._started)
+        await self._event("call.ended", {"duration_s": duration_s, "outcome": outcome})
 
     async def _wait_for_voice(self) -> None:
         """Never crash while the speech service loads: tell the browser and keep polling."""

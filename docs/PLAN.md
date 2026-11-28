@@ -31,9 +31,9 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
   Done when: the Kannada booking conversation reads naturally.
 
 **Web and API (Jiten)**
-- [ ] **J1.1 [anurag] (reassigned) Mocks.** FHIR R4 Patient, Practitioner, Schedule, Slot and Appointment, returning a conflict on a double booking. ABHA (OTP + link, ABDM sandbox shapes), queue/token, billing, SMS and paging. All appear in `/docs`.
+- [x] **J1.1 [anurag] (reassigned) Mocks.** FHIR R4 Patient, Practitioner, Schedule, Slot and Appointment, returning a conflict on a double booking. ABHA (OTP + link, ABDM sandbox shapes), queue/token, billing, SMS and paging. All appear in `/docs`.
   Done when: every mock is documented and works with curl.
-- [ ] **J1.2 [anurag] (reassigned) Database and migrations.** Tables: `patient`, `channel_identity`, `family_link`, `journey`, `journey_event` (append-only), `audit_log`, `outbox`, `turn_timing`, `callback_ticket`. Every row has `hospital_id`.
+- [x] **J1.2 [anurag] (reassigned) Database and migrations.** Tables: `patient`, `channel_identity`, `family_link`, `journey`, `journey_event` (append-only), `audit_log`, `outbox`, `turn_timing`, `callback_ticket`. Every row has `hospital_id`.
   Done when: Alembic upgrade and downgrade both run cleanly.
 - [ ] **J1.3 API + WebSocket hub.** WhatsApp simulator send and receive go to `handle_turn`, and the WebSocket hub broadcasts to dashboards. Needs: A1.3 (stub until then).
   Done when: a message sent from the simulator gets a reply.

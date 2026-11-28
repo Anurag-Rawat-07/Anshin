@@ -24,6 +24,7 @@ class Page(BaseModel):
 
 @router.post("/page")
 async def page(req: Page) -> dict:
+    """Page staff (``duty_nurse`` or ``front_desk``) about a journey."""
     item = {
         "page_id": f"pg_{secrets.token_hex(4)}",
         "ts": time.time(),
@@ -37,4 +38,5 @@ async def page(req: Page) -> dict:
 
 @router.get("/pages")
 async def pages() -> list[dict]:
+    """The last 50 pages, newest first."""
     return [json.loads(x) for x in await get_redis().lrange(KEY, 0, 49)]
