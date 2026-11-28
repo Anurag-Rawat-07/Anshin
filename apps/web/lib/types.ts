@@ -233,6 +233,18 @@ export interface PatientHome {
   medicines: { name: string; instructions: string; times: string[] }[];
 }
 
+/** POST /api/livekit/token */
+export interface LivekitTokenResponse {
+  token: string;
+  room: string;
+  identity: string;
+  /** Always null: the browser uses NEXT_PUBLIC_LIVEKIT_URL. */
+  url: string | null;
+  voice: "loading" | "ready" | "down";
+  agent_ready: boolean;
+  missing_keys: string[];
+}
+
 export interface ChaosResponse {
   flags: Record<string, boolean>;
   info: Record<string, string>;
@@ -266,4 +278,101 @@ export interface LiveEvent<P = Record<string, unknown>> {
   actor: Actor | null;
   payload: P;
   replay?: boolean;
+}
+
+// Typed payloads (mirror PAYLOADS in anshin_core/models.py).
+
+export type CallOutcome =
+  "booked" | "escalated" | "callback" | "info" | "abandoned" | "rescheduled";
+
+export interface SafetySignal {
+  source: "keyword" | "classifier" | "voice_distress" | "human_request";
+  urgency: Urgency;
+  detail: string;
+  lang: string | null;
+}
+
+export interface EventPayloads {
+  "system.heartbeat": { clients?: number; hello?: boolean };
+  "call.started": { channel: Channel; lang: string; room: string | null; caller_masked: string };
+  "call.ended": { duration_s: number; outcome: CallOutcome };
+  "turn.transcript": {
+    turn: number;
+    text: string;
+    lang: string;
+    final: boolean;
+    translation_en: string | null;
+  };
+  "turn.reply": {
+    turn: number;
+    text: string;
+    interrupted: boolean;
+    sources: string[];
+    translation_en: string | null;
+  };
+  "tool.proposed": { tool_call_id: string; tool: string; args: Record<string, unknown> };
+  "tool.result": {
+    tool_call_id: string;
+    tool: string;
+    ok: boolean;
+    ms: number;
+    result: Record<string, unknown> | null;
+    reason: string | null;
+    holding_line_played: boolean;
+  };
+  "journey.state_changed": {
+    from: JourneyState;
+    to: JourneyState;
+    version: number;
+    actor: Actor;
+    reason: string;
+  };
+  "urgency.changed": { from: Urgency; to: Urgency; reason: string; signals: SafetySignal[] };
+  "escalation.created": {
+    escalation_id: string;
+    urgency: Urgency;
+    target: "duty_nurse" | "front_desk";
+    summary: string;
+  };
+  "stage.timing": StageTimings;
+  "whatsapp.message": {
+    direction: "in" | "out";
+    thread: string;
+    body: string;
+    status: "queued" | "sent" | "delivered" | "read" | "failed";
+  };
+  "outbox.sent": {
+    outbox_id: string;
+    channel: "whatsapp" | "sms";
+    status: "sent" | "failed" | "fallback";
+    fallback_of: string | null;
+  };
+}
+
+/** Narrow a LiveEvent by type: `if (isEvent(e, "urgency.changed")) e.payload.to`. */
+export function isEvent<K extends EventType>(
+  e: LiveEvent<unknown>,
+  type: K,
+): e is LiveEvent<EventPayloads[K]> & { type: K } {
+  return e.type === type;
+}
+
+// ----- LiveKit data topics (agent <-> browser) -----
+
+export interface DtmfMessage {
+  digit: string;
+}
+
+export interface CaptionMessage {
+  speaker: "caller" | "agent";
+  text: string;
+  final: boolean;
+}
+
+export interface AgentStatusMessage {
+  voice: "loading" | "ready" | "down";
+  llm: boolean;
+  lang: Lang | null;
+  lang_locked: boolean;
+  message: string | null;
 }

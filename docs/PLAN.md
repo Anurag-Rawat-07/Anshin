@@ -9,13 +9,13 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
 
 ## Phase 0: Agree and unblock (do this first, together)
 
-- [ ] **B0.1 [both] Freeze contracts v1.** Review `docs/CONTRACTS.md`: REST endpoints and WebSocket events (`call.*`, `turn.*`, `tool.*`, `journey.state_changed`, `urgency.changed`, `escalation.created`, `stage.timing`, `whatsapp.message`, `outbox.sent`).
+- [x] **B0.1 [both] Freeze contracts v1.** Review `docs/CONTRACTS.md`: REST endpoints and WebSocket events (`call.*`, `turn.*`, `tool.*`, `journey.state_changed`, `urgency.changed`, `escalation.created`, `stage.timing`, `whatsapp.message`, `outbox.sent`).
   Done when: both agree, and `models.py` and `types.ts` match.
 - [ ] **J0.1 [jiten] Seed data.** One hospital, 4 doctors with OPD hours (Medicine OPD Dr. 10:00–13:00), 7 days of slots, 6 patients. Include **Lakshmi (64, Kannada, high BP)** with her son linked as `family_link.can_book=true`. Add approved docs (prep instructions, OPD timings, visiting rules) in en/kn/hi.
   Done when: seeding is idempotent and `/mock/fhir/Slot` returns free slots.
 - [ ] **J0.2 [jiten] Event replayer (dev only).** Replays `demo_journeys.json` over `/ws/dashboard`, so the UI can be built before the engine is ready.
   Done when: the dashboard updates live from replayed events.
-- [ ] **A0.1 [anurag] LLM adapter.** Gemini through its OpenAI-compatible endpoint, with streaming and tool calling, and a `KeyNotSet` result when the key is missing.
+- [x] **A0.1 [anurag] LLM adapter.** Gemini through its OpenAI-compatible endpoint, with streaming and tool calling, and a `KeyNotSet` result when the key is missing.
   Done when: a script streams a reply with the key set and returns "Key not set" without it.
 
 ## Phase 1: Text channel end-to-end (WhatsApp simulator)
@@ -31,9 +31,9 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
   Done when: the Kannada booking conversation reads naturally.
 
 **Web and API (Jiten)**
-- [ ] **J1.1 Mocks.** FHIR R4 Patient, Practitioner, Schedule, Slot and Appointment, returning a conflict on a double booking. ABHA (OTP + link, ABDM sandbox shapes), queue/token, billing, SMS and paging. All appear in `/docs`.
+- [ ] **J1.1 [anurag] (reassigned) Mocks.** FHIR R4 Patient, Practitioner, Schedule, Slot and Appointment, returning a conflict on a double booking. ABHA (OTP + link, ABDM sandbox shapes), queue/token, billing, SMS and paging. All appear in `/docs`.
   Done when: every mock is documented and works with curl.
-- [ ] **J1.2 Database and migrations.** Tables: `patient`, `channel_identity`, `family_link`, `journey`, `journey_event` (append-only), `audit_log`, `outbox`, `turn_timing`, `callback_ticket`. Every row has `hospital_id`.
+- [ ] **J1.2 [anurag] (reassigned) Database and migrations.** Tables: `patient`, `channel_identity`, `family_link`, `journey`, `journey_event` (append-only), `audit_log`, `outbox`, `turn_timing`, `callback_ticket`. Every row has `hospital_id`.
   Done when: Alembic upgrade and downgrade both run cleanly.
 - [ ] **J1.3 API + WebSocket hub.** WhatsApp simulator send and receive go to `handle_turn`, and the WebSocket hub broadcasts to dashboards. Needs: A1.3 (stub until then).
   Done when: a message sent from the simulator gets a reply.

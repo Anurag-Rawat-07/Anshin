@@ -4,6 +4,7 @@ import type {
   ChaosResponse,
   Escalation,
   LatencyResponse,
+  LivekitTokenResponse,
   PatientHome,
   SimMessage,
   Stats,
@@ -55,14 +56,7 @@ export const api = {
       body: JSON.stringify({ enabled }),
     }),
   livekitToken: (lang: string, display_name = "Caller") =>
-    post<{
-      token: string;
-      room: string;
-      identity: string;
-      voice: "loading" | "ready" | "down";
-      agent_ready: boolean;
-      missing_keys: string[];
-    }>("/api/livekit/token", { lang, display_name }),
+    post<LivekitTokenResponse>("/api/livekit/token", { lang, display_name }),
   waThreads: () => req<WhatsAppThread[]>("/api/whatsapp/threads"),
   waThread: (pid: string) => req<SimMessage[]>(`/api/whatsapp/threads/${pid}`),
   waSend: (pid: string, body: string) =>

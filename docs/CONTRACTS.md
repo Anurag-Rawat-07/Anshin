@@ -24,7 +24,7 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
                           "tts_engine": "mms"},
                "agent": {"status": "listen_only", "mode": "listen_only", "missing_keys": ["LLM"], "ts": 1764340000.0}},
   "chaos": {"stt": false, "llm": false, "booking": false, "whatsapp": false, "safety_classifier": false},
-  "llm": {"provider": "gemini", "model": "gemini-2.0-flash"},
+  "llm": {"provider": "gemini", "model": "gemini-3.5-flash-lite"},
   "hospital_id": "hsp_blr_demo"
 }
 ```
@@ -54,7 +54,7 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | GET | `/api/calls/live` | live calls |
 | POST | `/api/calls/events` | body `Event` → persisted + broadcast (agent fallback to Redis pub/sub) |
 | POST | `/api/calls/{id}/start`, `/api/calls/{id}/end` | TODO(anurag) |
-| POST | `/api/livekit/token` | body `{lang, display_name}` → `{token, room, identity, voice: "loading"\|"ready"\|"down", agent_ready, missing_keys}` |
+| POST | `/api/livekit/token` | body `{lang, display_name}` → `{token, room, identity, url: null, voice: "loading"\|"ready"\|"down", agent_ready, missing_keys}` (`url` is always null; the browser uses `NEXT_PUBLIC_LIVEKIT_URL`) |
 | GET | `/api/whatsapp/threads` | `{patient_id, name_masked, phone_masked, lang, messages, last}` |
 | GET | `/api/whatsapp/threads/{patient_id}` | `SimMessage[]`: `{id, channel: "whatsapp"\|"sms", direction: "in"\|"out", body, status, created_at}` |
 | POST | `/api/whatsapp/threads/{patient_id}/messages` | body `{body}` → `{inbound, reply}`; runs `orchestrator.handle_turn` |
@@ -94,7 +94,7 @@ Server → client only. Every message uses this envelope:
 
 | type | payload |
 |---|---|
-| `system.heartbeat` | `{"clients": 2}` |
+| `system.heartbeat` | `{"clients": 2}` every 5 s; `{"hello": true}` on connect |
 | `call.started` | `{"channel": "voice", "lang": "kn", "room": "anshin-call-1a2b", "caller_masked": "R••• M••••• (son)"}` |
 | `call.ended` | `{"duration_s": 146, "outcome": "booked"}`; outcome ∈ booked, escalated, callback, info, abandoned, rescheduled |
 | `turn.transcript` | `{"turn": 2, "text": "ನಾಳೆ morning ಆದರೆ ಒಳ್ಳೆಯದು.", "lang": "kn", "final": true, "translation_en": "Tomorrow morning would be good."}` |
@@ -130,6 +130,9 @@ Routing: `kn` → `WHISPER_MODEL_KN` (Kannada fine-tune), `hi`/`en` → `WHISPER
 While models load, `/stt` and `/tts` return **503** `{"status": "loading", "detail": "..."}`. Clients: `anshin_core.speech.WhisperSTT` (raises `SpeechLoading`, or `StageTimeout` after measured Whisper time + `STT_TIMEOUT_MS`) and `anshin_core.speech.LocalTTS`.
 
 ## Agent ↔ browser (LiveKit)
+
+Mirrored as `DATA_TOPICS` in `models.py` and `DtmfMessage` / `CaptionMessage` / `AgentStatusMessage` in `types.ts`.
+
 
 - Room name: `anshin-call-<hex>`. The participant metadata is `{"lang": "kn"}`.
 - Keypad: data packets on topic **`dtmf`** with payload `{"digit": "1"}`. `0` means "a person, please".

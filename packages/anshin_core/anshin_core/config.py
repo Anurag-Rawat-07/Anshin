@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     openai_compatible_base_url: str = ""
     openai_compatible_api_key: str = ""
-    llm_model: str = "gemini-2.0-flash"
+    llm_model: str = "gemini-3.5-flash-lite"
 
     # --- Speech (local services/speech: faster-whisper + MMS-TTS, no keys) ---
     speech_url: str = "http://speech:8001"
@@ -64,6 +64,7 @@ class Settings(BaseSettings):
     tts_timeout_ms: int = 8000
     stt_partial_interval_ms: int = 1000
     llm_first_token_timeout_ms: int = 1200
+    llm_http_timeout_ms: int = 15000  # connect / gap between stream chunks
     slow_tool_holding_line_ms: int = 700
     safety_timeout_ms: int = 150
     fhir_timeout_ms: int = 2000

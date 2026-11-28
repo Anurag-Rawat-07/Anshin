@@ -42,6 +42,7 @@ make test                          # anshin_core pytest in a clean python:3.11 c
 make lint                          # ruff + black --check (Docker), then eslint + prettier --check (apps/web)
 make format                        # ruff --fix + black, then prettier --write
 make stt-eval                      # STT CER/WER + time per clip (stack up); MODELS="..." LANGS=kn VERBOSE=1
+make llm-smoke                     # A0.1: stream a reply + one tool call, or "Key not set: LLM" (stack up)
 docker compose config -q           # validate compose
 docker compose exec api python -m app.db.seed
 cd apps/web && npm run lint && npm run typecheck && npm run build

@@ -144,6 +144,11 @@ class Event(BaseModel):
 # Typed payloads (validate with PAYLOADS[type].model_validate(event.payload)).
 
 
+class SystemHeartbeat(BaseModel):
+    clients: int | None = None  # every 5 s
+    hello: bool | None = None  # first message after connect
+
+
 class CallStarted(BaseModel):
     channel: Channel
     lang: str
@@ -219,6 +224,7 @@ class OutboxSent(BaseModel):
 
 
 PAYLOADS: dict[str, type[BaseModel]] = {
+    "system.heartbeat": SystemHeartbeat,
     "call.started": CallStarted,
     "call.ended": CallEnded,
     "turn.transcript": TurnTranscript,
@@ -231,4 +237,40 @@ PAYLOADS: dict[str, type[BaseModel]] = {
     "stage.timing": StageTimings,
     "whatsapp.message": WhatsAppMessage,
     "outbox.sent": OutboxSent,
+}
+
+
+# ---------------------------------------------------------------------------
+# LiveKit data topics (agent <-> browser)
+# ---------------------------------------------------------------------------
+
+
+class DtmfMessage(BaseModel):
+    """Topic ``dtmf`` (browser -> agent). "0" = a person, please."""
+
+    digit: str
+
+
+class CaptionMessage(BaseModel):
+    """Topic ``captions`` (agent -> browser). Partials about every second."""
+
+    speaker: Literal["caller", "agent"]
+    text: str
+    final: bool = False
+
+
+class AgentStatusMessage(BaseModel):
+    """Topic ``agent_status`` (agent -> browser)."""
+
+    voice: Literal["loading", "ready", "down"]
+    llm: bool
+    lang: Literal["kn", "hi", "en"] | None = None
+    lang_locked: bool = False
+    message: str | None = None
+
+
+DATA_TOPICS: dict[str, type[BaseModel]] = {
+    "dtmf": DtmfMessage,
+    "captions": CaptionMessage,
+    "agent_status": AgentStatusMessage,
 }

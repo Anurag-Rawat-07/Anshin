@@ -35,6 +35,35 @@ class LLMChunk(BaseModel):
     tool_name: str | None = None
     tool_args: dict[str, Any] | None = None
     first_token_ms: int | None = None
+    # Provider-specific fields of a tool call that must be sent back unchanged with the
+    # assistant message (e.g. Gemini's ``extra_content.google.thought_signature``).
+    extra: dict[str, Any] | None = None
+    finish_reason: str | None = None  # on the "done" chunk
+
+
+class KeyNotSet(BaseModel):
+    """Returned by ``get_llm`` instead of a provider when its key is missing.
+
+    Falsy, so ``if not (llm := get_llm()):`` degrades to listen-only. Never raised.
+    """
+
+    name: str = "LLM"
+    env: list[str] = Field(default_factory=list)
+
+    @property
+    def message(self) -> str:
+        return f"Key not set: {self.name}"
+
+    def __bool__(self) -> bool:
+        return False
+
+
+class LLMError(RuntimeError):
+    """The endpoint answered with an error or a malformed stream. Never contains the key."""
+
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
 
 
 class LLMProvider(Protocol):
@@ -52,3 +81,5 @@ class LLMProvider(Protocol):
         ``LLM_FIRST_TOKEN_TIMEOUT_MS`` (1.2 s) via resilience.timeouts.first_item_within.
         """
         ...
+
+    async def aclose(self) -> None: ...

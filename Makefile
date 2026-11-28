@@ -1,4 +1,4 @@
-.PHONY: up down logs ps seed lint format test test-web clean stt-eval
+.PHONY: up down logs ps seed lint format test test-web clean llm-smoke stt-eval
 
 up:            ## Build and start everything (no .env needed)
 	docker compose up --build -d
@@ -30,6 +30,9 @@ format:
 test:          ## anshin_core unit tests in a clean Python 3.11 container
 	docker run --rm -v "$(CURDIR):/src:ro" -e DATA_DIR=/src/data python:3.11-slim \
 		sh -c "cp -r /src/packages/anshin_core /tmp/ac && cd /tmp/ac && pip install -q --root-user-action=ignore '.[dev]' && pytest -q -p no:cacheprovider"
+
+llm-smoke:     ## A0.1: stream one reply + one tool call, or print "Key not set: LLM" (stack up)
+	docker compose exec -T api python -m anshin_core.llm
 
 stt-eval:      ## STT CER/WER + avg time per clip on data/eval_audio/{kn,hi,en} (stack must be up)
 	@# Compare models: make stt-eval MODELS="small vasista22/whisper-kannada-small" LANGS=kn VERBOSE=1
