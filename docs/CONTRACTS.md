@@ -39,6 +39,8 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | GET | `/calls/{call_id}` | `CallDetail`: `{call, journey: {id, state, urgency, version, summary, lang}, patient (masked), transcript[], tools[], events[], timings[], escalation}` |
 | GET | `/nurse-queue` | `Escalation[]` (open first) |
 | POST | `/escalations/{id}/accept` | body `{staff}` → `Escalation` (writes `audit_log`) |
+| POST | `/escalations/{id}/join` | body `{staff}` → `StaffJoinResponse` `{token, room, identity: "staff-…", url: null}` for the live call's LiveKit room; marks the escalation accepted, writes `audit_log`. 409 if the call has ended. The agent stops speaking and stays silent once a `staff-` participant joins |
+| POST | `/escalations/{id}/resolve` | body `{staff, resume: "previous"\|"close", note?}` → `Escalation & {result}`. Status `closed`. `previous`: the journey leaves `ESCALATED` (actor `staff`) to the state it was escalated from, urgency back to `LOW`; `close`: the journey ends (`is_active=false`), the next contact starts a new one. Publishes `journey.state_changed` / `urgency.changed`, writes `audit_log` |
 | GET | `/callbacks` | `CallbackTicket[]` |
 | GET | `/latency?limit=200` | `{target_ms, budget_ms, p50_ms, p95_ms, within_budget_pct, turns: StageTimings[]}` |
 

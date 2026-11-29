@@ -83,6 +83,7 @@ class Caller:
         )
         r.raise_for_status()
         room, token = r.json()["room"], r.json()["token"]
+        self.room_name = room
 
         @self.room.on("data_received")
         def _data(packet: rtc.DataPacket) -> None:
@@ -176,7 +177,31 @@ async def main() -> None:
         await c.wait_quiet(wait_s)
         first = f"{c.agent_first_voice - sent:.1f}s" if c.agent_first_voice else "never"
         c.log(f"agent audio after clip: {c.agent_audio_s:.1f}s (first voice after {first})")
+    if os.getenv("STAFF_JOIN"):
+        await staff_joins(c)
     await c.room.disconnect()
+
+
+async def staff_joins(c: Caller) -> None:
+    """J3.1: a nurse joins through /join; after that the agent must stay silent."""
+    queue = httpx.get(f"{API}/api/dashboard/nurse-queue", timeout=10).json()
+    esc = next((e for e in queue if e["call_id"] == c.room_name), None)
+    if esc is None:
+        c.log("no escalation for this call, so no staff join")
+        return
+    r = httpx.post(
+        f"{API}/api/dashboard/escalations/{esc['id']}/join", json={"staff": "Nurse Kavya"}
+    )
+    r.raise_for_status()
+    nurse = rtc.Room()
+    await nurse.connect(URL, r.json()["token"])
+    c.log(f"staff joined as {r.json()['identity']} (escalation {esc['status']} -> joined)")
+    await c.silence(2.0)
+    c.agent_audio_s, c.agent_first_voice = 0.0, None
+    await c.speak(pcm("tts:en:Hello? Is anyone there? Please help my mother."))
+    await c.silence(12.0)
+    c.log(f"agent audio after staff joined: {c.agent_audio_s:.1f}s (expected 0)")
+    await nurse.disconnect()
 
 
 if __name__ == "__main__":

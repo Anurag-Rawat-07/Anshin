@@ -151,6 +151,17 @@ export interface Escalation {
   accepted_at: string | null;
 }
 
+/** POST /api/dashboard/escalations/{id}/join: a staff token for the live call's room. */
+export interface StaffJoinResponse {
+  token: string;
+  room: string;
+  identity: string;
+  url: null;
+}
+
+/** POST /api/dashboard/escalations/{id}/resolve body `resume`. */
+export type ResolveMode = "previous" | "close";
+
 export interface CallDetail {
   call: {
     id: string;

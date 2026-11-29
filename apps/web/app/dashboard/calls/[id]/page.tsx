@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -12,16 +13,20 @@ import { UrgencyBadge } from "@/components/UrgencyBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { api } from "@/lib/api";
-import type { CallDetail, JourneyState } from "@/lib/types";
+import { LIVEKIT_URL, api } from "@/lib/api";
+import type { CallDetail, JourneyState, StaffJoinResponse } from "@/lib/types";
 import { LANG_LABEL, clock, cn, duration } from "@/lib/utils";
 import { useLiveEvents } from "@/lib/ws";
+
+const StaffCallRoom = dynamic(() => import("@/components/StaffCallRoom"), { ssr: false });
 
 export default function CallDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [d, setD] = useState<CallDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [showEn, setShowEn] = useState(true);
+  const [joined, setJoined] = useState<StaffJoinResponse | null>(null);
+  const [joinErr, setJoinErr] = useState<string | null>(null);
 
   const load = useCallback(
     () =>
@@ -63,17 +68,39 @@ export default function CallDetailPage() {
           {clock(d.call.started_at)} · {duration(d.call.duration_s)}
         </span>
         <div className="ml-auto">
-          {/* TODO(jiten): join the live LiveKit room as staff (token with staff identity). */}
           <Button
             variant="outline"
             size="sm"
-            disabled={d.call.status !== "live"}
-            title={d.call.status !== "live" ? "Call has ended" : "Join the call"}
+            disabled={d.call.status !== "live" || !d.escalation || !!joined}
+            title={
+              d.call.status !== "live"
+                ? "Call has ended"
+                : d.escalation
+                  ? "Join the call (Anshin goes silent)"
+                  : "Only escalated calls can be joined"
+            }
+            onClick={async () => {
+              if (!d.escalation) return;
+              setJoinErr(null);
+              try {
+                setJoined(await api.joinEscalation(d.escalation.id));
+              } catch (e) {
+                setJoinErr(String(e));
+              }
+            }}
           >
             <Headphones className="h-4 w-4" /> Join call
           </Button>
         </div>
       </div>
+      {joined && (
+        <StaffCallRoom
+          token={joined.token}
+          serverUrl={LIVEKIT_URL}
+          onLeave={() => setJoined(null)}
+        />
+      )}
+      {joinErr && <p className="text-sm text-destructive">{joinErr}</p>}
 
       {d.journey && (
         <Card>

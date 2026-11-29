@@ -285,10 +285,8 @@ class AcceptBody(BaseModel):
 async def accept_escalation(
     esc_id: str, body: AcceptBody, db: AsyncSession = Depends(get_session)
 ) -> dict:
-    """Rule 3: a person confirms. Records who accepted (audit_log).
-
-    TODO(jiten): also join the nurse to the LiveKit room if the call is live.
-    """
+    """Rule 3: a person confirms. Records who accepted (audit_log). Joining the live call
+    and resolving are in routers/escalations.py."""
     e = await db.get(Escalation, esc_id)
     if not e:
         raise HTTPException(404)

@@ -21,6 +21,7 @@ from .routers import (
     dashboard,
     dev,
     engine_rpc,
+    escalations,
     journeys,
     livekit_token,
     otp,
@@ -70,6 +71,7 @@ app.add_middleware(
 for r in (
     status,
     dashboard,
+    escalations,
     journeys,
     calls,
     livekit_token,

@@ -7,7 +7,9 @@ import type {
   LatencyResponse,
   LivekitTokenResponse,
   PatientHome,
+  ResolveMode,
   SimMessage,
+  StaffJoinResponse,
   Stats,
   StatusResponse,
   WhatsAppThread,
@@ -47,6 +49,13 @@ export const api = {
   nurseQueue: () => req<Escalation[]>("/api/dashboard/nurse-queue"),
   acceptEscalation: (id: string, staff = "nurse-on-duty") =>
     post<Escalation>(`/api/dashboard/escalations/${id}/accept`, { staff }),
+  joinEscalation: (id: string, staff = "nurse-on-duty") =>
+    post<StaffJoinResponse>(`/api/dashboard/escalations/${id}/join`, { staff }),
+  resolveEscalation: (id: string, resume: ResolveMode, staff = "nurse-on-duty") =>
+    post<Escalation & { result: string }>(`/api/dashboard/escalations/${id}/resolve`, {
+      staff,
+      resume,
+    }),
   latency: () => req<LatencyResponse>("/api/dashboard/latency"),
   reveal: (patient_id: string, field: "name" | "phone" | "dob" | "abha_number") =>
     post<{ value: string | null; logged: boolean }>("/api/audit/reveal", { patient_id, field }),

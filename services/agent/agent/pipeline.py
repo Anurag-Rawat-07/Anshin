@@ -54,7 +54,7 @@ from anshin_core.tracing.stage_timer import StageTimer
 from livekit import rtc
 from livekit.agents import vad as lk_vad
 
-from .barge_in import trim_to_spoken
+from .barge_in import SpokenText, trim_to_spoken
 from .holding import holding_line
 from .keypad import DTMF_TOPIC, parse_keypad
 from .speaker import Speaker
@@ -111,6 +111,9 @@ class CallPipeline:
             idempotency=RedisIdempotencyStore(self.redis),
         )
         self.caller_masked = "unknown number"
+        self.caller_identity: str | None = None
+        #: staff joined the room: Anshin stays silent from then on
+        self.handed_over = False
         #: events from before the call knew its journey; stored once it binds
         self._unbound: list[Event] = []
         self._outcome: str | None = None
@@ -121,6 +124,7 @@ class CallPipeline:
     # ------------------------------------------------------------------ lifecycle
     async def run(self) -> None:
         participant = await self.ctx.wait_for_participant()
+        self.caller_identity = participant.identity
         meta: dict = {}
         with contextlib.suppress(ValueError, AttributeError):
             meta = json.loads(participant.metadata or "{}")
@@ -130,6 +134,9 @@ class CallPipeline:
         await self.speaker.publish()
         self.room.on("track_subscribed", self._on_track)
         self.room.on("data_received", self._on_data)
+        self.room.on("participant_connected", self._on_participant)
+        for p in self.room.remote_participants.values():
+            self._on_participant(p)
         for pub in participant.track_publications.values():
             if pub.track and pub.track.kind == rtc.TrackKind.KIND_AUDIO:
                 self._on_track(pub.track, pub, participant)
@@ -152,7 +159,12 @@ class CallPipeline:
 
         done = asyncio.Event()
         self.room.on("disconnected", lambda *_: done.set())
-        self.room.on("participant_disconnected", lambda *_: done.set())
+
+        def _left(p) -> None:  # only the caller hanging up ends the call (not staff)
+            if getattr(p, "identity", None) == self.caller_identity:
+                done.set()
+
+        self.room.on("participant_disconnected", _left)
         await done.wait()
         for t in self._tasks:
             t.cancel()
@@ -232,8 +244,32 @@ class CallPipeline:
         self._tasks.append(asyncio.create_task(self.speaker.warm(WARM_LINES, lang)))
 
     def _on_track(self, track, publication, participant) -> None:
-        if track.kind == rtc.TrackKind.KIND_AUDIO:
+        # Only the caller is transcribed: a nurse who joins is never a 'caller turn'.
+        if track.kind == rtc.TrackKind.KIND_AUDIO and participant.identity == self.caller_identity:
             self._tasks.append(asyncio.create_task(self._listen(track)))
+
+    def _on_participant(self, participant) -> None:
+        """Staff joined (nurse / front desk, J3.1): hand over. Anshin stops speaking at
+        once and stays silent for the rest of the call; the person takes it from here."""
+        if not participant.identity.startswith("staff-") or self.handed_over:
+            return
+        self.handed_over = True
+        self.speaker.stop()
+        log.info("staff joined (%s): handing over, Anshin goes silent", participant.identity)
+        self._tasks.append(
+            asyncio.create_task(
+                self._data(
+                    "agent_status",
+                    {
+                        "voice": "ready",
+                        "llm": True,
+                        "lang": self.lang,
+                        "lang_locked": self.lang_locked,
+                        "message": "A person from the hospital has joined.",
+                    },
+                )
+            )
+        )
 
     async def _listen(self, track: rtc.Track) -> None:
         audio = rtc.AudioStream(track, sample_rate=IN_SR, num_channels=1)
@@ -352,7 +388,7 @@ class CallPipeline:
         return None
 
     async def _handle(self, pcm: bytes, ended_at: float) -> None:
-        if not self.voice_ready:
+        if not self.voice_ready or self.handed_over:
             return
         self.turn_index += 1
         timer = StageTimer(self.turn_index, self.s.latency_budget_ms, t0=ended_at)
@@ -498,11 +534,15 @@ class CallPipeline:
             if timer:
                 timer.mark("filter_first_audio")
 
+        if self.handed_over:  # a person has the call now
+            return SpokenText()
         return await self.speaker.say(
             sentences, lang=lang or self.lang, style=style, on_first_audio=first_audio
         )
 
     async def _reply_event(self, text: str, interrupted: bool) -> None:
+        if not text and self.handed_over:
+            return
         await self._data("captions", {"speaker": "agent", "text": text, "final": True})
         await self._event(
             "turn.reply",
