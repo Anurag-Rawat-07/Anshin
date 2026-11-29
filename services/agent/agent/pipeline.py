@@ -271,8 +271,11 @@ class CallPipeline:
                 continue
             if len(self._buffer) < IN_SR * 2 * MIN_PARTIAL_AUDIO_S:
                 continue
+            # Partials use the fast fallback model: the speech service locks per model,
+            # so a partial on the primary model would delay the final transcript (A2.4).
+            stt = self.stt_fallback or self.stt
             try:
-                t = await self.stt.transcribe(bytes(self._buffer), lang=self._hint(), final=False)
+                t = await stt.transcribe(bytes(self._buffer), lang=self._hint(), final=False)
             except Exception as exc:  # noqa: BLE001 - captions are best effort
                 log.warning("partial transcript failed: %r", exc)
                 continue

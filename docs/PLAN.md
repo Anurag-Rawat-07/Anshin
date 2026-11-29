@@ -51,7 +51,7 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
   Done when: you hear a reply in Kannada.
 - [x] **A2.2 [anurag] Voice uses the same orchestrator.** A journey started on a call continues in WhatsApp without asking anything twice. Needs: A1.3.
 - [x] **A2.3 [anurag] Barge-in + holding line.** Speech stops when the caller talks over it, and unspoken words are removed from the record. Any tool slower than 700 ms triggers a holding line ("Checking the doctor's timings").
-- [ ] **A2.4 [anurag] Stage timings.** Record per turn: end of turn, final transcript, safety check, first LLM sentence, filter and first audio. Local CPU speech won't reach the deck's 1.1 s target, so show the measured numbers honestly next to the budget. Tune by trying `WHISPER_MODEL=base` and shorter TTS sentences.
+- [x] **A2.4 [anurag] Stage timings.** Record per turn: end of turn, final transcript, safety check, first LLM sentence, filter and first audio. Local CPU speech won't reach the deck's 1.1 s target, so show the measured numbers honestly next to the budget. Tune by trying `WHISPER_MODEL=base` and shorter TTS sentences.
 - [x] **J2.2 [jiten] Latency page.** Per-stage bars against the 1.5 s budget, plus p95 across turns.
 
 🎯 **Milestone M2:** A browser call in Kannada books a slot, the WhatsApp simulator shows the confirmation, and the latency page shows the call's turns.

@@ -5,9 +5,10 @@ from __future__ import annotations
 from anshin_core.events.call_rows import CALL_EVENTS, call_ended_fields, call_started_fields
 from anshin_core.models import Event
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .db.models import Call, Journey, JourneyEvent
+from .db.models import Call, Journey, JourneyEvent, TurnTiming
 
 
 async def apply_call_event(session: AsyncSession, event: Event) -> None:
@@ -41,6 +42,39 @@ async def apply_call_event(session: AsyncSession, event: Event) -> None:
     if event.journey_id and call.journey_id is None:
         if await session.get(Journey, event.journey_id) is not None:
             call.journey_id = event.journey_id
+    await session.commit()
+
+
+TIMING_FIELDS = (
+    "end_of_turn_ms",
+    "transcript_ms",
+    "safety_ms",
+    "llm_first_sentence_ms",
+    "filter_first_audio_ms",
+    "total_ms",
+    "budget_ms",
+)
+
+
+async def apply_timing_event(session: AsyncSession, event: Event) -> None:
+    """Store a ``stage.timing`` event as a ``turn_timing`` row (latency page, p50/p95).
+    Idempotent per (call, turn). Needs the call row, which ``call.started`` created."""
+    if event.type != "stage.timing" or not event.call_id:
+        return
+    p = event.payload or {}
+    if p.get("turn") is None or await session.get(Call, event.call_id) is None:
+        return
+    await session.execute(
+        insert(TurnTiming)
+        .values(
+            hospital_id=event.hospital_id,
+            call_id=event.call_id,
+            turn=p["turn"],
+            created_at=event.ts,
+            **{k: p.get(k) for k in TIMING_FIELDS if p.get(k) is not None},
+        )
+        .on_conflict_do_nothing(index_elements=["call_id", "turn"])
+    )
     await session.commit()
 
 
