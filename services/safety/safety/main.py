@@ -11,12 +11,12 @@ from anshin_core.journey.states import Urgency
 from anshin_core.safety.keywords import KeywordRules
 from fastapi import FastAPI, Request
 
+from .classifier import SafetyClassifier
 from .emotion2vec import VoiceDistress
-from .indicbert import IndicBertClassifier
 from .schemas import ClassifyRequest, ClassifyResponse, KeywordResponse
 
 logging.basicConfig(level=logging.INFO)
-indicbert = IndicBertClassifier()
+classifier = SafetyClassifier()
 distress = VoiceDistress()
 rules: KeywordRules | None = None
 
@@ -25,7 +25,7 @@ rules: KeywordRules | None = None
 async def lifespan(app: FastAPI):
     global rules
     rules = KeywordRules.load()
-    indicbert.load()
+    classifier.load_in_background()  # the embedding model may still be downloading
     distress.load()
     yield
 
@@ -41,15 +41,16 @@ async def health() -> dict:
             lang: sum(len(v) for v in r.values())
             for lang, r in (rules.rules.items() if rules else [])
         },
-        "indicbert": indicbert.reason,
+        "classifier": classifier.reason,
         "emotion2vec": "enabled" if distress.enabled else "disabled (ENABLE_EMOTION2VEC=false)",
     }
 
 
 @app.post("/classify", response_model=ClassifyResponse)
-async def classify(req: ClassifyRequest) -> ClassifyResponse:
-    """IndicBERT, one sentence. ``status="unavailable"`` until weights are present."""
-    return indicbert.classify(req.text)
+def classify(req: ClassifyRequest) -> ClassifyResponse:
+    """One sentence -> LOW / MEDIUM / HIGH. ``status="unavailable"`` until the trained head
+    and the embedding model are loaded. Sync def: runs in the threadpool."""
+    return classifier.classify(req.text)
 
 
 @app.post("/keywords", response_model=KeywordResponse)

@@ -1,4 +1,4 @@
-.PHONY: call-smoke replay up down logs ps seed lint format test test-web clean engine-e2e chat migrate-check mock-smoke llm-smoke stt-eval
+.PHONY: safety-train call-smoke replay up down logs ps seed lint format test test-web clean engine-e2e chat migrate-check mock-smoke llm-smoke stt-eval
 
 up:            ## Build and start everything (no .env needed)
 	docker compose up --build -d
@@ -58,3 +58,8 @@ call-smoke:    ## A2.x: scripted phone call (stack up): CLIPS="kn/demo_01_book_b
 	docker compose run --rm --no-deps -T -e CLIPS="$(or $(CLIPS),kn/demo_01_book_bp)" -e LANG_KEY="$(LANG_KEY)" -e CALLER="$(CALLER)" \
 		-e WAIT_S="$(or $(WAIT_S),20)" -e BARGE_IN_S="$(BARGE_IN_S)" \
 		-v "$(CURDIR)/services/agent/scripts:/scripts:ro" --entrypoint python agent /scripts/call_smoke.py
+
+safety-train:  ## A3.2: train the safety classifier head (e5-small + softmax) -> data/safety/classifier_head.npz
+	docker compose run --rm --no-deps -T -v "$(CURDIR)/data/safety:/out" safety sh -c \
+		"python -m safety.train --data /data/safety/classifier_seed.jsonl --out /out && \
+		 chown $$(id -u):$$(id -g) /out/classifier_head.npz /out/classifier_eval.json"

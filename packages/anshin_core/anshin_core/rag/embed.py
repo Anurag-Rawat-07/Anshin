@@ -52,5 +52,9 @@ def embed_passages(texts: list[str]) -> list[list[float]]:
     return [v.tolist() for v in _model().embed([f"passage: {t}" for t in texts])]
 
 
+def embed_queries(texts: list[str]) -> list[list[float]]:
+    return [v.tolist() for v in _model().embed([f"query: {t}" for t in texts])]
+
+
 def embed_query(text: str) -> list[float]:
     return next(iter(_model().embed([f"query: {text}"]))).tolist()

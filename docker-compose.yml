@@ -113,6 +113,8 @@ services:
       - "8100"
     volumes:
       - ./data:/data:ro
+      # the classifier's embedding model (shared with the api's RAG; DECISIONS #29)
+      - embed_models:/models/embed
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=3)"]
       interval: 10s

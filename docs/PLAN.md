@@ -59,7 +59,7 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
 ## Phase 3: Safety check and escalation
 
 - [x] **A3.1 [anurag] Keyword rules** for kn/hi/en (chest pain, breathlessness and so on), plus a request for a human (saying "human" or pressing 0).
-- [ ] **A3.2 [anurag] Safety service.** An IndicBERT classifier with a small head trained on about 300 labelled seed sentences across the 3 languages. emotion2vec sits behind `ENABLE_EMOTION2VEC`.
+- [x] **A3.2 [anurag] Safety service.** An IndicBERT classifier with a small head trained on about 300 labelled seed sentences across the 3 languages. emotion2vec sits behind `ENABLE_EMOTION2VEC`.
   Done when: `/classify` returns an urgency level, and reports "unavailable" if there are no weights.
 - [x] **A3.3 [anurag] Urgency scorer and actions.** Urgency takes the highest signal and never goes down. Medium means a slower, calmer voice and an offer of a person. High means cut speech mid-sentence, pause bookings (`book_slot` shows "paused: escalated") and create an escalation with a summary.
 - [x] **A3.4 [anurag] Output filter + RAG.** Ingest the approved docs into pgvector and block diagnoses and doses. If there's no source: "I don't know, a person will call you" and a ticket is opened.

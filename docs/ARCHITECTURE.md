@@ -32,7 +32,7 @@ flowchart LR
     O --> L[LLM adapter]
   end
   T --> M[(mock FHIR / ABHA / queue / SMS / paging)]
-  S --> SF[safety service<br/>IndicBERT, emotion2vec]
+  S --> SF[safety service<br/>e5 classifier, emotion2vec flagged]
   AG --> SP[speech service<br/>faster-whisper + MMS-TTS, CPU]
   CORE --> PG[(Postgres + pgvector)]
   CORE --> RD[(Redis: live call state,<br/>chaos flags, events)]
@@ -48,7 +48,7 @@ sequenceDiagram
   participant C as Caller
   participant LK as LiveKit room (VAD, turn-taking, barge-in)
   participant STT as Whisper STT (local, services/speech)
-  participant SAF as Safety (keywords + IndicBERT)
+  participant SAF as Safety (keywords + e5 classifier)
   participant LLM as LLM agent
   participant SM as State machine + tool guards
   participant F as Output filter
@@ -121,7 +121,7 @@ Each journey has one patient and one state at a time. The tables in `journey/tra
 Urgency is the highest signal seen so far, and it **never goes down during a call**. The signals are:
 
 - per-language keyword rules (`data/safety/keywords.*.yaml`), always on and run in-process
-- an IndicBERT classifier, run on each sentence
+- a multilingual-e5-small classifier (DECISIONS #29), run on each sentence
 - emotion2vec voice distress on 3 s windows (`ENABLE_EMOTION2VEC`)
 - an explicit request for a human (saying "human", or pressing 0)
 

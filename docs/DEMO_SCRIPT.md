@@ -38,7 +38,7 @@ Go to `/patient` (Lakshmi, ಕ): **token 14 · now serving 9 · 5 ahead · leave
 ## 4. Chest pain → duty nurse (60 s), *call_lakshmi_chest*
 
 - She asks about her token. Then: "ಬೆಳಿಗ್ಗೆಯಿಂದ ಸ್ವಲ್ಪ **ಎದೆ ನೋವು** ಇದೆ, **ಉಸಿರಾಟದ ತೊಂದರೆ** ಕೂಡ."
-- **Safety signals:** keyword ಎದೆ ನೋವು + IndicBERT → **HIGH**. Urgency never goes down.
+- **Safety signals:** keyword ಎದೆ ನೋವು + the e5 classifier → **HIGH**. Urgency never goes down.
 - The reply shows **stopped mid-sentence**: only the words she actually heard are kept.
 - The stepper shows **ESCALATED**: bookings are paused.
 - Go to `/dashboard/nurse`: the summary card (64 F, Kannada, chest pain since morning, visit 11:00 with Dr. Rao, booked by son). Click **Accept**. Rule 3: a person confirms.
