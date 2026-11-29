@@ -7,7 +7,9 @@ agent_status, and how many seconds of audio the agent spoke after each clip.
 Run with the agent image (it has the LiveKit SDK):
     make call-smoke CLIPS="kn/demo_01_book_bp kn/demo_05_chest_pain" LANG_KEY=1
 
-Env: CLIPS (space separated, without .wav), LANG_KEY (1 kn, 2 hi, 3 en; empty = detect),
+Env: CLIPS (separated by '|'; an eval clip path without .wav, or 'tts:<lang>:<text>' to
+synthesise the line with the local TTS), CALLER (seeded patient id the call comes from,
+via the api's caller ID; empty = unknown number), LANG_KEY (1 kn, 2 hi, 3 en; empty = detect),
 WAIT_S (seconds to listen after each clip, default 20), BARGE_IN_S (if set: speak the
 next clip this many seconds after the agent starts replying, to test barge-in).
 """
@@ -15,29 +17,47 @@ next clip this many seconds after the agent starts replying, to test barge-in).
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import os
-import secrets
 import time
 import wave
 from pathlib import Path
 
+import httpx
 import numpy as np
-from livekit import api as lk
 from livekit import rtc
 
 SR = 16000
 FRAME = SR // 100  # 10 ms
 DATA = Path(os.getenv("DATA_DIR", "/data")) / "eval_audio"
 URL = os.getenv("LIVEKIT_URL", "ws://livekit:7880")
-KEY = os.getenv("LIVEKIT_API_KEY", "devkey")
-SECRET = os.getenv("LIVEKIT_API_SECRET", "secret")
+API = os.getenv("API_INTERNAL_URL", "http://api:8000")
+SPEECH = os.getenv("SPEECH_URL", "http://speech:8001")
+
+
+def _wav(data: bytes) -> np.ndarray:
+    with wave.open(io.BytesIO(data)) as w:
+        rate, a = w.getframerate(), np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+    if rate != SR:  # linear resample to 16 kHz
+        x = np.linspace(0, len(a) - 1, int(len(a) * SR / rate))
+        a = np.interp(x, np.arange(len(a)), a).astype(np.int16)
+    return a
 
 
 def pcm(clip: str) -> np.ndarray:
-    with wave.open(str(DATA / f"{clip}.wav")) as w:
-        assert w.getframerate() == SR and w.getnchannels() == 1, "16 kHz mono WAV expected"
-        return np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+    if clip.startswith("tts:"):
+        _, lang, text = clip.split(":", 2)
+        r = httpx.post(f"{SPEECH}/tts", json={"text": text, "language": lang}, timeout=60)
+        r.raise_for_status()
+        return _wav(r.content)
+    return _wav((DATA / f"{clip}.wav").read_bytes())
+
+
+def label(clip: str) -> str:
+    if clip.startswith("tts:"):
+        return clip.split(":", 2)[2]
+    return (DATA / f"{clip}.txt").read_text(encoding="utf-8").strip()
 
 
 class Caller:
@@ -54,16 +74,15 @@ class Caller:
     def log(self, msg: str) -> None:
         print(f"[{time.monotonic() - self.t0:6.1f}s] {msg}", flush=True)
 
-    async def join(self) -> None:
-        room = f"anshin-call-smoke{secrets.token_hex(3)}"
-        token = (
-            lk.AccessToken(KEY, SECRET)
-            .with_identity(f"caller-{secrets.token_hex(3)}")
-            .with_name("Smoke caller")
-            .with_metadata(json.dumps({"lang": self.lang}))
-            .with_grants(lk.VideoGrants(room_join=True, room=room))
-            .to_jwt()
+    async def join(self, caller: str | None) -> None:
+        # The same token endpoint as the browser, so caller ID (metadata) is real.
+        r = httpx.post(
+            f"{API}/api/livekit/token",
+            json={"lang": self.lang, "display_name": "Smoke caller", "caller_patient_id": caller},
+            timeout=10,
         )
+        r.raise_for_status()
+        room, token = r.json()["room"], r.json()["token"]
 
         @self.room.on("data_received")
         def _data(packet: rtc.DataPacket) -> None:
@@ -125,13 +144,13 @@ class Caller:
 
 
 async def main() -> None:
-    clips = os.getenv("CLIPS", "kn/demo_01_book_bp").split()
+    clips = [c.strip() for c in os.getenv("CLIPS", "kn/demo_01_book_bp").split("|") if c.strip()]
     lang_key = os.getenv("LANG_KEY", "1")
     wait_s = float(os.getenv("WAIT_S", "20"))
     barge_in = os.getenv("BARGE_IN_S")
-    lang = {"1": "kn", "2": "hi", "3": "en"}.get(lang_key, clips[0].split("/")[0])
+    lang = {"1": "kn", "2": "hi", "3": "en"}.get(lang_key, "kn")
     c = Caller(lang)
-    await c.join()
+    await c.join(os.getenv("CALLER") or None)
 
     for _ in range(180):  # the agent greets once the speech models are ready
         await c.silence(0.5)
@@ -144,7 +163,7 @@ async def main() -> None:
 
     for i, clip in enumerate(clips):
         c.agent_audio_s, c.agent_first_voice = 0.0, None
-        c.log(f"speaking {clip}: {(DATA / f'{clip}.txt').read_text(encoding='utf-8').strip()}")
+        c.log(f"speaking: {label(clip)}")
         sent = time.monotonic()
         await c.speak(pcm(clip))
         await c.silence(1.0)  # end of turn for the VAD

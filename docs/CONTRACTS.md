@@ -54,7 +54,7 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | GET | `/api/calls/live` | live calls |
 | POST | `/api/calls/events` | body `Event` → persisted + broadcast (agent fallback to Redis pub/sub) |
 | POST | `/api/calls/{id}/start`, `/api/calls/{id}/end` | TODO(anurag) |
-| POST | `/api/livekit/token` | body `{lang, display_name}` → `{token, room, identity, url: null, voice: "loading"\|"ready"\|"down", agent_ready, missing_keys}` (`url` is always null; the browser uses `NEXT_PUBLIC_LIVEKIT_URL`) |
+| POST | `/api/livekit/token` | body `{lang, display_name, caller_patient_id?}` (demo caller ID: the call comes "from" that seeded patient's phone; omitted = unknown number) → `{token, room, identity, url: null, voice: "loading"\|"ready"\|"down", agent_ready, missing_keys}` (`url` is always null; the browser uses `NEXT_PUBLIC_LIVEKIT_URL`) |
 | GET | `/api/whatsapp/threads` | `{patient_id, name_masked, phone_masked, lang, messages, last}` |
 | GET | `/api/whatsapp/threads/{patient_id}` | `SimMessage[]`: `{id, channel: "whatsapp"\|"sms", direction: "in"\|"out", body, status, created_at, template}`. `template` is the outbox template (`booking_confirmed`, `prep_instructions`, `token_update`, `reschedule_link`, `callback_created`, `seed`) for delivered updates, `null` for chat replies; the simulator renders it as a card |
 | POST | `/api/whatsapp/threads/{patient_id}/messages` | body `{body, lang?}` → `{inbound, reply}`; runs `orchestrator.handle_turn`. `lang` (`kn`\|`hi`\|`en`) defaults to the patient's preferred language. `make chat` uses this endpoint from the terminal |
@@ -136,7 +136,8 @@ While models load, `/stt` and `/tts` return **503** `{"status": "loading", "deta
 Mirrored as `DATA_TOPICS` in `models.py` and `DtmfMessage` / `CaptionMessage` / `AgentStatusMessage` in `types.ts`.
 
 
-- Room name: `anshin-call-<hex>`. The participant metadata is `{"lang": "kn"}`.
+- Room name: `anshin-call-<hex>`. The participant metadata is `{"lang": "kn", "caller_hash"?: "<HMAC of the phone number>", "caller_masked"?: "R•••• M•••• ••••2233"}`. Caller ID arrives only as the hash (like `channel_identity.value_hash`), never the raw number; the agent resolves it like a WhatsApp number (A2.2).
+- Internal (not in `/docs`): the agent reaches the database through the api, `POST /internal/engine/{method}` (the `EngineStore` methods, `anshin_core.store_http`) and `POST /internal/engine/persist_events` (events from before the call knew its journey).
 - Keypad: data packets on topic **`dtmf`** with payload `{"digit": "1"}`. `0` means "a person, please".
 - Captions (agent → browser): topic **`captions`**, `{"speaker": "caller"|"agent", "text": "...", "final": false}`. Partials arrive about every second while the caller speaks.
 - Agent status (agent → browser): topic **`agent_status`**, `{"voice": "loading"|"ready"|"down", "llm": true, "lang": "kn"|"hi"|"en"|null, "lang_locked": false, "message": "Voice models loading…"|null}`.

@@ -38,5 +38,7 @@
   "agent_here": "अंशिन कॉल पर है।",
   "you": "आप",
   "voice_loading": "आवाज़ मॉडल लोड हो रहे हैं…",
-  "lang_locked": "भाषा: {lang}"
+  "lang_locked": "भाषा: {lang}",
+  "calling_from": "किस नंबर से कॉल",
+  "unknown_number": "अनजान नंबर"
 }

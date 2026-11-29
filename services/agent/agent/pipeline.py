@@ -31,13 +31,15 @@ import time
 from collections.abc import AsyncIterator
 from dataclasses import replace
 
+import httpx
 import redis.asyncio as aioredis
 from anshin_core.config import get_settings, key_status
 from anshin_core.events.journey_events import publish
+from anshin_core.identity.resolver import apply_caller, resolve_caller_hash
 from anshin_core.journey import JourneySnapshot
 from anshin_core.journey.states import Channel, Urgency
 from anshin_core.models import Event, Turn
-from anshin_core.orchestrator import handle_turn
+from anshin_core.orchestrator import handle_turn, save_journey
 from anshin_core.resilience import chaos
 from anshin_core.resilience.fallbacks import FallbackAction, on_stt_timeout
 from anshin_core.resilience.timeouts import StageTimeout
@@ -47,6 +49,7 @@ from anshin_core.safety.output_filter import filter_sentence
 from anshin_core.speech import LocalTTS, SpeechLoading, WhisperSTT, speech_status
 from anshin_core.speech.fallback_stt import get_fallback_stt
 from anshin_core.speech.stt_base import Transcript
+from anshin_core.store_http import HttpEngineStore, encode
 from anshin_core.tools.context import CallContext
 from anshin_core.tools.idempotency import RedisIdempotencyStore
 from anshin_core.tracing.stage_timer import StageTimer
@@ -88,23 +91,34 @@ class CallPipeline:
         self._buffer = bytearray()
         self._turns: asyncio.Queue[tuple[bytes, float]] = asyncio.Queue()
         self._tasks: list[asyncio.Task] = []
-        # TODO(anurag, A2.2): resolve caller -> patient -> open journey via the api.
+        # A2.2: the same engine store as WhatsApp, over HTTP (the agent has no database).
+        # The journey is provisional until verify_caller binds the patient's real journey.
+        self.store = HttpEngineStore(
+            self.s.api_internal_url, timeout_s=self.s.engine_store_timeout_ms / 1000
+        )
         self.ctx_engine = CallContext(
             hospital_id=self.s.hospital_id,
             journey=JourneySnapshot(journey_id=f"call:{self.call_id}"),
             channel=Channel.VOICE,
             call_id=self.call_id,
-            # TODO(anurag, A2.2): store= (patients, journeys) so voice tools can verify/book.
+            store=self.store,
             redis=self.redis,
             idempotency=RedisIdempotencyStore(self.redis),
         )
+        self.caller_masked = "unknown number"
+        #: events from before the call knew its journey; stored once it binds
+        self._unbound: list[Event] = []
+        self._outcome: str | None = None
 
     # ------------------------------------------------------------------ lifecycle
     async def run(self) -> None:
         participant = await self.ctx.wait_for_participant()
+        meta: dict = {}
         with contextlib.suppress(ValueError, AttributeError):
-            self.lang = json.loads(participant.metadata or "{}").get("lang", "kn")
+            meta = json.loads(participant.metadata or "{}")
+        self.lang = meta.get("lang", "kn")
         self.ctx_engine.lang = self.lang
+        await self._resolve_caller(meta)
         await self.speaker.publish()
         self.room.on("track_subscribed", self._on_track)
         self.room.on("data_received", self._on_data)
@@ -119,7 +133,7 @@ class CallPipeline:
                 "channel": "voice",
                 "lang": self.lang,
                 "room": self.room.name,
-                "caller_masked": "caller",
+                "caller_masked": self.caller_masked,
             },
         )
         self._tasks.append(asyncio.create_task(self._turn_worker()))
@@ -134,10 +148,29 @@ class CallPipeline:
         await done.wait()
         for t in self._tasks:
             t.cancel()
-        # TODO(anurag, A1.3): outcome booked / rescheduled / callback from the journey.
-        outcome = "escalated" if self.scorer.urgency == Urgency.HIGH else "info"
+        outcome = self._outcome or "info"
+        escalated = self.ctx_engine.journey.state.value == "ESCALATED"
+        if self.scorer.urgency == Urgency.HIGH or escalated:
+            outcome = "escalated"
         duration_s = int(time.monotonic() - self._started)
         await self._event("call.ended", {"duration_s": duration_s, "outcome": outcome})
+        with contextlib.suppress(Exception):
+            await self.store.aclose()
+
+    async def _resolve_caller(self, meta: dict) -> None:
+        """Caller ID (demo: the 'Calling from' picker; the api sends only the number's
+        hash). Known number -> the caller and their family links, not verified yet."""
+        try:
+            caller = await resolve_caller_hash(
+                self.store, self.s.hospital_id, "phone", meta.get("caller_hash")
+            )
+        except Exception as exc:  # noqa: BLE001 - api down: treat as an unknown number
+            log.warning("caller lookup failed: %s", exc)
+            return
+        apply_caller(self.ctx_engine, caller)
+        if caller.known:
+            self.caller_masked = meta.get("caller_masked") or "known number"
+        log.info("caller %s", "known" if caller.known else "unknown number")
 
     async def _wait_for_voice(self) -> None:
         """Never crash while the speech service loads: tell the browser and keep polling."""
@@ -181,7 +214,11 @@ class CallPipeline:
         self.ctx_engine.journey = replace(self.ctx_engine.journey, lang=lang)
         with contextlib.suppress(Exception):
             await self.redis.set(f"anshin:call:{self.call_id}:lang", lang, ex=86400)
-        # TODO(anurag, A2.2): once the call resolves its journey, persist journey.lang.
+        # Stored on the journey when the call binds to it (bind_journey); if it is bound
+        # already, save it now.
+        if self.ctx_engine.journey_persisted:
+            with contextlib.suppress(Exception):
+                await save_journey(self.ctx_engine)
         log.info("language locked to %s (%s)", lang, source)
         await self._status()
 
@@ -375,7 +412,8 @@ class CallPipeline:
             # Safety already ran beside STT above, so the engine skips its own pass.
             async for out in handle_turn(self.ctx_engine, turn, settings=self.s, run_safety=False):
                 if out.kind == "event" and out.event is not None:
-                    await publish(self.redis, out.event)
+                    self._note_outcome(out.event)
+                    await self._emit(out.event)
                     continue
                 if out.kind == "stop_speaking":
                     self.speaker.stop()
@@ -412,7 +450,9 @@ class CallPipeline:
     async def _reply_event(self, text: str, interrupted: bool) -> None:
         await self._data("captions", {"speaker": "agent", "text": text, "final": True})
         await self._event(
-            "turn.reply", {"turn": self.turn_index, "text": text, "interrupted": interrupted}
+            "turn.reply",
+            {"turn": self.turn_index, "text": text, "interrupted": interrupted},
+            actor="agent",
         )
 
     async def _data(self, topic: str, payload: dict) -> None:
@@ -422,14 +462,55 @@ class CallPipeline:
             )
 
     async def _event(self, type_: str, payload: dict, actor: str = "system") -> None:
-        await publish(
-            self.redis,
+        bound = self.ctx_engine.journey_persisted
+        await self._emit(
             Event(
                 type=type_,
                 hospital_id=self.s.hospital_id,
+                journey_id=self.ctx_engine.journey.journey_id if bound else None,
                 call_id=self.call_id,
                 channel=Channel.VOICE,
                 actor=actor,
                 payload=payload,
-            ),
+            )
         )
+
+    async def _emit(self, event: Event) -> None:
+        """Publish live. Events from before the journey is known are kept, and stored on
+        the journey as soon as the call binds to it, so the call detail shows the whole
+        call (they are not broadcast twice)."""
+        if self.ctx_engine.journey_persisted and self._unbound:
+            await self._flush_unbound()  # first, so the stored order matches the call
+        await publish(self.redis, event)
+        if not self.ctx_engine.journey_persisted:
+            self._unbound.append(event)
+
+    async def _flush_unbound(self) -> None:
+        jid = self.ctx_engine.journey.journey_id
+        events = [e.model_copy(update={"journey_id": jid}) for e in self._unbound]
+        self._unbound = []
+        try:
+            async with httpx.AsyncClient(
+                base_url=self.s.api_internal_url,
+                timeout=self.s.engine_store_timeout_ms / 1000,
+            ) as client:
+                await client.post(
+                    "/internal/engine/persist_events",
+                    json=[encode(e.model_dump(mode="json")) for e in events],
+                )
+        except httpx.HTTPError as exc:
+            log.warning("could not store %d early events: %s", len(events), exc)
+
+    def _note_outcome(self, event: Event) -> None:
+        """call.ended outcome from what the tools actually did in this call."""
+        if event.type != "tool.result" or not event.payload.get("ok"):
+            return
+        tool = event.payload.get("tool")
+        if tool == "book_slot":
+            self._outcome = "booked"
+        elif tool == "reschedule":
+            self._outcome = "rescheduled"
+        elif tool == "escalate":
+            self._outcome = "escalated"
+        elif tool == "create_callback" and self._outcome is None:
+            self._outcome = "callback"

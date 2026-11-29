@@ -38,5 +38,7 @@
   "agent_here": "ಅನ್ಶಿನ್ ಕರೆಯಲ್ಲಿದೆ.",
   "you": "ನೀವು",
   "voice_loading": "ಧ್ವನಿ ಮಾದರಿಗಳು ಲೋಡ್ ಆಗುತ್ತಿವೆ…",
-  "lang_locked": "ಭಾಷೆ: {lang}"
+  "lang_locked": "ಭಾಷೆ: {lang}",
+  "calling_from": "ಕರೆ ಮಾಡುತ್ತಿರುವ ಸಂಖ್ಯೆ",
+  "unknown_number": "ಅಪರಿಚಿತ ಸಂಖ್ಯೆ"
 }

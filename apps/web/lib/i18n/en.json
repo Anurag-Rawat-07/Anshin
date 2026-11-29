@@ -38,5 +38,7 @@
   "agent_here": "Anshin is on the line.",
   "you": "You",
   "voice_loading": "Voice models loading…",
-  "lang_locked": "Language: {lang}"
+  "lang_locked": "Language: {lang}",
+  "calling_from": "Calling from",
+  "unknown_number": "Unknown number"
 }

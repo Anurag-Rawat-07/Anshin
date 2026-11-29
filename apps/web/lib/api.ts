@@ -57,8 +57,8 @@ export const api = {
       body: JSON.stringify({ enabled }),
     }),
   devReplay: (speed = 4) => post<DevReplayResponse>("/api/dev/replay", { speed }),
-  livekitToken: (lang: string, display_name = "Caller") =>
-    post<LivekitTokenResponse>("/api/livekit/token", { lang, display_name }),
+  livekitToken: (lang: string, caller_patient_id: string | null = null, display_name = "Caller") =>
+    post<LivekitTokenResponse>("/api/livekit/token", { lang, display_name, caller_patient_id }),
   waThreads: () => req<WhatsAppThread[]>("/api/whatsapp/threads"),
   waThread: (pid: string) => req<SimMessage[]>(`/api/whatsapp/threads/${pid}`),
   waSend: (pid: string, body: string) =>

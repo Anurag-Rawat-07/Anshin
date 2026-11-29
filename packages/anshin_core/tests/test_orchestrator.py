@@ -260,3 +260,30 @@ async def test_verified_prompt_lists_upcoming_appointments():
     assert "Upcoming appointments (appointment_id for tools only): `appt_1`" in prompt
     ctx.patient_id = "pat_ravi"
     assert "Upcoming appointments: none booked." in await build_system_prompt(ctx)
+
+
+async def test_prompt_carries_other_channel_history_and_doctors():
+    """A2.2: WhatsApp continues what the call started; doctors map to departments."""
+    from datetime import UTC, datetime
+
+    from anshin_core.llm import LLMMessage
+    from anshin_core.store import HistoryLine
+
+    store = demo_store()
+    snap = store.add_journey("pat_lakshmi")
+    now = datetime.now(UTC)
+    store.history[snap.journey_id] = [
+        HistoryLine(now, "voice", "caller", "Amma needs the heart doctor", "call_1"),
+        HistoryLine(now, "voice", "agent", "Tomorrow 10:30 or 11 with Dr. Patil?", "call_1"),
+        HistoryLine(now, "whatsapp", "caller", "already in this chat", None),
+    ]
+    ctx = make_ctx(FakeHospital(), store, caller_verified=True, patient_id="pat_lakshmi")
+    ctx.journey, ctx.journey_persisted = snap, True
+    ctx.history.append(LLMMessage(role="user", content="already in this chat"))
+    prompt = await build_system_prompt(ctx)
+    assert "[voice," in prompt and "caller: Amma needs the heart doctor" in prompt
+    assert "already in this chat" not in prompt.split("Earlier on this journey")[1]
+    assert "Doctors (practitioner_id for tools):" in prompt
+
+    ctx.call_id = "call_1"  # the same call: its own lines are already in the history
+    assert "Amma needs the heart doctor" not in await build_system_prompt(ctx)

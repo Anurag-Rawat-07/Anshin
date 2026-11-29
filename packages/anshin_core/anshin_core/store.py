@@ -54,6 +54,17 @@ class IdentityRecord:
 
 
 @dataclass(frozen=True)
+class HistoryLine:
+    """One thing said on a journey (any channel), for continuing on another channel."""
+
+    ts: datetime
+    channel: str  # voice | whatsapp | ...
+    speaker: str  # caller | agent
+    text: str
+    call_id: str | None = None
+
+
+@dataclass(frozen=True)
 class OutboxRow:
     hospital_id: str
     journey_id: str | None
@@ -112,6 +123,11 @@ class EngineStore(Protocol):
         """Insert unless the idempotency key exists. Returns ``(outbox_id, created)``."""
         ...
 
+    async def journey_history(self, journey_id: str, limit: int = 10) -> list[HistoryLine]:
+        """The last ``limit`` lines said on the journey (transcripts, replies, chats),
+        oldest first."""
+        ...
+
 
 def _id(prefix: str) -> str:
     return f"{prefix}_{secrets.token_hex(5)}"
@@ -128,6 +144,7 @@ class InMemoryStore:
     callbacks: dict[str, dict[str, Any]] = field(default_factory=dict)
     escalations: dict[str, dict[str, Any]] = field(default_factory=dict)
     outbox: dict[str, tuple[str, OutboxRow]] = field(default_factory=dict)
+    history: dict[str, list[HistoryLine]] = field(default_factory=dict)
     verified: set[str] = field(default_factory=set)
     name: str = "Anshin Demo Hospital"
 
@@ -222,6 +239,9 @@ class InMemoryStore:
         oid = _id("obx")
         self.outbox[row.idempotency_key] = (oid, row)
         return oid, True
+
+    async def journey_history(self, journey_id: str, limit: int = 10) -> list[HistoryLine]:
+        return self.history.get(journey_id, [])[-limit:]
 
     # ---- test helpers
     def add_journey(

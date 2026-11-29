@@ -12,7 +12,13 @@ from typing import Any
 
 from anshin_core.journey.machine import JourneySnapshot
 from anshin_core.journey.states import JourneyState, Urgency
-from anshin_core.store import FamilyLinkRecord, IdentityRecord, OutboxRow, PatientRecord
+from anshin_core.store import (
+    FamilyLinkRecord,
+    HistoryLine,
+    IdentityRecord,
+    OutboxRow,
+    PatientRecord,
+)
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 
@@ -23,6 +29,7 @@ from .db.models import (
     FamilyLink,
     Hospital,
     Journey,
+    JourneyEvent,
     Outbox,
     Patient,
 )
@@ -241,3 +248,30 @@ class SqlEngineStore:
                 select(Outbox.id).where(Outbox.idempotency_key == row.idempotency_key)
             )
             return existing, False
+
+    async def journey_history(self, journey_id: str, limit: int = 10) -> list[HistoryLine]:
+        """Caller and agent lines from every channel, from the append-only event log."""
+        async with SessionLocal() as s:
+            rows = (
+                await s.scalars(
+                    select(JourneyEvent)
+                    .where(
+                        JourneyEvent.journey_id == journey_id,
+                        JourneyEvent.type.in_(
+                            ("turn.transcript", "turn.reply", "whatsapp.message")
+                        ),
+                    )
+                    .order_by(JourneyEvent.seq.desc())
+                    .limit(limit)
+                )
+            ).all()
+        out = []
+        for r in reversed(rows):
+            text = (r.payload or {}).get("text") or (r.payload or {}).get("body") or ""
+            if r.type == "whatsapp.message":
+                speaker = "caller" if r.payload.get("direction") == "in" else "agent"
+            else:
+                speaker = "caller" if r.type == "turn.transcript" else "agent"
+            if text.strip():
+                out.append(HistoryLine(r.created_at, r.channel, speaker, text.strip(), r.call_id))
+        return out

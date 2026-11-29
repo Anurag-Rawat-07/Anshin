@@ -59,6 +59,8 @@ async def _caller_facts(ctx: CallContext) -> list[str]:
             f"name. Their patient_id `{ctx.patient_id}` is for tool calls only: never say it."
         )
         lines.append(await _appointments_fact(ctx, ctx.patient_id))
+        if earlier := await _earlier_on_journey(ctx):
+            lines.append(earlier)
     else:
         lines.append("Not verified yet in this call.")
     return lines
@@ -78,6 +80,66 @@ async def _appointments_fact(ctx: CallContext, patient_id: str) -> str:
         return "Upcoming appointments: none booked."
     items = [f"`{a['id']}` {spoken_label(a['start'], 'en')}" for a in appts[:3]]
     return "Upcoming appointments (appointment_id for tools only): " + "; ".join(items) + "."
+
+
+HISTORY_LINES = 8
+_DOCTORS: dict[str, tuple[float, str]] = {}  # FHIR base url -> (loaded at, fact)
+DOCTORS_TTL_S = 300
+
+
+async def _earlier_on_journey(ctx: CallContext) -> str | None:
+    """What was said on this journey in *other* calls and chats, so a caller who moves
+    from a call to WhatsApp (or back) is not asked the same things again."""
+    if ctx.store is None or not ctx.journey_persisted:
+        return None
+    try:
+        lines = await ctx.store.journey_history(ctx.journey.journey_id, limit=30)
+    except Exception:  # noqa: BLE001 - optional context
+        return None
+    here = {str(m.content).strip() for m in ctx.history if m.content}
+    lines = [
+        h for h in lines if not (ctx.call_id and h.call_id == ctx.call_id) and h.text not in here
+    ][-HISTORY_LINES:]
+    if not lines:
+        return None
+    from ..tools.common import now_ist
+
+    tz = now_ist().tzinfo
+    rows = [
+        f"  - [{h.channel}, {h.ts.astimezone(tz):%d %b %H:%M}] {h.speaker}: {h.text[:200]}"
+        for h in lines
+    ]
+    return (
+        "Earlier on this journey, in other calls or chats (oldest first). Continue from "
+        "here; do not ask again for what was already answered:\n" + "\n".join(rows)
+    )
+
+
+async def _doctors_fact(ctx: CallContext) -> str | None:
+    """Doctors and their departments from FHIR (cached), so 'Dr Patil' maps to the right
+    department instead of a guess."""
+    import time
+
+    from ..config import get_settings
+    from ..tools import fhir
+
+    key = get_settings().fhir_base_url
+    cached = _DOCTORS.get(key)
+    if cached and time.monotonic() - cached[0] < DOCTORS_TTL_S:
+        return cached[1]
+    try:
+        docs = await fhir.practitioners(ctx)
+    except Exception:  # noqa: BLE001 - optional context
+        return None
+    if not docs:
+        return None
+    fact = (
+        "Doctors (practitioner_id for tools): "
+        + "; ".join(f"{d['name']}, {d['department']} (`{d['id']}`)" for d in docs)
+        + "."
+    )
+    _DOCTORS[key] = (time.monotonic(), fact)
+    return fact
 
 
 def _today():
@@ -113,6 +175,7 @@ async def build_system_prompt(ctx: CallContext) -> str:
         calendar_line(now.date()),
         CHANNEL_NOTE.get(ctx.channel, CHANNEL_NOTE[Channel.WHATSAPP]),
         *await _caller_facts(ctx),
+        *([d] if (d := await _doctors_fact(ctx)) else []),
         f"Journey state: {state.value}. Tools you may use now: "
         f"{', '.join(sorted(allowed_tools(state)))}.",
     ]

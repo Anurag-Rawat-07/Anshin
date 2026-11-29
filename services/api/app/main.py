@@ -20,6 +20,7 @@ from .routers import (
     chaos,
     dashboard,
     dev,
+    engine_rpc,
     journeys,
     livekit_token,
     otp,
@@ -77,6 +78,7 @@ for r in (
     chaos,
     audit,
     dev,
+    engine_rpc,
 ):
     app.include_router(r.router)
 for m in (fhir, abha, queue, billing, insurance, paging, sms):
