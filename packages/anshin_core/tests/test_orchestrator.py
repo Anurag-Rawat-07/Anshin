@@ -287,3 +287,38 @@ async def test_prompt_carries_other_channel_history_and_doctors():
 
     ctx.call_id = "call_1"  # the same call: its own lines are already in the history
     assert "Amma needs the heart doctor" not in await build_system_prompt(ctx)
+
+
+async def test_slow_tool_plays_holding_line_on_voice():
+    """A2.3: a tool slower than SLOW_TOOL_HOLDING_LINE_MS -> holding line, recorded."""
+    import asyncio
+
+    import httpx
+
+    h = FakeHospital()
+
+    async def slow(req: httpx.Request) -> httpx.Response:
+        if "/Slot" in req.url.path:
+            await asyncio.sleep(0.2)
+        return h.handler(req)
+
+    ctx = make_ctx(h, http=httpx.AsyncClient(transport=httpx.MockTransport(slow)))
+    ctx.channel = Channel.VOICE
+    ctx.lang = "en"
+    s = Settings(slow_tool_holding_line_ms=50, llm_first_token_timeout_ms=3000)
+    llm = ScriptedLLM(
+        [
+            [call("check_slots", department="General Medicine", date_from=TOMORROW)],
+            say("Tomorrow at 10:30 or 11."),
+        ]
+    )
+    # check_slots is allowed only after verification: put the journey in that state
+    from dataclasses import replace
+
+    ctx.journey = replace(ctx.journey, state=S.COLLECT_DETAILS)
+    ctx.caller_verified, ctx.patient_id = True, "pat_lakshmi"
+    _, events, outs = await turn(ctx, "tomorrow please", llm, settings=s)
+    held = [o.text for o in outs if o.kind == "holding_line"]
+    assert held and "timings" in held[0].lower()
+    result = next(e for e in events if e.type == "tool.result")
+    assert result.payload["ok"] and result.payload["holding_line_played"] is True

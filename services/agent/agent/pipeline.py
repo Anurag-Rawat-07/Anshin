@@ -56,6 +56,7 @@ from anshin_core.tracing.stage_timer import StageTimer
 from livekit import rtc
 from livekit.agents import vad as lk_vad
 
+from .barge_in import trim_to_spoken
 from .holding import holding_line
 from .keypad import DTMF_TOPIC, parse_keypad
 from .speaker import Speaker
@@ -109,6 +110,9 @@ class CallPipeline:
         #: events from before the call knew its journey; stored once it binds
         self._unbound: list[Event] = []
         self._outcome: str | None = None
+        self._engine_task: asyncio.Task | None = None
+        self._said: list[str] = []  # LLM sentences of the current reply (not holding lines)
+        self._history_mark = 0
 
     # ------------------------------------------------------------------ lifecycle
     async def run(self) -> None:
@@ -392,15 +396,30 @@ class CallPipeline:
         spoken = await self._say(self._reply_sentences(transcript, timer), style=style, timer=timer)
         await self._reply_event(spoken.text, spoken.interrupted)
         await self._event("stage.timing", timer.result().model_dump())
+        if spoken.interrupted:
+            await self._finish_interrupted_turn(spoken)
 
     async def _reply_sentences(
         self, transcript: Transcript, timer: StageTimer
     ) -> AsyncIterator[str]:
-        """LLM reply sentence by sentence, each through the output filter."""
+        """LLM reply sentence by sentence, each through the output filter.
+
+        The engine turn runs in its own task: a barge-in stops the *audio* (this generator
+        is closed) but never the turn, so a booking that is under way still finishes and
+        is recorded. What was not heard is trimmed from the history afterwards."""
         if not key_status(self.s)["LLM"].set:
             timer.mark("llm_first_sentence")
             yield holding_line("llm_key_not_set", self.lang)
             return
+        queue: asyncio.Queue[str | None] = asyncio.Queue()
+        self._said = []
+        self._history_mark = len(self.ctx_engine.history)
+        self._engine_task = asyncio.create_task(self._run_engine(transcript, queue))
+        while (text := await queue.get()) is not None:
+            timer.mark("llm_first_sentence")
+            yield text
+
+    async def _run_engine(self, transcript: Transcript, queue: asyncio.Queue) -> None:
         turn = Turn(
             journey_id=self.ctx_engine.journey.journey_id,
             channel=Channel.VOICE,
@@ -409,7 +428,7 @@ class CallPipeline:
             call_id=self.call_id,
         )
         try:
-            # Safety already ran beside STT above, so the engine skips its own pass.
+            # Safety already ran beside STT, so the engine skips its own pass.
             async for out in handle_turn(self.ctx_engine, turn, settings=self.s, run_safety=False):
                 if out.kind == "event" and out.event is not None:
                     self._note_outcome(out.event)
@@ -417,18 +436,35 @@ class CallPipeline:
                     continue
                 if out.kind == "stop_speaking":
                     self.speaker.stop()
-                    return
+                    break
                 if out.kind not in ("sentence", "holding_line") or not out.text:
                     continue
-                timer.mark("llm_first_sentence")
                 filtered = filter_sentence(out.text, lang=self.lang)
-                yield filtered.text
+                if out.kind == "sentence":
+                    self._said.append(filtered.text)
+                await queue.put(filtered.text)
                 if not filtered.allowed:
-                    return
+                    break
         except Exception:  # noqa: BLE001 - one failed turn must not end the call
             log.exception("engine turn failed")
-            timer.mark("llm_first_sentence")
-            yield holding_line("engine_not_ready", self.lang)
+            await queue.put(holding_line("engine_not_ready", self.lang))
+        finally:
+            await queue.put(None)
+
+    async def _finish_interrupted_turn(self, spoken) -> None:
+        """After a barge-in: let the engine turn finish (its tools and events count), then
+        keep in the LLM history only what the caller actually heard."""
+        task = getattr(self, "_engine_task", None)
+        if task is not None:
+            with contextlib.suppress(Exception):
+                await task
+        last = None
+        for msg in self.ctx_engine.history[self._history_mark :]:
+            if msg.role == "assistant" and msg.content:
+                msg.content = trim_to_spoken(str(msg.content), self._said, spoken)
+                last = msg
+        if last is not None:
+            last.content = f"{last.content} (the caller interrupted here)".strip()
 
     # ------------------------------------------------------------------ output
     async def _say(
