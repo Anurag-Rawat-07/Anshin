@@ -9,5 +9,4 @@ def holding_line(key: str, lang: str) -> str:
     return load_holding_line(key, lang)
 
 
-# TODO(anurag): pre-synthesise holding lines per language at startup (cache the WAV from
-# /tts) so they play with zero TTS latency.
+# Pre-synthesised per call once the language is locked: Speaker.warm (pipeline.WARM_LINES).

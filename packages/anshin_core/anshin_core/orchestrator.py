@@ -20,6 +20,7 @@ Per turn (rule 1 propose / rule 2 decide / rule 3 confirm):
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 from collections.abc import AsyncIterator
@@ -34,12 +35,14 @@ from .journey.machine import apply_tool_result, raise_urgency
 from .journey.states import Actor, Channel, JourneyState, Urgency
 from .llm import KeyNotSet, LLMError, LLMMessage, get_llm
 from .llm.base import LLMChunk, LLMProvider
-from .models import Event, ToolProposal, ToolResult, Turn
+from .models import Event, SafetySignal, ToolProposal, ToolResult, Turn
 from .prompts import load_holding_line
 from .prompts.builder import build_system_prompt
+from .resilience import chaos
 from .resilience.fallbacks import on_llm_timeout
 from .resilience.timeouts import StageTimeout, first_item_within
-from .safety import KeywordRules
+from .safety import KeywordRules, UrgencyScorer
+from .safety.classifier_client import classify_sentence
 from .safety.output_filter import filter_sentence
 from .tools import escalate as escalate_tool
 from .tools.common import ToolError
@@ -184,33 +187,84 @@ def _tool_message(result: ToolResult) -> LLMMessage:
 # ---------------------------------------------------------------------------- safety
 
 
-async def _safety(ctx: CallContext, turn: Turn) -> AsyncIterator[OrchestratorOutput]:
-    """Keyword rules on text turns. HIGH: escalate to the duty nurse, no LLM reply."""
-    signals = _rules().match(turn.text)
+async def safety_signals(ctx: CallContext, text: str) -> tuple[list[SafetySignal], bool]:
+    """Keyword rules (always) + the safety classifier (if it answers in time).
+
+    Returns the signals and whether the classifier was available; when it is not, the
+    scorer uses keyword rules alone with a lower bar (MEDIUM keyword -> HIGH)."""
+    signals = list(_rules().match(text))
+    down = ctx.redis is not None and await chaos.is_failing(
+        ctx.redis, chaos.FailureFlag.SAFETY_CLASSIFIER
+    )
+    classify = ctx.classify or classify_sentence
+    result = await classify(text, ctx.lang, chaos_down=down)
+    if result.available and result.urgency and result.urgency is not Urgency.LOW:
+        signals.append(
+            SafetySignal(
+                source="classifier",
+                urgency=result.urgency,
+                detail=f"classifier {result.score:.2f}" if result.score else "classifier",
+                lang=ctx.lang,
+            )
+        )
+    return signals, result.available
+
+
+async def apply_safety(
+    ctx: CallContext, signals: list[SafetySignal], *, classifier_available: bool = True
+) -> AsyncIterator[OrchestratorOutput]:
+    """Code decides, for every channel: urgency only rises (journey urgency); HIGH ->
+    stop speaking, ESCALATED (bookings paused), duty-nurse escalation with a summary, and
+    the nurse line; a request for a person -> front-desk handoff. No LLM involved."""
     if not signals:
         return
-    top = Urgency.max(*(s.urgency for s in signals))
-    if top.rank <= ctx.journey.urgency.rank:
-        return
-    reason = ", ".join(sorted({s.detail for s in signals if s.urgency is top})) or top.value
+    decision = UrgencyScorer(initial=ctx.journey.urgency).score(
+        signals, classifier_available=classifier_available
+    )
+    top = decision.urgency
+    reason = ", ".join(sorted({s.detail for s in decision.signals if s.urgency is top}))
     before = ctx.journey.state
-    ctx.journey, changes = raise_urgency(ctx.journey, top, reason=reason)
-    await save_journey(ctx)
-    for type_, payload in changes:
-        if type_ == "urgency.changed":
-            payload = payload | {"signals": [s.model_dump() for s in signals]}
-        yield _event(ctx, type_, payload)
-    if top is Urgency.HIGH and before is not JourneyState.ESCALATED:
+    if top.rank > ctx.journey.urgency.rank:
+        ctx.journey, changes = raise_urgency(ctx.journey, top, reason=reason or top.value)
+        await save_journey(ctx)
+        for type_, payload in changes:
+            if type_ == "urgency.changed":
+                payload = payload | {
+                    "signals": [sig.model_dump() for sig in decision.signals],
+                    "rules_only": decision.rules_only,
+                }
+            yield _event(ctx, type_, payload)
+    if decision.action == "stop_and_transfer_nurse":
+        if before is JourneyState.ESCALATED:
+            return  # already with the nurse: no second escalation
         yield OrchestratorOutput(kind="stop_speaking")
-        try:  # code decides: the escalation does not wait for the LLM to propose it
-            res = await escalate_tool.handler(ctx, target="duty_nurse", reason=reason)
-            if res.get("escalation_id"):
-                yield _escalation_event(ctx, res)
-        except ToolError as exc:
-            log.warning("safety escalation: %s", exc.reason)
-        line = load_holding_line("nurse_transfer", ctx.lang)
-        ctx.history.append(LLMMessage(role="assistant", content=line))
-        yield OrchestratorOutput(kind="sentence", text=line, voice_style="calm")
+        async for out in _handoff(ctx, "duty_nurse", reason or "urgency HIGH", "nurse_transfer"):
+            yield out
+    elif decision.action == "transfer_front_desk":
+        yield OrchestratorOutput(kind="stop_speaking")
+        async for out in _handoff(ctx, "front_desk", "caller asked for a person", "front_desk"):
+            yield out
+
+
+async def _handoff(
+    ctx: CallContext, target: str, reason: str, line_key: str
+) -> AsyncIterator[OrchestratorOutput]:
+    """Say the handoff line first (the caller hears it at once), then escalate."""
+    line = load_holding_line(line_key, ctx.lang)
+    ctx.history.append(LLMMessage(role="assistant", content=line))
+    yield OrchestratorOutput(kind="sentence", text=line, voice_style="calm")
+    if not ctx.journey_persisted and ctx.caller_patient_id and ctx.store is not None:
+        # Safety first: a known number that has not verified yet still gets an
+        # escalation staff can see, on the caller's own journey; staff confirm who it is.
+        with contextlib.suppress(Exception):
+            await bind_journey(ctx, ctx.caller_patient_id)
+            reason = f"{reason} (caller not verified yet)"
+    try:  # code decides: the handoff does not wait for the LLM to propose it
+        res = await escalate_tool.handler(ctx, target=target, reason=reason)
+        if res.get("escalation_id"):
+            yield _escalation_event(ctx, res)
+    except ToolError as exc:
+        log.warning("%s handoff: %s", target, exc.reason)
 
 
 def _escalation_event(ctx: CallContext, res: dict[str, Any]) -> OrchestratorOutput:
@@ -413,11 +467,12 @@ async def handle_turn(
     s = settings or get_settings()
     ctx.history.append(LLMMessage(role="user", content=turn.text))
     if run_safety:
-        escalated = False
-        async for out in _safety(ctx, turn):
-            escalated = escalated or out.kind == "stop_speaking"
+        handed_off = False
+        signals, available = await safety_signals(ctx, turn.text)
+        async for out in apply_safety(ctx, signals, classifier_available=available):
+            handed_off = handed_off or out.kind == "stop_speaking"
             yield out
-        if escalated:
+        if handed_off:
             return
     provider = llm or get_llm(s)
     if isinstance(provider, KeyNotSet) or not provider:
@@ -438,6 +493,8 @@ async def handle_turn(
 __all__ = [
     "Actor",
     "OrchestratorOutput",
+    "apply_safety",
+    "safety_signals",
     "bind_journey",
     "handle_turn",
     "refresh_journey",

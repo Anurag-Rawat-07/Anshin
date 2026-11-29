@@ -23,6 +23,10 @@ nurse_transfer:
   en: "I'm connecting you to our duty nurse right now."
   kn: "ಈಗಲೇ ನಿಮ್ಮನ್ನು ಡ್ಯೂಟಿ ನರ್ಸ್‌ಗೆ ಸಂಪರ್ಕಿಸುತ್ತಿದ್ದೇನೆ."
   hi: "मैं आपको अभी ड्यूटी नर्स से जोड़ रही हूँ।"
+front_desk:
+  en: "I'm connecting you to the front desk now. A person will speak with you."
+  kn: "ಈಗಲೇ ನಿಮ್ಮನ್ನು ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ಗೆ ಸಂಪರ್ಕಿಸುತ್ತಿದ್ದೇನೆ. ಒಬ್ಬರು ನಿಮ್ಮ ಜೊತೆ ಮಾತನಾಡುತ್ತಾರೆ."
+  hi: "मैं आपको अभी फ्रंट डेस्क से जोड़ रही हूँ। कोई व्यक्ति आपसे बात करेगा।"
 greeting:
   en: "Hello, this is Anshin at the hospital. How can I help you?"
   kn: "ನಮಸ್ಕಾರ, ಆಸ್ಪತ್ರೆಯಿಂದ ಅನ್ಶಿನ್ ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ. ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಲಿ?"

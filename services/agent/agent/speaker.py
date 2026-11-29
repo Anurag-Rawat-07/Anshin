@@ -44,6 +44,24 @@ class Speaker:
         self.source = rtc.AudioSource(OUT_SR, 1)
         self._task: asyncio.Task | None = None
         self.current: SpokenText | None = None
+        #: (lang, style, text) -> synthesised audio of fixed lines (see warm)
+        self._cache: dict[tuple[str, str, str], list[AudioChunk]] = {}
+
+    async def warm(self, lines, lang: str) -> None:
+        """Synthesise fixed lines ``(key, style)`` (nurse handoff, holding lines) ahead
+        of time, one by one in the background."""
+        from anshin_core.prompts import load_holding_line
+
+        for key, style in lines:
+            text = load_holding_line(key, lang)
+            if (lang, style, text) in self._cache:
+                continue
+            try:
+                chunks = [c async for c in self.tts.synthesize(text, lang=lang, style=style)]
+            except Exception as exc:  # noqa: BLE001 - only an optimisation
+                log.warning("could not pre-synthesise %s: %s", key, exc)
+                return
+            self._cache[(lang, style, text)] = chunks
 
     async def publish(self) -> None:
         track = rtc.LocalAudioTrack.create_audio_track("anshin-voice", self.source)
@@ -86,7 +104,7 @@ class Speaker:
             items = sentences if isinstance(sentences, list) else None
             source = _aiter(items) if items is not None else sentences
             async for i, sentence in _enumerate(source):
-                chunks = [
+                chunks = self._cache.get((lang, style, sentence.strip())) or [
                     c
                     async for c in self.tts.synthesize(
                         sentence, lang=lang, style=style, sentence_index=i

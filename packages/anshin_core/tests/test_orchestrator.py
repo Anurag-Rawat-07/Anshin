@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from anshin_core.config import Settings
 from anshin_core.identity.resolver import apply_caller, resolve_caller
-from anshin_core.journey.states import Channel
+from anshin_core.journey.states import Channel, Urgency
 from anshin_core.journey.states import JourneyState as S
 from anshin_core.llm import LLMError
 from anshin_core.models import Turn
@@ -19,6 +19,7 @@ from fakes import (
     FakeHospital,
     ScriptedLLM,
     call,
+    classifier,
     demo_store,
     last_tool_result,
     make_ctx,
@@ -322,3 +323,75 @@ async def test_slow_tool_plays_holding_line_on_voice():
     assert held and "timings" in held[0].lower()
     result = next(e for e in events if e.type == "tool.result")
     assert result.payload["ok"] and result.payload["holding_line_played"] is True
+
+
+def _persisted_lakshmi(h, store, **kw):
+    snap = store.add_journey("pat_lakshmi", journey_id="jrn_lakshmi")
+    ctx = make_ctx(h, store, journey=snap, journey_persisted=True, **kw)
+    ctx.patient_id = "pat_lakshmi"
+    return ctx
+
+
+async def test_medium_keyword_stays_with_anshin_and_never_goes_down():
+    """A3.3: MEDIUM -> calmer prompt + offer of a person, no handoff; urgency only rises."""
+    h, store = FakeHospital(), demo_store()
+    ctx = _persisted_lakshmi(h, store, lang="en")
+    llm = ScriptedLLM([say("I'm sorry you feel dizzy. Would you like to speak to a person?")])
+    reply, events, _ = await turn(ctx, "I feel dizzy since morning", llm)
+    assert [e.type for e in events] == ["urgency.changed"]
+    assert ctx.journey.urgency is Urgency.MEDIUM and ctx.journey.state is S.VERIFY_CALLER
+    assert "speak slowly and calmly, offer a person" in llm.calls[0]["messages"][0].content
+    llm2 = ScriptedLLM([say("Sure.")])
+    await turn(ctx, "ok thanks", llm2)
+    assert ctx.journey.urgency is Urgency.MEDIUM  # never goes down
+    assert not store.escalations
+
+
+async def test_classifier_down_lowers_the_bar():
+    """A3.3/A4.4 rule: classifier unavailable -> a MEDIUM keyword counts as HIGH."""
+    h, store = FakeHospital(), demo_store()
+    ctx = _persisted_lakshmi(h, store, lang="en", classify=classifier("unavailable", None))
+    reply, events, outs = await turn(ctx, "I feel dizzy since morning", ScriptedLLM([]))
+    assert ctx.journey.state is S.ESCALATED and any(o.kind == "stop_speaking" for o in outs)
+    changed = next(e for e in events if e.type == "urgency.changed")
+    assert changed.payload["rules_only"] is True and changed.payload["to"] == "HIGH"
+
+
+async def test_classifier_high_without_keyword_escalates():
+    h, store = FakeHospital(), demo_store()
+    ctx = _persisted_lakshmi(h, store, lang="en", classify=classifier("ok", "HIGH"))
+    _, events, _ = await turn(ctx, "she is not answering me properly", ScriptedLLM([]))
+    sig = next(e for e in events if e.type == "urgency.changed").payload["signals"]
+    assert sig[0]["source"] == "classifier" and ctx.journey.state is S.ESCALATED
+    (esc,) = store.escalations.values()
+    assert esc["target"] == "duty_nurse"
+
+
+async def test_asking_for_a_person_hands_to_front_desk():
+    h, store = FakeHospital(), demo_store()
+    ctx = _persisted_lakshmi(h, store, lang="en")
+    llm = ScriptedLLM([])  # code decides, not the LLM
+    reply, events, _ = await turn(ctx, "I want to talk to a human", llm)
+    assert "front desk" in reply and not llm.calls
+    (esc,) = store.escalations.values()
+    assert esc["target"] == "front_desk"
+    assert ctx.journey.state is not S.ESCALATED  # bookings not paused for this
+
+
+async def test_escalated_booking_reason_says_paused():
+    from anshin_core.journey.machine import tool_denial_reason
+
+    assert tool_denial_reason(S.ESCALATED, "book_slot").startswith("paused: escalated")
+
+
+async def test_unverified_known_caller_high_still_reaches_the_nurse_queue():
+    from anshin_core.identity.resolver import apply_caller, resolve_caller
+
+    h, store = FakeHospital(), demo_store()
+    ctx = make_ctx(h, store)  # provisional journey, not verified
+    apply_caller(ctx, await resolve_caller(store, ctx.hospital_id, "whatsapp", RAVI_PHONE))
+    await turn(ctx, "ಎದೆ ನೋವು ಇದೆ", ScriptedLLM([]))
+    assert ctx.journey_persisted and not ctx.caller_verified
+    (esc,) = store.escalations.values()
+    assert "not verified" in esc["summary"]["reason"]
+    assert store.journeys[ctx.journey.journey_id][1].state is S.ESCALATED

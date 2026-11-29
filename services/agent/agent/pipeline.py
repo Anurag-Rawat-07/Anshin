@@ -38,13 +38,11 @@ from anshin_core.events.journey_events import publish
 from anshin_core.identity.resolver import apply_caller, resolve_caller_hash
 from anshin_core.journey import JourneySnapshot
 from anshin_core.journey.states import Channel, Urgency
-from anshin_core.models import Event, Turn
-from anshin_core.orchestrator import handle_turn, save_journey
+from anshin_core.models import Event, SafetySignal, Turn
+from anshin_core.orchestrator import apply_safety, handle_turn, safety_signals, save_journey
 from anshin_core.resilience import chaos
 from anshin_core.resilience.fallbacks import FallbackAction, on_stt_timeout
 from anshin_core.resilience.timeouts import StageTimeout
-from anshin_core.safety import KeywordRules, UrgencyScorer
-from anshin_core.safety.classifier_client import classify_sentence
 from anshin_core.safety.output_filter import filter_sentence
 from anshin_core.speech import LocalTTS, SpeechLoading, WhisperSTT, speech_status
 from anshin_core.speech.fallback_stt import get_fallback_stt
@@ -67,6 +65,14 @@ MIN_PARTIAL_AUDIO_S = 0.5
 SPEECH_POLL_S = 2.0
 LANGS = ("kn", "hi", "en")
 KEYPAD_LANG = {"1": "kn", "2": "hi", "3": "en"}
+#: fixed lines synthesised once per call, so safety handoffs and holding lines play at once
+WARM_LINES = (
+    ("nurse_transfer", "calm"),
+    ("front_desk", "calm"),
+    ("one_moment", "normal"),
+    ("checking_timings", "normal"),
+    ("booking", "normal"),
+)
 
 
 class CallPipeline:
@@ -80,8 +86,6 @@ class CallPipeline:
         self.stt_fallback = get_fallback_stt(self.s)
         self.tts = LocalTTS(settings=self.s)
         self.speaker = Speaker(self.room, self.tts)
-        self.rules = KeywordRules.load()
-        self.scorer = UrgencyScorer()
         self.lang = "kn"  # hint until locked
         self.lang_locked = False
         self.call_id = self.room.name
@@ -154,7 +158,7 @@ class CallPipeline:
             t.cancel()
         outcome = self._outcome or "info"
         escalated = self.ctx_engine.journey.state.value == "ESCALATED"
-        if self.scorer.urgency == Urgency.HIGH or escalated:
+        if self.ctx_engine.journey.urgency is Urgency.HIGH or escalated:
             outcome = "escalated"
         duration_s = int(time.monotonic() - self._started)
         await self._event("call.ended", {"duration_s": duration_s, "outcome": outcome})
@@ -225,6 +229,7 @@ class CallPipeline:
                 await save_journey(self.ctx_engine)
         log.info("language locked to %s (%s)", lang, source)
         await self._status()
+        self._tasks.append(asyncio.create_task(self.speaker.warm(WARM_LINES, lang)))
 
     def _on_track(self, track, publication, participant) -> None:
         if track.kind == rtc.TrackKind.KIND_AUDIO:
@@ -296,10 +301,11 @@ class CallPipeline:
             await self._lock_language(KEYPAD_LANG[digit], "keypad")
             await self._say([holding_line("greeting", self.lang)])
             return
-        decision = self.scorer.score([], keypad=digit)
-        if decision.action == "transfer_front_desk":
-            # TODO(anurag, A3.3): escalate(target=front_desk) through the tool layer.
-            await self._say([holding_line("front_desk_callback", self.lang)])
+        if digit == "0":  # a person, please -> front desk (nurse if urgency is HIGH)
+            signal = SafetySignal(
+                source="human_request", urgency=Urgency.MEDIUM, detail="pressed 0"
+            )
+            await self._safety_actions([signal], True)
         # TODO(anurag, A4.1): route other digits to the orchestrator as Turn(keypad=digit).
 
     # ------------------------------------------------------------------- turns
@@ -370,37 +376,47 @@ class CallPipeline:
             actor="caller",
         )
 
-        # Safety beside every turn: keywords always, classifier if available.
-        signals = self.rules.match(transcript.text)
-        classifier = await classify_sentence(
-            transcript.text,
-            self.lang,
-            chaos_down=await chaos.is_failing(self.redis, chaos.FailureFlag.SAFETY_CLASSIFIER),
-        )
-        before = self.scorer.urgency
-        decision = self.scorer.score(signals, classifier_available=classifier.available)
+        # Safety beside every turn, through the same engine code as text channels:
+        # keywords always, classifier if it answers; urgency only rises on the journey.
+        signals, available = await safety_signals(self.ctx_engine, transcript.text)
         timer.mark("safety")
-        if decision.urgency != before:
-            await self._event(
-                "urgency.changed",
-                {
-                    "from": before.value,
-                    "to": decision.urgency.value,
-                    "signals": [s.model_dump() for s in decision.signals],
-                },
-            )
-        if decision.action == "stop_and_transfer_nurse":
-            # TODO(anurag, A3.3): escalate tool + nurse summary + pause bookings.
-            spoken = await self._say([holding_line("nurse_transfer", self.lang)], timer=timer)
-            await self._reply_event(spoken.text, spoken.interrupted)
+        if await self._safety_actions(signals, available, timer=timer):
+            await self._event("stage.timing", timer.result().model_dump())
             return
 
-        style = "calm" if decision.action == "calm_and_offer_person" else "normal"
+        calm = self.ctx_engine.journey.urgency is not Urgency.LOW
+        style = "calm" if calm else "normal"
         spoken = await self._say(self._reply_sentences(transcript, timer), style=style, timer=timer)
         await self._reply_event(spoken.text, spoken.interrupted)
         await self._event("stage.timing", timer.result().model_dump())
         if spoken.interrupted:
             await self._finish_interrupted_turn(spoken)
+
+    async def _safety_actions(
+        self, signals, classifier_available: bool, *, timer: StageTimer | None = None
+    ) -> bool:
+        """Run the engine's safety decision. HIGH: stop speaking mid-sentence, escalate
+        (bookings paused) and say the nurse line in the calm voice. Returns True if the
+        caller was handed to a person (no LLM reply this turn)."""
+        speaking: asyncio.Task | None = None
+        handed_off = False
+        async for out in apply_safety(
+            self.ctx_engine, signals, classifier_available=classifier_available
+        ):
+            if out.kind == "event" and out.event is not None:
+                if out.event.type == "escalation.created":
+                    self._outcome = "escalated"
+                await self._emit(out.event)
+            elif out.kind == "stop_speaking":
+                self.speaker.stop()
+                handed_off = True
+            elif out.kind == "sentence" and out.text and speaking is None:
+                # speak now, while the escalation is written and staff are paged
+                speaking = asyncio.create_task(self._say([out.text], style="calm", timer=timer))
+        if speaking is not None:
+            spoken = await speaking
+            await self._reply_event(spoken.text, spoken.interrupted)
+        return handed_off
 
     async def _reply_sentences(
         self, transcript: Transcript, timer: StageTimer

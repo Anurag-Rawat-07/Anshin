@@ -211,6 +211,20 @@ def demo_store() -> InMemoryStore:
     return s
 
 
+def classifier(status: str = "ok", urgency: str | None = "LOW"):
+    """A fake safety classifier (the real one is a service)."""
+    from anshin_core.journey.states import Urgency
+    from anshin_core.safety.classifier_client import ClassifierResult
+
+    async def classify(text: str, lang: str, *, chaos_down: bool = False) -> ClassifierResult:
+        if chaos_down:
+            return ClassifierResult(status="unavailable")
+        u = Urgency(urgency) if urgency else None
+        return ClassifierResult(status=status, urgency=u, score=0.9 if u else None)
+
+    return classify
+
+
 def make_ctx(hospital: FakeHospital, store: InMemoryStore | None = None, **kw: Any) -> CallContext:
     base: dict[str, Any] = {
         "hospital_id": "hsp_blr_demo",
@@ -220,6 +234,7 @@ def make_ctx(hospital: FakeHospital, store: InMemoryStore | None = None, **kw: A
         "store": store if store is not None else demo_store(),
         "redis": fakeredis.aioredis.FakeRedis(decode_responses=True),
         "http": hospital.client(),
+        "classify": classifier("ok", "LOW"),
     }
     base.update(kw)
     return CallContext(**base)
