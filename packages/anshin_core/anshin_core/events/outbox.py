@@ -35,9 +35,4 @@ async def enqueue(store, msg: OutboxMessage) -> tuple[str, bool]:
     return await store.enqueue_outbox(OutboxRow(**msg.model_dump()))
 
 
-async def deliver_pending(session, redis) -> int:
-    """TODO(anurag): pick pending rows (FOR UPDATE SKIP LOCKED), send via WhatsApp
-    (simulator when no WHATSAPP_TOKEN), on failure or chaos flag 'whatsapp' enqueue the
-    SMS fallback, publish ``outbox.sent``. Return count processed.
-    """
-    raise NotImplementedError("TODO(anurag): outbox delivery")
+# Delivery lives in the api (it owns the database): services/api/app/outbox_dispatcher.py.

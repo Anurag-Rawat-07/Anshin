@@ -20,5 +20,14 @@
   "language": "Language",
   "type_message": "Type a message",
   "send": "Send",
-  "coming_soon": "Coming soon"
+  "coming_soon": "Coming soon",
+  "wa_confirmed": "Appointment confirmed",
+  "wa_prep": "Before your visit",
+  "wa_token": "Token update",
+  "wa_callback": "Callback",
+  "wa_reschedule_info": "Change your appointment",
+  "wa_update": "Hospital update",
+  "reschedule_request": "I want to reschedule my appointment",
+  "typing": "Anshin is typing…",
+  "wa_tap_reschedule": "Reschedule"
 }

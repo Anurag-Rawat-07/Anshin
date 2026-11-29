@@ -20,5 +20,14 @@
   "language": "भाषा",
   "type_message": "संदेश लिखें",
   "send": "भेजें",
-  "coming_soon": "जल्द आ रहा है"
+  "coming_soon": "जल्द आ रहा है",
+  "wa_confirmed": "अपॉइंटमेंट पक्का",
+  "wa_prep": "विज़िट से पहले",
+  "wa_token": "टोकन अपडेट",
+  "wa_callback": "कॉल बैक",
+  "wa_reschedule_info": "अपॉइंटमेंट बदलें",
+  "wa_update": "अस्पताल की जानकारी",
+  "reschedule_request": "मुझे अपना अपॉइंटमेंट बदलना है",
+  "typing": "अंशिन लिख रहा है…",
+  "wa_tap_reschedule": "समय बदलें"
 }

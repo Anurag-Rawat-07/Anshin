@@ -20,5 +20,14 @@
   "language": "ಭಾಷೆ",
   "type_message": "ಸಂದೇಶ ಬರೆಯಿರಿ",
   "send": "ಕಳುಹಿಸಿ",
-  "coming_soon": "ಶೀಘ್ರದಲ್ಲೇ"
+  "coming_soon": "ಶೀಘ್ರದಲ್ಲೇ",
+  "wa_confirmed": "ಅಪಾಯಿಂಟ್ಮೆಂಟ್ ಖಚಿತ",
+  "wa_prep": "ಭೇಟಿಗೆ ಮೊದಲು",
+  "wa_token": "ಟೋಕನ್ ಮಾಹಿತಿ",
+  "wa_callback": "ಮರಳಿ ಕರೆ",
+  "wa_reschedule_info": "ಅಪಾಯಿಂಟ್ಮೆಂಟ್ ಬದಲಾವಣೆ",
+  "wa_update": "ಆಸ್ಪತ್ರೆಯ ಮಾಹಿತಿ",
+  "reschedule_request": "ನನ್ನ ಅಪಾಯಿಂಟ್ಮೆಂಟ್ ಬೇರೆ ಸಮಯಕ್ಕೆ ಬದಲಾಯಿಸಬೇಕು",
+  "typing": "ಅನ್ಶಿನ್ ಟೈಪ್ ಮಾಡುತ್ತಿದೆ…",
+  "wa_tap_reschedule": "ಸಮಯ ಬದಲಿಸಿ"
 }

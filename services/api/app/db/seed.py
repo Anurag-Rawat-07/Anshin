@@ -295,7 +295,7 @@ async def _seed_journey(s, j: dict, now: datetime) -> None:
                 journey_id=j["id"],
                 patient_id=m["thread_patient_id"],
                 channel="whatsapp",
-                template="seed",
+                template=m.get("template", "seed"),
                 body=m["body"],
                 status="failed" if m["status"] == "failed" else "delivered",
                 idempotency_key=f"seed:{oid}",

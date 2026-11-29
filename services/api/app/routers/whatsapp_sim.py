@@ -24,7 +24,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..db.models import Patient, SimMessage
+from ..db.models import Outbox, Patient, SimMessage
 from ..db.session import get_session
 from ..deps import HOSPITAL_ID, get_redis
 from ..engine_store import SqlEngineStore
@@ -35,7 +35,7 @@ log = logging.getLogger("anshin.whatsapp_sim")
 router = APIRouter(prefix="/api/whatsapp", tags=["whatsapp-sim"])
 
 
-def _msg(m: SimMessage) -> dict:
+def _msg(m: SimMessage, template: str | None = None) -> dict:
     return {
         "id": m.id,
         "channel": m.channel,
@@ -43,6 +43,7 @@ def _msg(m: SimMessage) -> dict:
         "body": m.body,
         "status": m.status,
         "created_at": m.created_at,
+        "template": template,
     }
 
 
@@ -86,13 +87,14 @@ async def threads(db: AsyncSession = Depends(get_session)) -> list[dict]:
 @router.get("/threads/{patient_id}")
 async def thread(patient_id: str, db: AsyncSession = Depends(get_session)) -> list[dict]:
     rows = (
-        await db.scalars(
-            select(SimMessage)
+        await db.execute(
+            select(SimMessage, Outbox.template)
+            .outerjoin(Outbox, Outbox.id == SimMessage.outbox_id)
             .where(SimMessage.patient_id == patient_id)
             .order_by(SimMessage.created_at)
         )
     ).all()
-    return [_msg(m) for m in rows]
+    return [_msg(m, template) for m, template in rows]
 
 
 class Inbound(BaseModel):

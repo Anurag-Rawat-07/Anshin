@@ -819,6 +819,7 @@
   "whatsapp": [
    {
     "thread_patient_id": "pat_ravi",
+    "template": "booking_confirmed",
     "direction": "out",
     "minutes_ago": 1375,
     "status": "read",
@@ -826,6 +827,7 @@
    },
    {
     "thread_patient_id": "pat_lakshmi",
+    "template": "token_update",
     "direction": "out",
     "minutes_ago": 120,
     "status": "read",
@@ -1211,6 +1213,7 @@
   "whatsapp": [
    {
     "thread_patient_id": "pat_farhan",
+    "template": "booking_confirmed",
     "direction": "out",
     "minutes_ago": 188,
     "status": "failed",

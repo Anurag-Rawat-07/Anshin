@@ -208,7 +208,17 @@ export interface SimMessage {
   body: string;
   status: string;
   created_at: string;
+  /** Outbox template for delivered updates (rendered as a card); null for chat replies. */
+  template?: OutboxTemplate | null;
 }
+
+export type OutboxTemplate =
+  | "booking_confirmed"
+  | "prep_instructions"
+  | "token_update"
+  | "reschedule_link"
+  | "callback_created"
+  | "seed";
 
 export interface WhatsAppThread {
   patient_id: string;

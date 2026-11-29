@@ -56,7 +56,7 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | POST | `/api/calls/{id}/start`, `/api/calls/{id}/end` | TODO(anurag) |
 | POST | `/api/livekit/token` | body `{lang, display_name}` → `{token, room, identity, url: null, voice: "loading"\|"ready"\|"down", agent_ready, missing_keys}` (`url` is always null; the browser uses `NEXT_PUBLIC_LIVEKIT_URL`) |
 | GET | `/api/whatsapp/threads` | `{patient_id, name_masked, phone_masked, lang, messages, last}` |
-| GET | `/api/whatsapp/threads/{patient_id}` | `SimMessage[]`: `{id, channel: "whatsapp"\|"sms", direction: "in"\|"out", body, status, created_at}` |
+| GET | `/api/whatsapp/threads/{patient_id}` | `SimMessage[]`: `{id, channel: "whatsapp"\|"sms", direction: "in"\|"out", body, status, created_at, template}`. `template` is the outbox template (`booking_confirmed`, `prep_instructions`, `token_update`, `reschedule_link`, `callback_created`, `seed`) for delivered updates, `null` for chat replies; the simulator renders it as a card |
 | POST | `/api/whatsapp/threads/{patient_id}/messages` | body `{body, lang?}` → `{inbound, reply}`; runs `orchestrator.handle_turn`. `lang` (`kn`\|`hi`\|`en`) defaults to the patient's preferred language. `make chat` uses this endpoint from the terminal |
 | GET/POST | `/webhooks/whatsapp` | real Meta Cloud API (TODO(jiten)) |
 | GET | `/api/patient/{patient_id}/home` | `{patient, journey, appointment, queue: {token, now_serving, ahead, leave_by}, medicines}` |

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -9,6 +11,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import outbox_dispatcher
 from .deps import settings
 from .mocks import abha, billing, fhir, insurance, paging, queue, sms
 from .routers import (
@@ -33,7 +36,11 @@ logging.basicConfig(level=logging.INFO)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     ws_hub.hub.start()
+    dispatcher = asyncio.create_task(outbox_dispatcher.run_forever())
     yield
+    dispatcher.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await dispatcher
     await ws_hub.hub.stop()
 
 
