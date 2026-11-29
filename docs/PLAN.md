@@ -13,7 +13,7 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
   Done when: both agree, and `models.py` and `types.ts` match.
 - [x] **J0.1 [jiten] Seed data.** One hospital, 4 doctors with OPD hours (Medicine OPD Dr. 10:00–13:00), 7 days of slots, 6 patients. Include **Lakshmi (64, Kannada, high BP)** with her son linked as `family_link.can_book=true`. Add approved docs (prep instructions, OPD timings, visiting rules) in en/kn/hi.
   Done when: seeding is idempotent and `/mock/fhir/Slot` returns free slots.
-- [ ] **J0.2 [jiten] Event replayer (dev only).** Replays `demo_journeys.json` over `/ws/dashboard`, so the UI can be built before the engine is ready.
+- [x] **J0.2 [jiten] Event replayer (dev only).** Replays `demo_journeys.json` over `/ws/dashboard`, so the UI can be built before the engine is ready.
   Done when: the dashboard updates live from replayed events.
 - [x] **A0.1 [anurag] LLM adapter.** Gemini through its OpenAI-compatible endpoint, with streaming and tool calling, and a `KeyNotSet` result when the key is missing.
   Done when: a script streams a reply with the key set and returns "Key not set" without it.

@@ -63,6 +63,7 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | POST | `/api/patient/{patient_id}/call-staff` | `{ticket_id, within_minutes}` |
 | POST | `/api/otp/request` | body `{phone, purpose}` → `{otp_id, demo_code, expires_in_s}` (demo shows the code) |
 | POST | `/api/otp/verify` | body `{otp_id, code}` → `{verified}` |
+| POST | `/api/dev/replay` | dev only. Body `{speed?}` (default 4) → `{started, events, duration_s}`. Re-broadcasts the seeded `demo_journeys.json` events on `/ws/dashboard` with fresh `ts` and no `seq`; nothing is stored |
 | GET | `/api/chaos` | `{flags: {flag: bool}, info: {flag: text}}` |
 | PUT | `/api/chaos/{flag}` | body `{enabled}`; flags: `stt`, `llm`, `booking`, `whatsapp`, `safety_classifier` |
 | POST | `/api/audit/reveal` | body `{patient_id, field: "name"\|"phone"\|"dob"\|"abha_number", staff, reason}` → `{value, logged: true}` |

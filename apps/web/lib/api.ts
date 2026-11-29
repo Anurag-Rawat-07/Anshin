@@ -2,6 +2,7 @@ import type {
   CallDetail,
   CallSummary,
   ChaosResponse,
+  DevReplayResponse,
   Escalation,
   LatencyResponse,
   LivekitTokenResponse,
@@ -55,6 +56,7 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ enabled }),
     }),
+  devReplay: (speed = 4) => post<DevReplayResponse>("/api/dev/replay", { speed }),
   livekitToken: (lang: string, display_name = "Caller") =>
     post<LivekitTokenResponse>("/api/livekit/token", { lang, display_name }),
   waThreads: () => req<WhatsAppThread[]>("/api/whatsapp/threads"),

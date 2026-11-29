@@ -1,4 +1,4 @@
-.PHONY: up down logs ps seed lint format test test-web clean engine-e2e chat migrate-check mock-smoke llm-smoke stt-eval
+.PHONY: replay up down logs ps seed lint format test test-web clean engine-e2e chat migrate-check mock-smoke llm-smoke stt-eval
 
 up:            ## Build and start everything (no .env needed)
 	docker compose up --build -d
@@ -50,3 +50,6 @@ stt-eval:      ## STT CER/WER + avg time per clip on data/eval_audio/{kn,hi,en} 
 	@# Compare models: make stt-eval MODELS="small vasista22/whisper-kannada-small" LANGS=kn VERBOSE=1
 	docker compose exec -T -e MODELS="$(MODELS)" -e LANGS="$(LANGS)" -e VERBOSE="$(VERBOSE)" \
 		api python - < services/speech/eval/stt_eval.py
+
+replay:        ## J0.2 dev: replay the seeded demo events over /ws/dashboard (SPEED=4)
+	curl -s -X POST localhost:8000/api/dev/replay -H 'Content-Type: application/json' -d '{"speed": $(or $(SPEED),4)}'; echo

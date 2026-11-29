@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { KeyNotSetBanner } from "@/components/KeyNotSetBanner";
 import { useStatus } from "@/components/StatusProvider";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import type { ChaosResponse } from "@/lib/types";
@@ -42,6 +43,7 @@ function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void 
 export default function DevPage() {
   const { status, refresh } = useStatus();
   const [chaos, setChaos] = useState<ChaosResponse | null>(null);
+  const [replay, setReplay] = useState<string | null>(null);
 
   useEffect(() => {
     api
@@ -54,6 +56,15 @@ export default function DevPage() {
     const r = await api.setChaos(flag, enabled);
     setChaos((c) => (c ? { ...c, flags: r.flags } : c));
     refresh();
+  };
+
+  const startReplay = async () => {
+    try {
+      const r = await api.devReplay(4);
+      setReplay(`Replaying ${r.events} seeded events over ~${Math.round(r.duration_s)} s`);
+    } catch (e) {
+      setReplay(`Replay failed: ${String(e)}`);
+    }
   };
 
   return (
@@ -84,6 +95,20 @@ export default function DevPage() {
                 <code className="text-xs">{flag}</code>
               </div>
             ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Event replayer</CardTitle>
+          <CardDescription>
+            Re-broadcasts the seeded demo journeys on <code>/ws/dashboard</code> (4× speed). Open
+            the dashboard in another tab to watch it update. Nothing is written to the database.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex items-center gap-4">
+          <Button onClick={startReplay}>Replay demo events</Button>
+          {replay && <span className="text-sm text-muted-foreground">{replay}</span>}
         </CardContent>
       </Card>
 

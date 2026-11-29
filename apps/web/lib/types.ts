@@ -376,3 +376,10 @@ export interface AgentStatusMessage {
   lang_locked: boolean;
   message: string | null;
 }
+
+/** POST /api/dev/replay (dev only): seeded events re-broadcast on /ws/dashboard. */
+export interface DevReplayResponse {
+  started: boolean;
+  events: number;
+  duration_s: number;
+}
