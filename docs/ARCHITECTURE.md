@@ -163,7 +163,7 @@ Every row has `hospital_id`. Redis holds live call state, OTPs, chaos flags and 
 | Service | Detected by | What Anshin does | Demo toggle |
 |---|---|---|---|
 | Speech to text | No transcript within the measured Whisper time + 800 ms (`STT_TIMEOUT_MS`) | Retry with `WHISPER_FALLBACK_MODEL` (`tiny`), then offer keypad ("Press 1 if Friday at 11 works") | `stt` |
-| LLM | No first token within 3 s (DECISIONS #27) | Short holding line, one retry, then create a callback | `llm` |
+| LLM | No first token within 1.2 s → holding line, keep waiting; error or nothing by 6 s (DECISIONS #27) | Short holding line, one retry, then create a callback | `llm` |
 | Booking (FHIR) | Fails twice in a row | Keep details, create callback, **never confirm** ("The front desk will call you back within the hour") | `booking` |
 | WhatsApp | Message not delivered | Send the same update by SMS (mock) | `whatsapp` |
 | Safety classifier | Down or too slow | Keyword rules alone, with a lower bar to escalate (MEDIUM keyword → HIGH) | `safety_classifier` |

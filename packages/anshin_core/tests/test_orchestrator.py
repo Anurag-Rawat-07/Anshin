@@ -395,3 +395,24 @@ async def test_unverified_known_caller_high_still_reaches_the_nurse_queue():
     (esc,) = store.escalations.values()
     assert "not verified" in esc["summary"]["reason"]
     assert store.journeys[ctx.journey.journey_id][1].state is S.ESCALATED
+
+
+async def test_voice_slow_llm_says_one_moment_then_answers():
+    """DECISIONS #27: a slow first token is not a failure on voice."""
+    import asyncio
+
+    from anshin_core.llm.base import LLMChunk
+
+    class SlowLLM(ScriptedLLM):
+        async def stream(self, messages, tools=(), **kw):
+            await asyncio.sleep(0.08)
+            async for c in super().stream(messages, tools, **kw):
+                yield c
+
+    h, store = FakeHospital(), demo_store()
+    ctx = make_ctx(h, store, channel=Channel.VOICE, lang="en")
+    s = Settings(llm_first_token_timeout_ms=20, llm_hard_timeout_ms=2000)
+    llm = SlowLLM([[LLMChunk(kind="text", text="Hello, how can I help?")]])
+    reply, _, outs = await turn(ctx, "hello", llm, settings=s)
+    assert [o.text for o in outs if o.kind == "holding_line"] == ["One moment please."]
+    assert reply.strip() == "Hello, how can I help?" and not store.callbacks

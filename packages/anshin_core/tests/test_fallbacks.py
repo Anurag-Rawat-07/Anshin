@@ -84,3 +84,40 @@ def test_stage_timer_deltas():
     r = t.result()
     assert (r.end_of_turn_ms, r.transcript_ms, r.safety_ms) == (200, 250, 30)
     assert r.total_ms == 1050 and r.total_ms <= r.budget_ms
+
+
+async def test_slow_first_item_says_holding_line_and_keeps_waiting():
+    """DECISIONS #27: 1.2 s -> holding line, same request goes on; only the hard limit
+    raises."""
+    from anshin_core.resilience.timeouts import first_item_with_holding
+
+    said = []
+
+    async def hold():
+        said.append("one moment")
+
+    async def slowish():
+        await asyncio.sleep(0.05)
+        yield "a"
+        yield "b"
+
+    got = [x async for x in first_item_with_holding(slowish(), 10, 500, hold, "llm")]
+    assert got == ["a", "b"] and said == ["one moment"]
+
+    said.clear()
+
+    async def stuck():
+        await asyncio.sleep(1)
+        yield "never"
+
+    with pytest.raises(StageTimeout):
+        async for _ in first_item_with_holding(stuck(), 10, 40, hold, "llm"):
+            pass
+    assert said == ["one moment"]
+
+    async def fast():
+        yield "x"
+
+    said.clear()
+    assert [x async for x in first_item_with_holding(fast(), 100, 500, hold, "llm")] == ["x"]
+    assert said == []

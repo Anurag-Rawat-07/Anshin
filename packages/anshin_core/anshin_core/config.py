@@ -63,7 +63,8 @@ class Settings(BaseSettings):
     stt_timeout_ms: int = 800
     tts_timeout_ms: int = 8000
     stt_partial_interval_ms: int = 1000
-    llm_first_token_timeout_ms: int = 3000  # DECISIONS #27 (plan said 1.2 s)
+    llm_first_token_timeout_ms: int = 1200  # holding line only (DECISIONS #27)
+    llm_hard_timeout_ms: int = 6000  # no first token by then -> retry once, then callback
     llm_http_timeout_ms: int = 15000  # connect / gap between stream chunks
     slow_tool_holding_line_ms: int = 700
     safety_timeout_ms: int = 150

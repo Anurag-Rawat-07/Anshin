@@ -7,8 +7,8 @@ Per turn (rule 1 propose / rule 2 decide / rule 3 confirm):
   1. safety (text channels; voice runs it beside STT in the agent): keyword rules ->
      urgency never goes down. HIGH -> ESCALATED, nurse handoff, no LLM reply.
   2. messages: system prompt (rules + language + state + caller facts) + history.
-  3. LLM streams. Voice: no first token in 3 s (LLM_FIRST_TOKEN_TIMEOUT_MS) -> holding
-     line, one retry, then callback.
+  3. LLM streams. Voice: no first token in 1.2 s -> holding line, keep waiting; an error
+     or no token by LLM_HARD_TIMEOUT_MS (6 s) -> one retry, then callback.
   4. tool proposals -> tools.run_tool (state + guards). Reasons go back to the LLM.
      Successful results -> journey.apply_tool_result (state advances, saved with
      optimistic locking). verify_caller binds the patient's real journey.
@@ -40,7 +40,7 @@ from .prompts import load_holding_line
 from .prompts.builder import build_system_prompt
 from .resilience import chaos
 from .resilience.fallbacks import on_llm_timeout
-from .resilience.timeouts import StageTimeout, first_item_within
+from .resilience.timeouts import StageTimeout, first_item_with_holding
 from .safety import KeywordRules, UrgencyScorer
 from .safety.classifier_client import classify_sentence
 from .safety.output_filter import filter_sentence
@@ -308,13 +308,28 @@ async def _one_round(
     s: Settings,
     out: asyncio.Queue,
 ) -> list[LLMChunk] | None:
+    held = False
+
+    async def holding() -> None:
+        nonlocal held
+        if not held:  # at most once per round, even across the retry
+            held = True
+            await out.put(("holding", load_holding_line("one_moment", ctx.lang)))
+
     for attempt in (0, 1):
         calls: list[LLMChunk] = []
         got_any = False
         try:
             stream = llm.stream(messages, tool_specs(ctx))
             if ctx.channel is Channel.VOICE:
-                stream = first_item_within(stream, s.llm_first_token_timeout_ms, "llm_first_token")
+                # A slow first token only triggers the holding line; the request goes on.
+                stream = first_item_with_holding(
+                    stream,
+                    s.llm_first_token_timeout_ms,
+                    s.llm_hard_timeout_ms,
+                    holding,
+                    "llm_first_token",
+                )
             async for chunk in stream:
                 got_any = True
                 if chunk.kind == "text":
@@ -327,7 +342,7 @@ async def _one_round(
             if got_any:  # partial reply already went out; do not repeat it
                 return calls
             if on_llm_timeout(retries_done=attempt).value == "holding_line_and_retry":
-                await out.put(("holding", load_holding_line("one_moment", ctx.lang)))
+                await holding()
                 continue
     try:
         await open_ticket(ctx, "LLM unavailable", "No reply from the language model twice.", 60)
