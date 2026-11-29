@@ -1,4 +1,4 @@
-.PHONY: replay up down logs ps seed lint format test test-web clean engine-e2e chat migrate-check mock-smoke llm-smoke stt-eval
+.PHONY: call-smoke replay up down logs ps seed lint format test test-web clean engine-e2e chat migrate-check mock-smoke llm-smoke stt-eval
 
 up:            ## Build and start everything (no .env needed)
 	docker compose up --build -d
@@ -53,3 +53,8 @@ stt-eval:      ## STT CER/WER + avg time per clip on data/eval_audio/{kn,hi,en} 
 
 replay:        ## J0.2 dev: replay the seeded demo events over /ws/dashboard (SPEED=4)
 	curl -s -X POST localhost:8000/api/dev/replay -H 'Content-Type: application/json' -d '{"speed": $(or $(SPEED),4)}'; echo
+
+call-smoke:    ## A2.x: a scripted phone call with eval clips (stack up): CLIPS="kn/demo_01_book_bp" LANG_KEY=1
+	docker compose run --rm --no-deps -T -e CLIPS="$(or $(CLIPS),kn/demo_01_book_bp)" -e LANG_KEY="$(LANG_KEY)" \
+		-e WAIT_S="$(or $(WAIT_S),20)" -e BARGE_IN_S="$(BARGE_IN_S)" \
+		-v "$(CURDIR)/services/agent/scripts:/scripts:ro" --entrypoint python agent /scripts/call_smoke.py

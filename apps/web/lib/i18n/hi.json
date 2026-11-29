@@ -29,5 +29,14 @@
   "wa_update": "अस्पताल की जानकारी",
   "reschedule_request": "मुझे अपना अपॉइंटमेंट बदलना है",
   "typing": "अंशिन लिख रहा है…",
-  "wa_tap_reschedule": "समय बदलें"
+  "wa_tap_reschedule": "समय बदलें",
+  "agent_speaking": "अंशिन बोल रहा है",
+  "you_speaking": "आप बोल रहे हैं",
+  "listening": "सुन रहा है…",
+  "captions": "लाइव कैप्शन",
+  "waiting_agent": "अंशिन के जुड़ने का इंतज़ार…",
+  "agent_here": "अंशिन कॉल पर है।",
+  "you": "आप",
+  "voice_loading": "आवाज़ मॉडल लोड हो रहे हैं…",
+  "lang_locked": "भाषा: {lang}"
 }

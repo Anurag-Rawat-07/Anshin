@@ -29,5 +29,14 @@
   "wa_update": "Hospital update",
   "reschedule_request": "I want to reschedule my appointment",
   "typing": "Anshin is typing…",
-  "wa_tap_reschedule": "Reschedule"
+  "wa_tap_reschedule": "Reschedule",
+  "agent_speaking": "Anshin is speaking",
+  "you_speaking": "You are speaking",
+  "listening": "Listening…",
+  "captions": "Live captions",
+  "waiting_agent": "Waiting for Anshin to join…",
+  "agent_here": "Anshin is on the line.",
+  "you": "You",
+  "voice_loading": "Voice models loading…",
+  "lang_locked": "Language: {lang}"
 }

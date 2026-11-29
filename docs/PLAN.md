@@ -44,10 +44,10 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
 
 ## Phase 2: Voice pipeline
 
-- [ ] **J2.1 [jiten] Browser call page.** LiveKit token endpoint, `/call` page with mic, a speaking indicator, live captions, end call, and an on-screen keypad that sends key presses as data messages. Shows "Voice models loading…" until `/status` reports `services.speech.status` = `ready`, and "Key not set" only for the LLM key.
+- [x] **J2.1 [jiten] Browser call page.** LiveKit token endpoint, `/call` page with mic, a speaking indicator, live captions, end call, and an on-screen keypad that sends key presses as data messages. Shows "Voice models loading…" until `/status` reports `services.speech.status` = `ready`, and "Key not set" only for the LLM key.
 - [x] **A2.0 [anurag] Speech service (local, no keys).** A `services/speech` FastAPI service. `/stt` uses **faster-whisper** (int8 on CPU, model from `WHISPER_MODEL`, default `small`, language hint kn/hi/en). `/tts` uses **MMS-TTS** (`facebook/mms-tts-kan`, `-hin`, `-eng`), with `speaking_rate` for the calmer medium-urgency voice. **Indic Parler-TTS** sits behind `TTS_ENGINE=indic_parler`. Models download on first start into a Docker volume, and `/health` reports `loading` until they're ready.
   Done when: a Kannada WAV is transcribed, and Kannada text comes back as audio.
-- [ ] **A2.1 [anurag] Agent worker.** Joins the room. LiveKit voice activity detection finds the end of each turn, and the utterance goes to `/stt`. Partial transcripts come from re-transcribing about every 1 s while the caller speaks. Each reply sentence goes to `/tts` as soon as it's ready. Needs: A2.0, J2.1 for testing.
+- [x] **A2.1 [anurag] Agent worker.** Joins the room. LiveKit voice activity detection finds the end of each turn, and the utterance goes to `/stt`. Partial transcripts come from re-transcribing about every 1 s while the caller speaks. Each reply sentence goes to `/tts` as soon as it's ready. Needs: A2.0, J2.1 for testing.
   Done when: you hear a reply in Kannada.
 - [ ] **A2.2 [anurag] Voice uses the same orchestrator.** A journey started on a call continues in WhatsApp without asking anything twice. Needs: A1.3.
 - [ ] **A2.3 [anurag] Barge-in + holding line.** Speech stops when the caller talks over it, and unspoken words are removed from the record. Any tool slower than 700 ms triggers a holding line ("Checking the doctor's timings").

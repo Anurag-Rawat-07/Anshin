@@ -1,0 +1,164 @@
+"""Phone-call smoke test without a browser (A2.x / A3.3).
+
+Joins a fresh LiveKit room as the caller, presses a key to pick the language, speaks WAV
+clips from data/eval_audio (one per turn) and prints what the agent sends back: captions,
+agent_status, and how many seconds of audio the agent spoke after each clip.
+
+Run with the agent image (it has the LiveKit SDK):
+    make call-smoke CLIPS="kn/demo_01_book_bp kn/demo_05_chest_pain" LANG_KEY=1
+
+Env: CLIPS (space separated, without .wav), LANG_KEY (1 kn, 2 hi, 3 en; empty = detect),
+WAIT_S (seconds to listen after each clip, default 20), BARGE_IN_S (if set: speak the
+next clip this many seconds after the agent starts replying, to test barge-in).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import secrets
+import time
+import wave
+from pathlib import Path
+
+import numpy as np
+from livekit import api as lk
+from livekit import rtc
+
+SR = 16000
+FRAME = SR // 100  # 10 ms
+DATA = Path(os.getenv("DATA_DIR", "/data")) / "eval_audio"
+URL = os.getenv("LIVEKIT_URL", "ws://livekit:7880")
+KEY = os.getenv("LIVEKIT_API_KEY", "devkey")
+SECRET = os.getenv("LIVEKIT_API_SECRET", "secret")
+
+
+def pcm(clip: str) -> np.ndarray:
+    with wave.open(str(DATA / f"{clip}.wav")) as w:
+        assert w.getframerate() == SR and w.getnchannels() == 1, "16 kHz mono WAV expected"
+        return np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+
+
+class Caller:
+    def __init__(self, lang: str) -> None:
+        self.room = rtc.Room()
+        self.source = rtc.AudioSource(SR, 1)
+        self.lang = lang
+        self.t0 = time.monotonic()
+        self.agent_audio_s = 0.0
+        self.agent_last_voice = 0.0
+        self.agent_first_voice: float | None = None
+        self.status: dict = {}
+
+    def log(self, msg: str) -> None:
+        print(f"[{time.monotonic() - self.t0:6.1f}s] {msg}", flush=True)
+
+    async def join(self) -> None:
+        room = f"anshin-call-smoke{secrets.token_hex(3)}"
+        token = (
+            lk.AccessToken(KEY, SECRET)
+            .with_identity(f"caller-{secrets.token_hex(3)}")
+            .with_name("Smoke caller")
+            .with_metadata(json.dumps({"lang": self.lang}))
+            .with_grants(lk.VideoGrants(room_join=True, room=room))
+            .to_jwt()
+        )
+
+        @self.room.on("data_received")
+        def _data(packet: rtc.DataPacket) -> None:
+            body = json.loads(packet.data.decode())
+            if packet.topic == "agent_status":
+                self.status = body
+            if packet.topic == "captions" and not body.get("final"):
+                self.log(f"partial  {body['text']}")
+                return
+            self.log(f"{packet.topic:8} {json.dumps(body, ensure_ascii=False)}")
+
+        @self.room.on("track_subscribed")
+        def _track(track, *_):
+            if track.kind == rtc.TrackKind.KIND_AUDIO:
+                asyncio.ensure_future(self._listen(track))
+
+        await self.room.connect(URL, token)
+        track = rtc.LocalAudioTrack.create_audio_track("mic", self.source)
+        await self.room.local_participant.publish_track(
+            track, rtc.TrackPublishOptions(source=rtc.TrackSource.SOURCE_MICROPHONE)
+        )
+        self.log(f"joined {room}")
+
+    async def _listen(self, track) -> None:
+        async for ev in rtc.AudioStream(track, sample_rate=SR, num_channels=1):
+            a = np.frombuffer(bytes(ev.frame.data), dtype=np.int16)
+            if a.size and np.abs(a).mean() > 200:  # speech energy, not silence
+                now = time.monotonic()
+                self.agent_audio_s += a.size / SR
+                self.agent_last_voice = now
+                if self.agent_first_voice is None:
+                    self.agent_first_voice = now
+
+    async def silence(self, seconds: float) -> None:
+        zeros = np.zeros(FRAME, dtype=np.int16)
+        for _ in range(int(seconds * 100)):
+            await self.source.capture_frame(rtc.AudioFrame(zeros.tobytes(), SR, 1, FRAME))
+
+    async def speak(self, samples: np.ndarray) -> None:
+        for i in range(0, len(samples) - FRAME + 1, FRAME):
+            chunk = samples[i : i + FRAME]
+            await self.source.capture_frame(rtc.AudioFrame(chunk.tobytes(), SR, 1, FRAME))
+
+    async def wait_quiet(self, timeout: float, quiet_s: float = 3.0) -> None:
+        """Keep the mic open (silence) until the agent has spoken and then been quiet for
+        ``quiet_s`` (a reply can pause between sentences while the next one is made)."""
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            await self.silence(0.5)
+            spoke = self.agent_first_voice is not None
+            if spoke and time.monotonic() - self.agent_last_voice > quiet_s:
+                return
+
+    async def key(self, digit: str) -> None:
+        await self.room.local_participant.publish_data(
+            json.dumps({"digit": digit}), reliable=True, topic="dtmf"
+        )
+        self.log(f"pressed  {digit}")
+
+
+async def main() -> None:
+    clips = os.getenv("CLIPS", "kn/demo_01_book_bp").split()
+    lang_key = os.getenv("LANG_KEY", "1")
+    wait_s = float(os.getenv("WAIT_S", "20"))
+    barge_in = os.getenv("BARGE_IN_S")
+    lang = {"1": "kn", "2": "hi", "3": "en"}.get(lang_key, clips[0].split("/")[0])
+    c = Caller(lang)
+    await c.join()
+
+    for _ in range(180):  # the agent greets once the speech models are ready
+        await c.silence(0.5)
+        if c.agent_first_voice:
+            break
+    if lang_key:
+        await c.key(lang_key)
+        c.agent_first_voice = None  # wait for the greeting in the chosen language
+    await c.wait_quiet(40)
+
+    for i, clip in enumerate(clips):
+        c.agent_audio_s, c.agent_first_voice = 0.0, None
+        c.log(f"speaking {clip}: {(DATA / f'{clip}.txt').read_text(encoding='utf-8').strip()}")
+        sent = time.monotonic()
+        await c.speak(pcm(clip))
+        await c.silence(1.0)  # end of turn for the VAD
+        if barge_in and i + 1 < len(clips):
+            while c.agent_first_voice is None and time.monotonic() - sent < wait_s:
+                await c.silence(0.1)
+            await c.silence(float(barge_in))
+            c.log(f"agent spoke {c.agent_audio_s:.1f}s, now talking over it")
+            continue
+        await c.wait_quiet(wait_s)
+        first = f"{c.agent_first_voice - sent:.1f}s" if c.agent_first_voice else "never"
+        c.log(f"agent audio after clip: {c.agent_audio_s:.1f}s (first voice after {first})")
+    await c.room.disconnect()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
