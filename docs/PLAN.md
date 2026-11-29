@@ -11,7 +11,7 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
 
 - [x] **B0.1 [both] Freeze contracts v1.** Review `docs/CONTRACTS.md`: REST endpoints and WebSocket events (`call.*`, `turn.*`, `tool.*`, `journey.state_changed`, `urgency.changed`, `escalation.created`, `stage.timing`, `whatsapp.message`, `outbox.sent`).
   Done when: both agree, and `models.py` and `types.ts` match.
-- [ ] **J0.1 [jiten] Seed data.** One hospital, 4 doctors with OPD hours (Medicine OPD Dr. 10:00–13:00), 7 days of slots, 6 patients. Include **Lakshmi (64, Kannada, high BP)** with her son linked as `family_link.can_book=true`. Add approved docs (prep instructions, OPD timings, visiting rules) in en/kn/hi.
+- [x] **J0.1 [jiten] Seed data.** One hospital, 4 doctors with OPD hours (Medicine OPD Dr. 10:00–13:00), 7 days of slots, 6 patients. Include **Lakshmi (64, Kannada, high BP)** with her son linked as `family_link.can_book=true`. Add approved docs (prep instructions, OPD timings, visiting rules) in en/kn/hi.
   Done when: seeding is idempotent and `/mock/fhir/Slot` returns free slots.
 - [ ] **J0.2 [jiten] Event replayer (dev only).** Replays `demo_journeys.json` over `/ws/dashboard`, so the UI can be built before the engine is ready.
   Done when: the dashboard updates live from replayed events.
@@ -27,7 +27,7 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
   Done when: each tool works against the mocks in a test.
 - [x] **A1.3 Orchestrator `handle_turn`.** Resolve the hashed identity to a patient or family link, then load the open journey. Build the prompt for the current state and language, stream the LLM reply, run any proposed tools through the guards, commit, append a `journey_event` and emit WebSocket events and stage timings. Needs: A0.1, A1.2, J1.2.
   Done when: a scripted text conversation books a slot.
-- [ ] **A1.4 Prompts.** System and per-state prompts in kn/hi/en. The reply language stays fixed to the caller's language, and mixed Kannada-English input is handled.
+- [x] **A1.4 Prompts.** System and per-state prompts in kn/hi/en. The reply language stays fixed to the caller's language, and mixed Kannada-English input is handled.
   Done when: the Kannada booking conversation reads naturally.
 
 **Web and API (Jiten)**
