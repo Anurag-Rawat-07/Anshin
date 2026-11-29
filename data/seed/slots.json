@@ -1,16 +1,76 @@
 {
   "_comment": "Slots are generated relative to today (Asia/Kolkata) so the demo never looks stale. day_offset 0 = today.",
-  "days": [0, 1, 2, 3, 4, 5, 6],
-  "skip_weekdays": [6],
+  "days": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "skip_weekdays": [
+    6
+  ],
   "duration_min": 15,
   "rules": [
-    { "practitioner_id": "prac_rao", "times": ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "17:00", "17:30", "18:00"] },
-    { "practitioner_id": "prac_patil", "times": ["10:00", "10:30", "11:00", "11:30", "17:30", "18:00", "18:30"] },
-    { "practitioner_id": "prac_iyer", "times": ["08:30", "09:00", "09:30", "10:00", "16:00", "16:30"] }
+    {
+      "practitioner_id": "prac_rao",
+      "times": [
+        "10:00",
+        "10:30",
+        "11:00",
+        "11:30",
+        "12:00",
+        "12:30"
+      ]
+    },
+    {
+      "practitioner_id": "prac_patil",
+      "times": [
+        "10:00",
+        "10:30",
+        "11:00",
+        "11:30",
+        "17:30",
+        "18:00",
+        "18:30"
+      ]
+    },
+    {
+      "practitioner_id": "prac_iyer",
+      "times": [
+        "08:30",
+        "09:00",
+        "09:30",
+        "10:00",
+        "16:00",
+        "16:30"
+      ]
+    },
+    {
+      "practitioner_id": "prac_shetty",
+      "times": [
+        "09:30",
+        "10:00",
+        "10:30",
+        "11:00",
+        "16:30",
+        "17:00"
+      ]
+    }
   ],
   "busy": [
-    { "practitioner_id": "prac_rao", "day_offset": 1, "time": "09:00" },
-    { "practitioner_id": "prac_rao", "day_offset": 1, "time": "10:00" },
-    { "practitioner_id": "prac_patil", "day_offset": 1, "time": "10:00" }
-  ]
+    {
+      "practitioner_id": "prac_rao",
+      "day_offset": 1,
+      "time": "10:00"
+    },
+    {
+      "practitioner_id": "prac_patil",
+      "day_offset": 1,
+      "time": "10:00"
+    }
+  ],
+  "_comment_opd": "Medicine OPD (Dr. Ananya Rao) runs 10:00-13:00; the last slot starts 12:30."
 }
