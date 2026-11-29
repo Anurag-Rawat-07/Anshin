@@ -23,7 +23,8 @@ TEMPLATES = (
     "reschedule_link",
     "callback_created",
 )
-NEEDS_APPOINTMENT = {"booking_confirmed", "prep_instructions", "token_update", "reschedule_link"}
+#: written by code only (journey follow-ups, A5.1): the LLM cannot propose these
+SYSTEM_TEMPLATES = ("visit_reminder", "visit_notes", "medicine_reminder")
 PREP_DOC = "bp_checkup_prep"
 
 SPEC = ToolSpec(
@@ -61,13 +62,15 @@ def _approved_doc(doc_id: str, lang: str) -> str | None:
 async def _fields(ctx: CallContext, template: str, appointment_id: str | None) -> dict[str, Any]:
     if template == "callback_created":
         return {"within": 60}
+    if template in ("visit_notes", "medicine_reminder"):
+        return {}  # the caller (journey follow-ups) passes every field
     if not appointment_id:
         raise ToolError(f"{template} needs the appointment_id from book_slot.")
     appt = await fhir.appointment(ctx, appointment_id)
     if appt is None:
         raise ToolError("No appointment with that id.")
     fields: dict[str, Any] = {"when": spoken_label(appt["start"], ctx.lang)}
-    if template == "booking_confirmed":
+    if template in ("booking_confirmed", "visit_reminder"):
         doc = await fhir.practitioner(ctx, appt["practitioner_id"])
         p = await store_of(ctx).patient(appt["patient_id"])
         fields |= {
@@ -92,17 +95,30 @@ async def handler(
     The outbox dispatcher (J4.2) delivers it, with SMS as the fallback."""
     if template not in TEMPLATES:
         raise ToolError(f"Unknown template. Use one of: {', '.join(TEMPLATES)}.")
+    return await queue_message(ctx, template, appointment_id)
+
+
+async def queue_message(
+    ctx: CallContext,
+    template: str,
+    appointment_id: str | None = None,
+    *,
+    fields: dict[str, Any] | None = None,
+    key_parts: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Render a template and queue it in the outbox, once per idempotency key. Used by the
+    tool above and by code (journey follow-ups), which may pass extra ``fields`` and
+    ``key_parts`` (e.g. the date and time of a medicine reminder)."""
     recipient = ctx.caller_patient_id or ctx.patient_id
     if recipient is None:
         raise ToolError("The caller is not identified, so there is no number to message.")
-    fields = await _fields(ctx, template, appointment_id)
+    fields = (await _fields(ctx, template, appointment_id)) | (fields or {})
     lines = _templates()[template]
     body = (lines.get(ctx.lang) or lines["en"]).format(**fields)
-    key = idempotency_key(
-        ctx.journey.journey_id,
-        "send_confirmation",
-        {"template": template, "appointment_id": appointment_id, "to": recipient},
-    )
+    parts = {"template": template, "appointment_id": appointment_id, "to": recipient}
+    if template == "token_update":  # a new update each time the queue moves
+        parts["now_serving"] = fields.get("now_serving")
+    key = idempotency_key(ctx.journey.journey_id, "send_confirmation", parts | (key_parts or {}))
     outbox_id, created = await enqueue(
         store_of(ctx),
         OutboxMessage(

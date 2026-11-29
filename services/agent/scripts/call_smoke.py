@@ -7,11 +7,18 @@ agent_status, and how many seconds of audio the agent spoke after each clip.
 Run with the agent image (it has the LiveKit SDK):
     make call-smoke CLIPS="kn/demo_01_book_bp kn/demo_05_chest_pain" LANG_KEY=1
 
-Env: CLIPS (separated by '|'; an eval clip path without .wav, or 'tts:<lang>:<text>' to
-synthesise the line with the local TTS), CALLER (seeded patient id the call comes from,
-via the api's caller ID; empty = unknown number), LANG_KEY (1 kn, 2 hi, 3 en; empty = detect),
-WAIT_S (seconds to listen after each clip, default 20), BARGE_IN_S (if set: speak the
-next clip this many seconds after the agent starts replying, to test barge-in).
+Env:
+  CLIPS      separated by '|': an eval clip path without .wav, 'tts:<lang>:<text>' to
+             synthesise the line with the local TTS, or 'key:<digit>' to press a key
+  CALLER     seeded patient id the call comes from (api caller ID); empty = unknown number
+  LANG_KEY   1 kn, 2 hi, 3 en; empty = detect
+  WAIT_S     seconds to listen after each clip (default 20)
+  QUIET_S    agent silence that ends a turn (default 3)
+  CHAOS      a /dev failure flag to switch on before clip number CHAOS_AT (1-based), and
+             off at the end
+  BARGE_IN_S if set: speak the next clip this many seconds after the agent starts
+             replying, to test barge-in (BARGE_IN_LAST: only over the last reply)
+  STAFF_JOIN if set: a nurse joins through the escalation's /join afterwards
 """
 
 from __future__ import annotations
@@ -55,6 +62,8 @@ def pcm(clip: str) -> np.ndarray:
 
 
 def label(clip: str) -> str:
+    if clip.startswith("key:"):
+        return f"[keypad {clip[4:]}]"
     if clip.startswith("tts:"):
         return clip.split(":", 2)[2]
     return (DATA / f"{clip}.txt").read_text(encoding="utf-8").strip()
@@ -127,10 +136,11 @@ class Caller:
             chunk = samples[i : i + FRAME]
             await self.source.capture_frame(rtc.AudioFrame(chunk.tobytes(), SR, 1, FRAME))
 
-    async def wait_quiet(self, timeout: float, quiet_s: float = 3.0) -> None:
+    async def wait_quiet(self, timeout: float, quiet_s: float | None = None) -> None:
         """Keep the mic open (silence) until the agent has spoken and then been quiet for
         ``quiet_s`` (a reply can pause between sentences while the next one is made)."""
         end = time.monotonic() + timeout
+        quiet_s = quiet_s if quiet_s is not None else float(os.getenv("QUIET_S") or 3)
         while time.monotonic() < end:
             await self.silence(0.5)
             spoke = self.agent_first_voice is not None
@@ -163,12 +173,34 @@ async def main() -> None:
     await c.wait_quiet(40)
     await c.silence(2.0)  # let the greeting fully finish before the first line
 
+    chaos, chaos_at = os.getenv("CHAOS"), int(os.getenv("CHAOS_AT") or 1)
+    try:
+        await talk(c, clips, wait_s, barge_in, chaos, chaos_at)
+    finally:
+        if chaos:
+            set_chaos(chaos, False)
+    if os.getenv("STAFF_JOIN"):
+        await staff_joins(c)
+    await c.room.disconnect()
+
+
+def set_chaos(flag: str, on: bool) -> None:
+    httpx.put(f"{API}/api/chaos/{flag}", json={"enabled": on}, timeout=10).raise_for_status()
+    print(f"chaos {flag} -> {'on' if on else 'off'}", flush=True)
+
+
+async def talk(c, clips, wait_s, barge_in, chaos, chaos_at) -> None:
     for i, clip in enumerate(clips):
+        if chaos and i + 1 == chaos_at:
+            set_chaos(chaos, True)
         c.agent_audio_s, c.agent_first_voice = 0.0, None
         c.log(f"speaking: {label(clip)}")
         sent = time.monotonic()
-        await c.speak(pcm(clip))
-        await c.silence(1.0)  # end of turn for the VAD
+        if clip.startswith("key:"):
+            await c.key(clip[4:])
+        else:
+            await c.speak(pcm(clip))
+            await c.silence(1.0)  # end of turn for the VAD
         # BARGE_IN_LAST: only the last clip is spoken over the agent's reply
         barge_here = i + 1 < len(clips) and (not os.getenv("BARGE_IN_LAST") or i + 2 == len(clips))
         if barge_in and barge_here:
@@ -180,9 +212,6 @@ async def main() -> None:
         await c.wait_quiet(wait_s)
         first = f"{c.agent_first_voice - sent:.1f}s" if c.agent_first_voice else "never"
         c.log(f"agent audio after clip: {c.agent_audio_s:.1f}s (first voice after {first})")
-    if os.getenv("STAFF_JOIN"):
-        await staff_joins(c)
-    await c.room.disconnect()
 
 
 async def staff_joins(c: Caller) -> None:

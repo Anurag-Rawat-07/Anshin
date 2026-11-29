@@ -20,3 +20,17 @@ callback_created:
   en: "📞 The front desk will call you back within {within} minutes."
   kn: "📞 ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ {within} ನಿಮಿಷಗಳೊಳಗೆ ನಿಮಗೆ ಕರೆ ಬರುತ್ತದೆ."
   hi: "📞 फ्रंट डेस्क {within} मिनट के अंदर आपको कॉल करेगा।"
+# Written by code only (journey follow-ups, A5.1). Medicine names and instructions are
+# copied from the doctor's visit notes as typed; Anshin never chooses them.
+visit_reminder:
+  en: "⏰ Reminder: {patient}, your visit is {when} with {doctor} ({department}). Reply here to change it."
+  kn: "⏰ ನೆನಪು: {patient}, ನಿಮ್ಮ ಭೇಟಿ {when}, {doctor} ({department}). ಬದಲಾಯಿಸಲು ಇಲ್ಲಿ ಉತ್ತರಿಸಿ."
+  hi: "⏰ याद दिला दें: {patient}, आपकी विज़िट {when} है, {doctor} ({department})। बदलने के लिए यहाँ जवाब दीजिए।"
+visit_notes:
+  en: "📝 {doctor}'s notes for {patient}:\n{medicines}\nWe will remind you here at each time."
+  kn: "📝 {patient} ಅವರಿಗೆ {doctor} ಅವರ ಸೂಚನೆಗಳು:\n{medicines}\nಪ್ರತಿ ಸಮಯಕ್ಕೆ ಇಲ್ಲೇ ನೆನಪಿಸುತ್ತೇವೆ."
+  hi: "📝 {patient} के लिए {doctor} के निर्देश:\n{medicines}\nहर समय पर हम यहीं याद दिलाएँगे।"
+medicine_reminder:
+  en: "💊 {patient}, {time} medicine: {medicine}. {instructions} (from {doctor}'s notes)"
+  kn: "💊 {patient}, {time} ಔಷಧಿ: {medicine}. {instructions} ({doctor} ಅವರ ಸೂಚನೆಯಂತೆ)"
+  hi: "💊 {patient}, {time} की दवा: {medicine}। {instructions} ({doctor} के निर्देश अनुसार)"

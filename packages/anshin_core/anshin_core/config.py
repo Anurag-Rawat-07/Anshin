@@ -77,6 +77,10 @@ class Settings(BaseSettings):
     rag_min_score: float = 0.80  # agent -> api /internal/engine (A2.2)
     booking_max_failures: int = 2
 
+    # --- Journey follow-ups (A5.1): the api's clock for reminders / visit day / medicines
+    journey_scheduler_enabled: bool = True
+    journey_scheduler_interval_s: int = 60
+
     # --- Latency budget ---
     latency_target_ms: int = 1100
     latency_budget_ms: int = 1500

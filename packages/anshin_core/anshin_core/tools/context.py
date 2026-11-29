@@ -52,6 +52,12 @@ class CallContext:
     #: consecutive FHIR booking failures in this call (2 -> callback, never confirm)
     booking_failures: int = 0
     verify_attempts: int = 0
+    #: slot options from the last check_slots result (for the keypad when STT fails)
+    offered: list[dict[str, Any]] = field(default_factory=list)
+    #: which of ``offered`` the keypad prompt is offering now
+    offer_index: int = 0
+    #: a keypad prompt was spoken, so digits 1/2 now answer it
+    keypad_open: bool = False
     #: {"otp_id", "patient_id"} while an OTP is waiting to be read back
     pending_otp: dict[str, str] | None = None
 

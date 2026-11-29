@@ -71,10 +71,10 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
 ## Phase 4: When a service fails, the call keeps going
 
 - [x] **J4.1 [jiten] `/dev` failure toggles + chaos API.** Redis flags for speech to text, the LLM, booking, WhatsApp and the safety classifier, plus the key status panel.
-- [ ] **A4.1 [anurag] Speech-to-text failure.** No transcript in time (`STT_TIMEOUT_MS`, default 800 ms on top of the measured Whisper baseline) → retry with the fallback model `WHISPER_FALLBACK_MODEL=tiny` → keypad prompt ("Press 1 if Friday at 11 works").
-- [ ] **A4.2 [anurag] LLM failure.** No first words within 1.2 s → holding line → one retry → create a callback.
-- [ ] **A4.3 [anurag] Booking failure.** Fails twice → keep the details, create a callback and never confirm ("The front desk will call you back within the hour").
-- [ ] **A4.4 [anurag] Classifier failure.** Classifier down → keyword rules alone, with a lower bar to escalate.
+- [x] **A4.1 [anurag] Speech-to-text failure.** No transcript in time (`STT_TIMEOUT_MS`, default 800 ms on top of the measured Whisper baseline) → retry with the fallback model `WHISPER_FALLBACK_MODEL=tiny` → keypad prompt ("Press 1 if Friday at 11 works").
+- [x] **A4.2 [anurag] LLM failure.** No first words within 1.2 s → holding line → one retry → create a callback.
+- [x] **A4.3 [anurag] Booking failure.** Fails twice → keep the details, create a callback and never confirm ("The front desk will call you back within the hour").
+- [x] **A4.4 [anurag] Classifier failure.** Classifier down → keyword rules alone, with a lower bar to escalate.
 - [x] **J4.2 [jiten] Outbox dispatcher + SMS fallback.** An undelivered WhatsApp message is resent by SMS (mock), with no duplicates. The dashboard shows an "SMS fallback" badge.
 - [x] **J4.3 [jiten] Callback tickets list** on the dashboard.
 
@@ -83,7 +83,7 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
 ## Phase 5: Demo polish
 
 - [x] **J5.1 [jiten] Patient mobile view.** Token ("Now serving 9 · 5 ahead · Leave home by 9:50"), my medicines, reschedule and call staff, in kn/hi/en.
-- [ ] **A5.1 [anurag] Remaining journey states.** REMIND_RESCHEDULE: a reminder the night before with prep instructions. QUEUE_VISIT_DAY: token updates. FOLLOW_UP: visit notes become medicine reminders in Kannada through the WhatsApp simulator.
+- [x] **A5.1 [anurag] Remaining journey states.** REMIND_RESCHEDULE: a reminder the night before with prep instructions. QUEUE_VISIT_DAY: token updates. FOLLOW_UP: visit notes become medicine reminders in Kannada through the WhatsApp simulator.
 - [ ] **B5.1 [both] Rehearse `docs/DEMO_SCRIPT.md` end-to-end** three times, then record a backup video.
 - [ ] **B5.2 [both] Release check.** On a fresh clone: `docker compose up --build` with no `.env` → `localhost:3000` works. Make the repo public and add README screenshots.
 

@@ -231,6 +231,9 @@ export type OutboxTemplate =
   | "token_update"
   | "reschedule_link"
   | "callback_created"
+  | "visit_reminder"
+  | "visit_notes"
+  | "medicine_reminder"
   | "seed";
 
 export type OutboxStatus = "pending" | "sent" | "delivered" | "failed";
@@ -346,7 +349,27 @@ export type EventType =
   | "escalation.created"
   | "stage.timing"
   | "whatsapp.message"
-  | "outbox.sent";
+  | "outbox.sent"
+  | "visit.notes";
+
+export type MedicineTime = "morning" | "afternoon" | "night";
+
+/** One line of a doctor's visit notes (A5.1); reminders copy it as typed. */
+export interface Medicine {
+  name: string;
+  instructions: string;
+  times: MedicineTime[];
+  days: number;
+}
+
+/** `visit.notes` payload and the body of POST /api/dashboard/journeys/{id}/visit-notes. */
+export interface VisitNotes {
+  doctor: string;
+  medicines: Medicine[];
+  note: string;
+  start: string | null;
+  staff: string | null;
+}
 
 export interface LiveEvent<P = Record<string, unknown>> {
   type: EventType;
@@ -428,6 +451,13 @@ export interface EventPayloads {
     status: "sent" | "failed" | "fallback";
     fallback_of: string | null;
   };
+  "visit.notes": {
+    doctor: string;
+    medicines: Medicine[];
+    note: string;
+    start: string | null;
+    staff: string | null;
+  };
 }
 
 /** Narrow a LiveEvent by type: `if (isEvent(e, "urgency.changed")) e.payload.to`. */
@@ -463,4 +493,32 @@ export interface DevReplayResponse {
   started: boolean;
   events: number;
   duration_s: number;
+}
+
+/** A WhatsApp update queued in the outbox (once per idempotency key: `queued` is false
+ *  when the same update was already sent). */
+export interface QueuedMessage {
+  outbox_id: string;
+  channel: "whatsapp";
+  queued: boolean;
+  body: string;
+}
+
+export type JourneyStep = "night_before" | "visit_day" | "medicine_reminders";
+
+/** POST /api/dev/journey-step: `error` instead of `state`/`messages` when the journey
+ *  is not ready for the step (e.g. ESCALATED, no appointment, no visit notes). */
+export interface JourneyStepResponse {
+  patient_id: string;
+  journey_id: string;
+  state?: JourneyState;
+  messages?: QueuedMessage[];
+  error?: string;
+}
+
+/** POST /api/dashboard/journeys/{id}/visit-notes */
+export interface VisitNotesResponse {
+  journey_id: string;
+  state: JourneyState;
+  messages: QueuedMessage[];
 }

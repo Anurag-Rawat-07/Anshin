@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AlarmClock,
+  NotebookPen,
+  Pill,
   CalendarCheck,
   CheckCheck,
   ClipboardList,
@@ -40,6 +43,9 @@ const CARD: Partial<
   token_update: { icon: Ticket, title: "wa_token", tone: "bg-amber-600" },
   reschedule_link: { icon: RefreshCw, title: "wa_reschedule_info", tone: "bg-violet-600" },
   callback_created: { icon: PhoneCall, title: "wa_callback", tone: "bg-slate-600" },
+  visit_reminder: { icon: AlarmClock, title: "wa_reminder", tone: "bg-indigo-600" },
+  visit_notes: { icon: NotebookPen, title: "wa_visit_notes", tone: "bg-teal-700" },
+  medicine_reminder: { icon: Pill, title: "wa_medicine", tone: "bg-rose-600" },
 };
 
 /** A delivered hospital update (outbox template) shown as a WhatsApp-style card. */

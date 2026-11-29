@@ -38,6 +38,7 @@ from anshin_core.events.journey_events import publish
 from anshin_core.identity.resolver import apply_caller, resolve_caller_hash
 from anshin_core.journey import JourneySnapshot
 from anshin_core.journey.states import Channel, Urgency
+from anshin_core.keypad import keypad_prompt
 from anshin_core.models import Event, SafetySignal, Turn
 from anshin_core.orchestrator import apply_safety, handle_turn, safety_signals, save_journey
 from anshin_core.resilience import chaos
@@ -342,14 +343,20 @@ class CallPipeline:
                 source="human_request", urgency=Urgency.MEDIUM, detail="pressed 0"
             )
             await self._safety_actions([signal], True)
-        # TODO(anurag, A4.1): route other digits to the orchestrator as Turn(keypad=digit).
+            return
+        if self.ctx_engine.keypad_open:  # answering the keypad prompt (STT failed, A4.1)
+            self.speaker.stop()
+            await self._turns.put((digit, None))
 
     # ------------------------------------------------------------------- turns
     async def _turn_worker(self) -> None:
         while True:
             pcm, ended_at = await self._turns.get()
             try:
-                await self._handle(pcm, ended_at)
+                if ended_at is None:  # a keypad digit, in order with spoken turns
+                    await self._handle_keypad(pcm)
+                else:
+                    await self._handle(pcm, ended_at)
             except Exception:  # noqa: BLE001 - one bad turn must not end the call
                 log.exception("turn failed")
 
@@ -384,8 +391,27 @@ class CallPipeline:
             log.warning("stt failed (%s) -> %s", err, action)
             if action is FallbackAction.KEYPAD:
                 break
-        await self._say([holding_line("keypad_offer", self.lang).format(option="1")])
+        spoken = await self._say([keypad_prompt(self.ctx_engine)])
+        await self._reply_event(spoken.text, spoken.interrupted)
         return None
+
+    async def _handle_keypad(self, digit: str) -> None:
+        """A digit answering the keypad prompt goes to the engine like a spoken turn."""
+        if not self.voice_ready or self.handed_over:
+            return
+        self.turn_index += 1
+        timer = StageTimer(self.turn_index, self.s.latency_budget_ms)
+        timer.mark("end_of_turn")
+        text = f"[keypad {digit}]"
+        await self._data("captions", {"speaker": "caller", "text": text, "final": True})
+        await self._event(
+            "turn.transcript",
+            {"turn": self.turn_index, "text": text, "lang": self.lang, "final": True},
+            actor="caller",
+        )
+        turn = self._turn(text="", keypad=digit)
+        spoken = await self._say(self._reply_sentences(turn, timer), timer=timer)
+        await self._reply_event(spoken.text, spoken.interrupted)
 
     async def _handle(self, pcm: bytes, ended_at: float) -> None:
         if not self.voice_ready or self.handed_over:
@@ -398,6 +424,7 @@ class CallPipeline:
         if transcript is None or not transcript.text:
             return
         timer.mark("transcript")
+        self.ctx_engine.keypad_open = False  # heard again: digits go back to their usual use
         if not self.lang_locked:
             await self._lock_language(transcript.lang, "detected on first utterance")
         await self._data("captions", {"speaker": "caller", "text": transcript.text, "final": True})
@@ -422,7 +449,8 @@ class CallPipeline:
 
         calm = self.ctx_engine.journey.urgency is not Urgency.LOW
         style = "calm" if calm else "normal"
-        spoken = await self._say(self._reply_sentences(transcript, timer), style=style, timer=timer)
+        turn = self._turn(text=transcript.text)
+        spoken = await self._say(self._reply_sentences(turn, timer), style=style, timer=timer)
         await self._reply_event(spoken.text, spoken.interrupted)
         await self._event("stage.timing", timer.result().model_dump())
         if spoken.interrupted:
@@ -454,9 +482,17 @@ class CallPipeline:
             await self._reply_event(spoken.text, spoken.interrupted)
         return handed_off
 
-    async def _reply_sentences(
-        self, transcript: Transcript, timer: StageTimer
-    ) -> AsyncIterator[str]:
+    def _turn(self, *, text: str, keypad: str | None = None) -> Turn:
+        return Turn(
+            journey_id=self.ctx_engine.journey.journey_id,
+            channel=Channel.VOICE,
+            index=self.turn_index,
+            text=text,
+            keypad=keypad,
+            call_id=self.call_id,
+        )
+
+    async def _reply_sentences(self, turn: Turn, timer: StageTimer) -> AsyncIterator[str]:
         """LLM reply sentence by sentence, each through the output filter.
 
         The engine turn runs in its own task: a barge-in stops the *audio* (this generator
@@ -469,19 +505,12 @@ class CallPipeline:
         queue: asyncio.Queue[str | None] = asyncio.Queue()
         self._said = []
         self._history_mark = len(self.ctx_engine.history)
-        self._engine_task = asyncio.create_task(self._run_engine(transcript, queue))
+        self._engine_task = asyncio.create_task(self._run_engine(turn, queue))
         while (text := await queue.get()) is not None:
             timer.mark("llm_first_sentence")
             yield text
 
-    async def _run_engine(self, transcript: Transcript, queue: asyncio.Queue) -> None:
-        turn = Turn(
-            journey_id=self.ctx_engine.journey.journey_id,
-            channel=Channel.VOICE,
-            index=self.turn_index,
-            text=transcript.text,
-            call_id=self.call_id,
-        )
+    async def _run_engine(self, turn: Turn, queue: asyncio.Queue) -> None:
         try:
             # Safety already ran beside STT, so the engine skips its own pass.
             async for out in handle_turn(self.ctx_engine, turn, settings=self.s, run_safety=False):

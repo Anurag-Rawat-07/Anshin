@@ -10,6 +10,7 @@ import { LatencyBar, LatencyLegend } from "@/components/LatencyBar";
 import { MaskedField } from "@/components/MaskedField";
 import { ToolLog } from "@/components/ToolLog";
 import { UrgencyBadge } from "@/components/UrgencyBadge";
+import { VisitNotesForm } from "@/components/VisitNotesForm";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,6 +18,9 @@ import { LIVEKIT_URL, api } from "@/lib/api";
 import type { CallDetail, JourneyState, StaffJoinResponse } from "@/lib/types";
 import { LANG_LABEL, clock, cn, duration } from "@/lib/utils";
 import { useLiveEvents } from "@/lib/ws";
+
+/** After the booking is confirmed, the doctor can write visit notes (A5.1). */
+const NOTES_STATES: JourneyState[] = ["REMIND_RESCHEDULE", "QUEUE_VISIT_DAY", "FOLLOW_UP"];
 
 const StaffCallRoom = dynamic(() => import("@/components/StaffCallRoom"), { ssr: false });
 
@@ -114,6 +118,10 @@ export default function CallDetailPage() {
             <JourneyStepper state={d.journey.state} previous={escalatedFrom} />
           </CardContent>
         </Card>
+      )}
+
+      {d.journey && NOTES_STATES.includes(d.journey.state) && (
+        <VisitNotesForm journeyId={d.journey.id} onSaved={() => load()} />
       )}
 
       {d.escalation && (
