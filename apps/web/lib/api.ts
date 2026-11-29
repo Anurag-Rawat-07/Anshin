@@ -6,6 +6,7 @@ import type {
   Escalation,
   LatencyResponse,
   LivekitTokenResponse,
+  OutboxItem,
   PatientHome,
   ResolveMode,
   SimMessage,
@@ -57,6 +58,7 @@ export const api = {
       resume,
     }),
   latency: () => req<LatencyResponse>("/api/dashboard/latency"),
+  outbox: (limit = 20) => req<OutboxItem[]>(`/api/dashboard/outbox?limit=${limit}`),
   reveal: (patient_id: string, field: "name" | "phone" | "dob" | "abha_number") =>
     post<{ value: string | null; logged: boolean }>("/api/audit/reveal", { patient_id, field }),
   chaos: () => req<ChaosResponse>("/api/chaos"),

@@ -17,6 +17,7 @@ from ..db.models import (
     Journey,
     JourneyEvent,
     MockAppointment,
+    Outbox,
     Patient,
     TurnTiming,
 )
@@ -325,6 +326,37 @@ async def callbacks(db: AsyncSession = Depends(get_session)) -> list[dict]:
             "created_at": c.created_at,
         }
         for c in rows
+    ]
+
+
+@router.get("/outbox")
+async def outbox(limit: int = 20, db: AsyncSession = Depends(get_session)) -> list[dict]:
+    """Recent updates sent to patients (J4.2). An SMS row with ``fallback_of`` replaced a
+    WhatsApp message that was not delivered."""
+    rows = (
+        await db.execute(
+            select(Outbox, Patient)
+            .join(Patient, Outbox.patient_id == Patient.id, isouter=True)
+            .where(Outbox.hospital_id == HOSPITAL_ID)
+            .order_by(Outbox.created_at.desc())
+            .limit(max(1, min(limit, 100)))
+        )
+    ).all()
+    return [
+        {
+            "id": o.id,
+            "journey_id": o.journey_id,
+            "channel": o.channel,
+            "template": o.template,
+            "status": o.status,
+            "fallback_of": o.fallback_of,
+            "attempts": o.attempts,
+            "last_error": o.last_error,
+            "patient_masked": mask_name(p.name if p else None),
+            "created_at": o.created_at,
+            "sent_at": o.sent_at,
+        }
+        for o, p in rows
     ]
 
 

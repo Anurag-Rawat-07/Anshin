@@ -1,4 +1,4 @@
-.PHONY: safety-train call-smoke replay up down logs ps seed lint format test test-web clean engine-e2e chat migrate-check mock-smoke llm-smoke stt-eval
+.PHONY: safety-train call-smoke replay up down logs ps seed lint format test test-web clean engine-e2e chat migrate-check mock-smoke outbox-smoke llm-smoke stt-eval
 
 up:            ## Build and start everything (no .env needed)
 	docker compose up --build -d
@@ -42,6 +42,9 @@ migrate-check: ## J1.2: Alembic upgrade/check/downgrade/upgrade on a throwaway D
 
 mock-smoke:    ## J1.1: curl every /mock endpoint + check /docs descriptions (stack up)
 	bash services/api/scripts/mock_smoke.sh
+
+outbox-smoke:  ## J4.2: WhatsApp toggle off/on -> one SMS fallback, no duplicates (stack up)
+	docker compose exec -T api python - < services/api/scripts/outbox_smoke.py
 
 llm-smoke:     ## A0.1: stream one reply + one tool call, or print "Key not set: LLM" (stack up)
 	docker compose exec -T api python -m anshin_core.llm

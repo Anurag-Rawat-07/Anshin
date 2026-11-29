@@ -42,6 +42,7 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | POST | `/escalations/{id}/join` | body `{staff}` → `StaffJoinResponse` `{token, room, identity: "staff-…", url: null}` for the live call's LiveKit room; marks the escalation accepted, writes `audit_log`. 409 if the call has ended. The agent stops speaking and stays silent once a `staff-` participant joins |
 | POST | `/escalations/{id}/resolve` | body `{staff, resume: "previous"\|"close", note?}` → `Escalation & {result}`. Status `closed`. `previous`: the journey leaves `ESCALATED` (actor `staff`) to the state it was escalated from, urgency back to `LOW`; `close`: the journey ends (`is_active=false`), the next contact starts a new one. Publishes `journey.state_changed` / `urgency.changed`, writes `audit_log` |
 | GET | `/callbacks` | `CallbackTicket[]` |
+| GET | `/outbox?limit=20` | `OutboxItem[]`: `{id, journey_id, channel: "whatsapp"\|"sms", template, status: "pending"\|"sent"\|"delivered"\|"failed", fallback_of, attempts, last_error, patient_masked, created_at, sent_at}`, newest first. An SMS with `fallback_of` replaced the WhatsApp row it names (the dashboard's "SMS fallback" badge) |
 | GET | `/latency?limit=200` | `{target_ms, budget_ms, p50_ms, p95_ms, within_budget_pct, turns: StageTimings[]}` |
 
 `CallDetail.transcript[]`: `{seq, ts, speaker: "caller"|"agent", text, translation_en?, interrupted, sources[]}`
@@ -111,7 +112,7 @@ Server → client only. Every message uses this envelope:
 | `escalation.created` | `{"escalation_id": "esc_lakshmi", "urgency": "HIGH", "target": "duty_nurse", "summary": "64 F, Kannada. Chest pain since morning..."}` |
 | `stage.timing` | `{"turn": 3, "end_of_turn_ms": 220, "transcript_ms": 280, "safety_ms": 25, "llm_first_sentence_ms": 610, "filter_first_audio_ms": 150, "total_ms": 1285, "budget_ms": 1500}` |
 | `whatsapp.message` | `{"direction": "out", "thread": "••••5567", "body": "✅ ...", "status": "delivered"}` |
-| `outbox.sent` | `{"outbox_id": "obx_2", "channel": "sms", "status": "sent", "fallback_of": "obx_1"}` |
+| `outbox.sent` | `{"outbox_id": "obx_2", "channel": "sms", "status": "sent", "fallback_of": "obx_1"}`. A WhatsApp row that is not delivered (failure toggle `whatsapp`) publishes `status: "failed"` and is never retried on WhatsApp; its one SMS row (`fallback_of` = that row) follows within about a second |
 
 Enums:
 

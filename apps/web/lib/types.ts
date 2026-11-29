@@ -233,6 +233,24 @@ export type OutboxTemplate =
   | "callback_created"
   | "seed";
 
+export type OutboxStatus = "pending" | "sent" | "delivered" | "failed";
+
+/** GET /api/dashboard/outbox: an update sent to a patient (J4.2). */
+export interface OutboxItem {
+  id: string;
+  journey_id: string | null;
+  channel: "whatsapp" | "sms";
+  template: OutboxTemplate | string;
+  status: OutboxStatus;
+  /** Set on an SMS that replaced an undelivered WhatsApp message (the "SMS fallback"). */
+  fallback_of: string | null;
+  attempts: number;
+  last_error: string | null;
+  patient_masked: string;
+  created_at: string;
+  sent_at: string | null;
+}
+
 export interface WhatsAppThread {
   patient_id: string;
   name_masked: string;
