@@ -60,6 +60,7 @@ replay:        ## J0.2 dev: replay the seeded demo events over /ws/dashboard (SP
 call-smoke:    ## A2.x: scripted phone call (stack up): CLIPS="kn/demo_01_book_bp|tts:en:Hello" CALLER=pat_ravi LANG_KEY=1
 	docker compose run --rm --no-deps -T -e CLIPS="$(or $(CLIPS),kn/demo_01_book_bp)" -e LANG_KEY="$(LANG_KEY)" -e CALLER="$(CALLER)" \
 		-e WAIT_S="$(or $(WAIT_S),20)" -e BARGE_IN_S="$(BARGE_IN_S)" -e STAFF_JOIN="$(STAFF_JOIN)" -e BARGE_IN_LAST="$(BARGE_IN_LAST)" \
+		-e CHAOS="$(CHAOS)" -e CHAOS_AT="$(CHAOS_AT)" -e QUIET_S="$(QUIET_S)" \
 		-v "$(CURDIR)/services/agent/scripts:/scripts:ro" --entrypoint python agent /scripts/call_smoke.py
 
 safety-train:  ## A3.2: train the safety classifier head (e5-small + softmax) -> data/safety/classifier_head.npz

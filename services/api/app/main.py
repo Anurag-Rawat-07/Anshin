@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import outbox_dispatcher, rag
+from . import journey_jobs, outbox_dispatcher, rag
 from .deps import settings
 from .mocks import abha, billing, fhir, insurance, paging, queue, sms
 from .routers import (
@@ -22,6 +22,7 @@ from .routers import (
     dev,
     engine_rpc,
     escalations,
+    followups,
     journeys,
     livekit_token,
     otp,
@@ -40,9 +41,11 @@ async def lifespan(app: FastAPI):
     ws_hub.hub.start()
     dispatcher = asyncio.create_task(outbox_dispatcher.run_forever())
     ingest = asyncio.create_task(rag.run_ingest())  # background: never blocks the boot
+    clock = asyncio.create_task(journey_jobs.run_forever())  # A5.1 follow-ups
     yield
     dispatcher.cancel()
     ingest.cancel()
+    clock.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await dispatcher
     await ws_hub.hub.stop()
@@ -72,6 +75,7 @@ for r in (
     status,
     dashboard,
     escalations,
+    followups,
     journeys,
     calls,
     livekit_token,

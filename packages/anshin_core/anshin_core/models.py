@@ -6,7 +6,7 @@ If you change a shape here, change CONTRACTS.md and types.ts in the same PR.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -123,6 +123,7 @@ EventType = Literal[
     "stage.timing",
     "whatsapp.message",
     "outbox.sent",
+    "visit.notes",
 ]
 EVENT_TYPES: tuple[str, ...] = EventType.__args__  # type: ignore[attr-defined]
 
@@ -223,6 +224,29 @@ class OutboxSent(BaseModel):
     fallback_of: str | None = None
 
 
+MedicineTime = Literal["morning", "afternoon", "night"]
+
+
+class Medicine(BaseModel):
+    """One line of a doctor's visit notes (A5.1). Copied into reminders as typed."""
+
+    name: str = Field(min_length=1, max_length=80)
+    instructions: str = Field(default="", max_length=200)
+    times: list[MedicineTime] = Field(min_length=1)
+    days: int = Field(ge=1, le=90)
+
+
+class VisitNotes(BaseModel):
+    """Payload of ``visit.notes``: what the doctor wrote after the visit. The journey moves to
+    FOLLOW_UP and the medicines become WhatsApp reminders in the patient's language."""
+
+    doctor: str = Field(min_length=1, max_length=80)
+    medicines: list[Medicine] = Field(min_length=1, max_length=10)
+    note: str = Field(default="", max_length=500)
+    start: date | None = None  # first reminder day (IST); code sets it to the save day
+    staff: str | None = None
+
+
 PAYLOADS: dict[str, type[BaseModel]] = {
     "system.heartbeat": SystemHeartbeat,
     "call.started": CallStarted,
@@ -237,6 +261,7 @@ PAYLOADS: dict[str, type[BaseModel]] = {
     "stage.timing": StageTimings,
     "whatsapp.message": WhatsAppMessage,
     "outbox.sent": OutboxSent,
+    "visit.notes": VisitNotes,
 }
 
 

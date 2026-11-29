@@ -8,6 +8,16 @@ Three rules run through the whole system:
 2. **Code decides.** The journey state machine and the tool guards approve or refuse each proposal.
 3. **People confirm.** The duty nurse or the front desk takes over anything clinical or uncertain.
 
+## Screenshots
+
+These were taken on a fresh `docker compose up --build` with no `.env` (seeded demo data), except the WhatsApp follow-ups.
+
+| | |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) **Dashboard**: live calls, callbacks, messages to patients, live events. With no keys, a banner says which key is missing. | ![Call detail](docs/screenshots/call-detail.png) **Call detail**: the journey stepper, a Kannada/English transcript with translation, and the tool log (the LLM proposes, code decides). |
+| ![Nurse queue](docs/screenshots/nurse-queue.png) **Duty nurse queue**: chest pain stopped the call. The nurse can join the live call, accept, or resolve. | ![Patient app](docs/screenshots/patient-app.png) **Patient app** (kn/hi/en): token, visit, medicines, reschedule, call staff. |
+| ![WhatsApp follow-ups](docs/screenshots/whatsapp-followups.png) **WhatsApp simulator**: after the visit, the visit-day token, the doctor's notes and a medicine reminder in Kannada. | ![Failure toggles](docs/screenshots/dev-failures.png) **/dev**: each failure toggle and what Anshin does when that service fails; follow-up steps can also be run on demand. |
+
 ## Run it (one command, no `.env`)
 
 ```bash

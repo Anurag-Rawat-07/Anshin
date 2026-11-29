@@ -5,9 +5,12 @@ import type {
   ChaosResponse,
   DevReplayResponse,
   Escalation,
+  JourneyStep,
+  JourneyStepResponse,
   Lang,
   LatencyResponse,
   LivekitTokenResponse,
+  MedicineTime,
   OutboxItem,
   PatientHome,
   PatientSlots,
@@ -17,6 +20,8 @@ import type {
   StaffJoinResponse,
   Stats,
   StatusResponse,
+  VisitNotes,
+  VisitNotesResponse,
   WhatsAppThread,
 } from "./types";
 
@@ -73,6 +78,13 @@ export const api = {
       body: JSON.stringify({ enabled }),
     }),
   devReplay: (speed = 4) => post<DevReplayResponse>("/api/dev/replay", { speed }),
+  journeyStep: (patient_id: string, step: JourneyStep, time: MedicineTime | null = null) =>
+    post<JourneyStepResponse>("/api/dev/journey-step", { patient_id, step, time }),
+  saveVisitNotes: (journeyId: string, notes: Omit<VisitNotes, "start">) =>
+    post<VisitNotesResponse>(
+      `/api/dashboard/journeys/${encodeURIComponent(journeyId)}/visit-notes`,
+      notes,
+    ),
   livekitToken: (lang: string, caller_patient_id: string | null = null, display_name = "Caller") =>
     post<LivekitTokenResponse>("/api/livekit/token", { lang, display_name, caller_patient_id }),
   waThreads: () => req<WhatsAppThread[]>("/api/whatsapp/threads"),

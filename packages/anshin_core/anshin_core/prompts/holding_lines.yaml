@@ -19,6 +19,10 @@ keypad_offer:
   en: "I'm having trouble hearing you. Press 1 if {option} works, or 2 for another time."
   kn: "ನಿಮ್ಮ ಮಾತು ಸರಿಯಾಗಿ ಕೇಳಿಸುತ್ತಿಲ್ಲ. {option} ಸರಿಯಾದರೆ 1 ಒತ್ತಿ, ಬೇರೆ ಸಮಯಕ್ಕೆ 2 ಒತ್ತಿ."
   hi: "आपकी आवाज़ ठीक से नहीं आ रही। {option} ठीक हो तो 1 दबाइए, दूसरे समय के लिए 2।"
+keypad_person:
+  en: "I'm having trouble hearing you. Please say that again, or press 0 for a person."
+  kn: "ನಿಮ್ಮ ಮಾತು ಸರಿಯಾಗಿ ಕೇಳಿಸುತ್ತಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಹೇಳಿ, ಅಥವಾ ಸಿಬ್ಬಂದಿಯ ಜೊತೆ ಮಾತನಾಡಲು 0 ಒತ್ತಿ."
+  hi: "आपकी आवाज़ ठीक से नहीं आ रही। कृपया फिर से बोलिए, या किसी व्यक्ति से बात करने के लिए 0 दबाइए।"
 nurse_transfer:
   en: "I'm connecting you to our duty nurse right now."
   kn: "ಈಗಲೇ ನಿಮ್ಮನ್ನು ಡ್ಯೂಟಿ ನರ್ಸ್‌ಗೆ ಸಂಪರ್ಕಿಸುತ್ತಿದ್ದೇನೆ."

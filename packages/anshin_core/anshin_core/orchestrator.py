@@ -33,6 +33,7 @@ from pydantic import BaseModel
 from .config import Settings, get_settings, key_status
 from .journey.machine import apply_tool_result, raise_urgency
 from .journey.states import Actor, Channel, JourneyState, Urgency
+from .keypad import keypad_accept_text, keypad_prompt, remember_offers
 from .llm import KeyNotSet, LLMError, LLMMessage, get_llm
 from .llm.base import LLMChunk, LLMProvider
 from .models import Event, SafetySignal, ToolProposal, ToolResult, Turn
@@ -319,7 +320,10 @@ async def _one_round(
         calls: list[LLMChunk] = []
         got_any = False
         try:
-            stream = llm.stream(messages, tool_specs(ctx))
+            if ctx.redis is not None and await chaos.is_failing(ctx.redis, chaos.FailureFlag.LLM):
+                stream = _silent_llm(s.llm_hard_timeout_ms)  # /dev toggle: no first token
+            else:
+                stream = llm.stream(messages, tool_specs(ctx))
             if ctx.channel is Channel.VOICE:
                 # A slow first token only triggers the holding line; the request goes on.
                 stream = first_item_with_holding(
@@ -352,6 +356,38 @@ async def _one_round(
     return None
 
 
+async def _silent_llm(hard_ms: int) -> AsyncIterator[LLMChunk]:
+    """The ``llm`` chaos flag: a model that sends nothing until the hard limit."""
+    await asyncio.sleep(hard_ms / 1000)
+    raise LLMError("chaos: the LLM sent no first token")
+    yield  # pragma: no cover - makes this an async generator
+
+
+async def _keypad_turn(ctx: CallContext, digit: str, reply: list[str]) -> str | None:
+    """A key pressed after the keypad prompt (STT failed). 1 accepts the offered slot and
+    becomes the caller's turn for the LLM (returned). 2 moves to the next offered slot;
+    after the last one a callback is opened. Code answers those in ``reply``."""
+    if digit == "1" and (accept := keypad_accept_text(ctx)) is not None:
+        ctx.keypad_open = False
+        return accept
+    if digit == "2" and ctx.offered:
+        ctx.offer_index += 1
+        if ctx.offer_index < len(ctx.offered):
+            reply.append(keypad_prompt(ctx))
+            return None
+        ctx.keypad_open = False
+        try:
+            await open_ticket(
+                ctx, "caller could not be heard", "No offered slot suited (keypad).", 60
+            )
+        except ToolError as exc:
+            log.warning("keypad callback: %s", exc.reason)
+        reply.append(load_holding_line("front_desk_callback", ctx.lang))
+        return None
+    reply.append(keypad_prompt(ctx))  # any other key: say the choices again
+    return None
+
+
 async def _run_tool_with_holding(
     ctx: CallContext, proposal: ToolProposal, s: Settings
 ) -> AsyncIterator[OrchestratorOutput | ToolResult]:
@@ -377,6 +413,8 @@ async def _after_tool(
         return
     if proposal.tool == "verify_caller" and result.result:
         await bind_journey(ctx, result.result["patient_id"])
+    if proposal.tool == "check_slots":
+        remember_offers(ctx, result.result)
     ctx.journey, changed = apply_tool_result(ctx.journey, proposal.tool, True)
     if changed:
         await save_journey(ctx)
@@ -491,10 +529,20 @@ async def handle_turn(
     s = settings or get_settings()
     ctx.turn_sources = []
     ctx.turn_holding_said = False
-    ctx.history.append(LLMMessage(role="user", content=turn.text))
+    text = turn.text
+    if turn.keypad:
+        reply: list[str] = []
+        accepted = await _keypad_turn(ctx, turn.keypad, reply)
+        if accepted is None:  # code answered the key itself
+            for line in reply:
+                ctx.history.append(LLMMessage(role="assistant", content=line))
+                yield OrchestratorOutput(kind="sentence", text=line)
+            return
+        text, run_safety = accepted, False  # a key has no words to check
+    ctx.history.append(LLMMessage(role="user", content=text))
     if run_safety:
         handed_off = False
-        signals, available = await safety_signals(ctx, turn.text)
+        signals, available = await safety_signals(ctx, text)
         async for out in apply_safety(ctx, signals, classifier_available=available):
             handed_off = handed_off or out.kind == "stop_speaking"
             yield out

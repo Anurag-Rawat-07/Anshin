@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { JourneyFollowups } from "@/components/JourneyFollowups";
 import { KeyNotSetBanner } from "@/components/KeyNotSetBanner";
 import { useStatus } from "@/components/StatusProvider";
 import { Badge } from "@/components/ui/badge";
@@ -97,6 +98,8 @@ export default function DevPage() {
             ))}
         </CardContent>
       </Card>
+
+      <JourneyFollowups />
 
       <Card>
         <CardHeader>

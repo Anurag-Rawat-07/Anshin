@@ -13,7 +13,7 @@ The LiveKit Agents worker: one `CallPipeline` (`agent/pipeline.py`) per caller r
   - speech service loading → stay in the room, send `agent_status` `{"voice": "loading"}`, poll, then greet;
   - one failed turn must not end the call (`_turn_worker` catches).
 - Publish live events through `anshin_core.events.journey_events.publish` (Redis `anshin:events`). The api persists and broadcasts them.
-- Keypad: data topic `dtmf`, `{"digit": "1"}`. "0" = a person.
+- Keypad: data topic `dtmf`, `{"digit": "1"}`. "0" = a person. After STT fails twice (primary, then fallback model) the caller hears a keypad prompt built from the last `check_slots` offer (`anshin_core/keypad.py`): 1 = that slot (an ordinary engine turn, so the LLM still proposes the booking), 2 = the next offer, then a callback.
 - The agent shares LiveKit's network namespace (see DECISIONS #1). Reach other services by name (`speech`, `redis`, `api`).
 
 Test a call without a browser: write a small script that mints a token with `livekit.api.AccessToken("devkey", "secret")`, joins a room as `caller-test`, publishes a WAV from the speech service's `/tts` through `rtc.AudioSource`, and prints the `captions` / `agent_status` data messages. Run it with the agent image: `docker compose run --rm --no-deps -v $PWD/script.py:/tmp/t.py:ro --entrypoint python agent /tmp/t.py`.

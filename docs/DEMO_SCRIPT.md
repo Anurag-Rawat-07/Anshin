@@ -49,6 +49,27 @@ Go to `/patient` (Lakshmi, ಕ): **token 14 · now serving 9 · 5 ahead · leave
 - Show the Farhan call: WhatsApp not delivered → **SMS fallback** (dashed bubble in `/whatsapp`).
 - Go to `/dev` and flip **booking**. `curl -X POST localhost:8000/mock/fhir/Appointment ...` now returns 503. With keys set, a live booking falls back to a callback.
 
+*Live variant (keys set), one toggle at a time on `/dev`, then switch it off again:*
+
+| Toggle | Do this | The caller sees/hears |
+|---|---|---|
+| **stt** | On `/call`, get Anshin to offer slots, flip it on, then speak | Fallback model, then "Press 1 if Wednesday 2 December, 10:00, Dr. Ananya Rao works, or 2 for another time." Press **2** for the next slot, **1** to take it: the booking or reschedule runs through the normal tools and the WhatsApp confirmation follows. |
+| **llm** | Say anything | "One moment please." after 1.2 s, one retry, then "The front desk will call you back within the hour." and a callback ticket (about 12 s). |
+| **booking** | Pick a slot (WhatsApp is quickest) | "The booking system is having trouble… the front desk will call you back within the hour." A `book_slot failed twice` ticket keeps the details; never "booked". |
+| **whatsapp** | Reschedule Farhan in `/patient` | The update arrives once by SMS (dashed bubble, "SMS fallback" badge). |
+| **safety_classifier** | Say "I feel dizzy" | Keyword rules alone with a lower bar: MEDIUM becomes HIGH (`rules_only: true` on `urgency.changed`) → duty nurse. |
+
+Scripted check without a browser: `make call-smoke CALLER=pat_ravi LANG_KEY=3 CHAOS=stt CHAOS_AT=3 CLIPS="tts:en:I want to move my mother's appointment to Wednesday morning.|tts:en:Her date of birth is the fourteenth of March, nineteen sixty two.|tts:en:The first one.|key:2|key:1"`.
+
+## 5b. After the booking (45 s)
+
+The api runs these on its own clock (IST): 19:00 the night before, 08:00 on the visit day, 08/13/20:00 for medicines. In the demo, run them now from `/dev` → **Journey follow-ups** (pick Farhan, or a patient you booked live):
+
+- **Night before**: a reminder and the preparation instructions from the approved document, in the patient's language. Press it again: "already sent" (idempotency).
+- **Visit day**: the journey moves to `QUEUE_VISIT_DAY` and the token goes out. Move the queue (`POST /mock/queue/now-serving/prac_rao {"now_serving": 11}`) and press again: a new token update.
+- **Visit notes**: open that patient's call on the dashboard and fill **Visit notes** (e.g. Amlodipine 5 mg, after breakfast, morning, 30 days). The journey moves to `FOLLOW_UP`, the notes summary arrives on WhatsApp, and `/patient` shows the medicines.
+- **Medicine reminder** (pick a dose time): "💊 … ರಾತ್ರಿಯ ಔಷಧಿ: …" in Kannada, copied from the doctor's words. Anshin never chooses a medicine.
+
 ## 6. Latency (20 s)
 
 Go to `/dashboard/latency`: per-stage bars against the 1.5 s budget, plus p50 and p95. One turn is over budget on purpose (red), to show we measure honestly.
