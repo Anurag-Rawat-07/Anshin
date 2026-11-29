@@ -57,6 +57,8 @@ export interface StatusResponse {
     livekit: ServiceHealth;
     speech: SpeechStatus;
     agent: { status: string; mode?: string; missing_keys?: string[]; ts?: number };
+    /** approved documents in pgvector (A3.4); the embedding model downloads on first start */
+    rag: { status: "loading" | "ready" | "down"; chunks: number };
   };
   chaos: Record<string, boolean>;
   llm: { provider: string; model: string };
@@ -149,6 +151,17 @@ export interface Escalation {
   accepted_at: string | null;
 }
 
+/** POST /api/dashboard/escalations/{id}/join: a staff token for the live call's room. */
+export interface StaffJoinResponse {
+  token: string;
+  room: string;
+  identity: string;
+  url: null;
+}
+
+/** POST /api/dashboard/escalations/{id}/resolve body `resume`. */
+export type ResolveMode = "previous" | "close";
+
 export interface CallDetail {
   call: {
     id: string;
@@ -208,7 +221,17 @@ export interface SimMessage {
   body: string;
   status: string;
   created_at: string;
+  /** Outbox template for delivered updates (rendered as a card); null for chat replies. */
+  template?: OutboxTemplate | null;
 }
+
+export type OutboxTemplate =
+  | "booking_confirmed"
+  | "prep_instructions"
+  | "token_update"
+  | "reschedule_link"
+  | "callback_created"
+  | "seed";
 
 export interface WhatsAppThread {
   patient_id: string;
@@ -375,4 +398,11 @@ export interface AgentStatusMessage {
   lang: Lang | null;
   lang_locked: boolean;
   message: string | null;
+}
+
+/** POST /api/dev/replay (dev only): seeded events re-broadcast on /ws/dashboard. */
+export interface DevReplayResponse {
+  started: boolean;
+  events: number;
+  duration_s: number;
 }

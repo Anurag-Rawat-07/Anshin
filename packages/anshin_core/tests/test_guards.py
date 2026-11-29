@@ -77,4 +77,4 @@ async def test_run_tool_reports_reason_never_raises():
 
 def test_llm_only_sees_allowed_tools():
     names = {t.name for t in tool_specs(ctx(journey=JourneySnapshot("j", state=S.ESCALATED)))}
-    assert names == {"create_callback"}
+    assert names == {"create_callback", "hospital_info"}  # read-only lookup is fine

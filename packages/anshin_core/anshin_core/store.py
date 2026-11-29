@@ -14,6 +14,7 @@ from typing import Any, Protocol
 
 from .journey.machine import JourneySnapshot
 from .journey.states import JourneyState, Urgency
+from .rag.retrieve import Passage, pick
 
 
 @dataclass(frozen=True)
@@ -51,6 +52,17 @@ class IdentityRecord:
     id: str
     patient_id: str | None
     verified_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class HistoryLine:
+    """One thing said on a journey (any channel), for continuing on another channel."""
+
+    ts: datetime
+    channel: str  # voice | whatsapp | ...
+    speaker: str  # caller | agent
+    text: str
+    call_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -112,6 +124,17 @@ class EngineStore(Protocol):
         """Insert unless the idempotency key exists. Returns ``(outbox_id, created)``."""
         ...
 
+    async def journey_history(self, journey_id: str, limit: int = 10) -> list[HistoryLine]:
+        """The last ``limit`` lines said on the journey (transcripts, replies, chats),
+        oldest first."""
+        ...
+
+    async def search_docs(
+        self, hospital_id: str, query: str, lang: str, k: int = 2, min_score: float = 0.8
+    ) -> list[Passage]:
+        """Approved passages for ``query`` (RAG). Raises ``DocsNotReady`` while loading."""
+        ...
+
 
 def _id(prefix: str) -> str:
     return f"{prefix}_{secrets.token_hex(5)}"
@@ -128,6 +151,9 @@ class InMemoryStore:
     callbacks: dict[str, dict[str, Any]] = field(default_factory=dict)
     escalations: dict[str, dict[str, Any]] = field(default_factory=dict)
     outbox: dict[str, tuple[str, OutboxRow]] = field(default_factory=dict)
+    history: dict[str, list[HistoryLine]] = field(default_factory=dict)
+    #: (doc_id, lang, title, text) for search_docs: a naive word-overlap score
+    docs: list[tuple[str, str, str, str]] = field(default_factory=list)
     verified: set[str] = field(default_factory=set)
     name: str = "Anshin Demo Hospital"
 
@@ -222,6 +248,20 @@ class InMemoryStore:
         oid = _id("obx")
         self.outbox[row.idempotency_key] = (oid, row)
         return oid, True
+
+    async def journey_history(self, journey_id: str, limit: int = 10) -> list[HistoryLine]:
+        return self.history.get(journey_id, [])[-limit:]
+
+    async def search_docs(
+        self, hospital_id: str, query: str, lang: str, k: int = 2, min_score: float = 0.8
+    ) -> list[Passage]:
+        words = {w.strip("?.,!").lower() for w in query.split() if len(w) > 3}
+        found = []
+        for doc_id, dlang, title, text in self.docs:
+            hits = sum(w in text.lower() for w in words)
+            score = 0.7 + 0.3 * hits / max(len(words), 1) if hits else 0.0
+            found.append(Passage(doc_id=doc_id, lang=dlang, title=title, text=text, score=score))
+        return pick(found, lang, k, min_score)
 
     # ---- test helpers
     def add_journey(

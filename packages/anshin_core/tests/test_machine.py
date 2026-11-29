@@ -57,7 +57,7 @@ def test_only_staff_leaves_escalated():
 def test_allowed_tools_per_state():
     assert "book_slot" in allowed_tools(S.OFFER_AND_BOOK)
     assert "book_slot" not in allowed_tools(S.VERIFY_CALLER)
-    assert allowed_tools(S.ESCALATED) == frozenset({"create_callback"})
+    assert allowed_tools(S.ESCALATED) == frozenset({"create_callback", "hospital_info"})
     for s in S:
         assert "create_callback" in allowed_tools(s)
 

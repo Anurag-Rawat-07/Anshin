@@ -21,7 +21,7 @@ from sqlalchemy import select
 from ..db.models import JourneyEvent
 from ..db.session import SessionLocal
 from ..deps import HOSPITAL_ID, get_redis
-from ..events_store import apply_call_event, persist_event
+from ..events_store import apply_call_event, apply_timing_event, persist_event
 
 log = logging.getLogger("anshin.ws")
 router = APIRouter()
@@ -50,6 +50,7 @@ class Hub:
         try:
             async with SessionLocal() as session:
                 await apply_call_event(session, event)
+                await apply_timing_event(session, event)
         except Exception as exc:  # noqa: BLE001
             log.warning("call row update failed for %s: %s", event.type, exc)
         try:

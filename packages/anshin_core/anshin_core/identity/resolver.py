@@ -24,10 +24,23 @@ async def resolve_caller(store, hospital_id: str, kind: str, raw_value: str) -> 
     only on record as a phone number still counts. Unknown -> ``known=False``, OTP needed.
     """
     kinds = [kind] + (["phone"] if kind == "whatsapp" else [])
+    ident = None
     for k in kinds:
         ident = await store.identity(hospital_id, k, hash_identity(k, raw_value))
         if ident is not None:
             break
+    return await _resolved(store, ident)
+
+
+async def resolve_caller_hash(
+    store, hospital_id: str, kind: str, value_hash: str | None
+) -> ResolvedCaller:
+    """Same, when only the hash is known (voice: the caller ID arrives pre-hashed)."""
+    ident = await store.identity(hospital_id, kind, value_hash) if value_hash else None
+    return await _resolved(store, ident)
+
+
+async def _resolved(store, ident) -> ResolvedCaller:
     if ident is None or ident.patient_id is None:
         return ResolvedCaller(channel_identity_id=ident.id if ident else None, known=False)
     links = await store.family_links(ident.patient_id)

@@ -15,7 +15,7 @@ The shared engine, installed into the api, agent and safety images. Every channe
 - **Urgency only rises** within a call (`safety/scorer.py`, `journey.machine.raise_urgency`). HIGH → `ESCALATED`, bookings paused. Only `Actor.STAFF` leaves `ESCALATED`.
 - **Every external call has a timeout from `config.py`**:
   - STT: measured Whisper time + `STT_TIMEOUT_MS` (800 ms), then the fallback model, then the keypad;
-  - LLM first token: 1.2 s, then a holding line, one retry, then a callback;
+  - LLM first token: 1.2 s → holding line, keep waiting; an error or nothing by `LLM_HARD_TIMEOUT_MS` (6 s) → one retry, then a callback (DECISIONS #27);
   - a tool slower than 700 ms gets a holding line;
   - booking fails twice in a row → keep the details, create a callback, **never confirm**;
   - safety classifier down → keyword rules alone, with a lower bar.

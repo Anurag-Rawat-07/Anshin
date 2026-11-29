@@ -11,9 +11,9 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
 
 - [x] **B0.1 [both] Freeze contracts v1.** Review `docs/CONTRACTS.md`: REST endpoints and WebSocket events (`call.*`, `turn.*`, `tool.*`, `journey.state_changed`, `urgency.changed`, `escalation.created`, `stage.timing`, `whatsapp.message`, `outbox.sent`).
   Done when: both agree, and `models.py` and `types.ts` match.
-- [ ] **J0.1 [jiten] Seed data.** One hospital, 4 doctors with OPD hours (Medicine OPD Dr. 10:00–13:00), 7 days of slots, 6 patients. Include **Lakshmi (64, Kannada, high BP)** with her son linked as `family_link.can_book=true`. Add approved docs (prep instructions, OPD timings, visiting rules) in en/kn/hi.
+- [x] **J0.1 [jiten] Seed data.** One hospital, 4 doctors with OPD hours (Medicine OPD Dr. 10:00–13:00), 7 days of slots, 6 patients. Include **Lakshmi (64, Kannada, high BP)** with her son linked as `family_link.can_book=true`. Add approved docs (prep instructions, OPD timings, visiting rules) in en/kn/hi.
   Done when: seeding is idempotent and `/mock/fhir/Slot` returns free slots.
-- [ ] **J0.2 [jiten] Event replayer (dev only).** Replays `demo_journeys.json` over `/ws/dashboard`, so the UI can be built before the engine is ready.
+- [x] **J0.2 [jiten] Event replayer (dev only).** Replays `demo_journeys.json` over `/ws/dashboard`, so the UI can be built before the engine is ready.
   Done when: the dashboard updates live from replayed events.
 - [x] **A0.1 [anurag] LLM adapter.** Gemini through its OpenAI-compatible endpoint, with streaming and tool calling, and a `KeyNotSet` result when the key is missing.
   Done when: a script streams a reply with the key set and returns "Key not set" without it.
@@ -27,7 +27,7 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
   Done when: each tool works against the mocks in a test.
 - [x] **A1.3 Orchestrator `handle_turn`.** Resolve the hashed identity to a patient or family link, then load the open journey. Build the prompt for the current state and language, stream the LLM reply, run any proposed tools through the guards, commit, append a `journey_event` and emit WebSocket events and stage timings. Needs: A0.1, A1.2, J1.2.
   Done when: a scripted text conversation books a slot.
-- [ ] **A1.4 Prompts.** System and per-state prompts in kn/hi/en. The reply language stays fixed to the caller's language, and mixed Kannada-English input is handled.
+- [x] **A1.4 Prompts.** System and per-state prompts in kn/hi/en. The reply language stays fixed to the caller's language, and mixed Kannada-English input is handled.
   Done when: the Kannada booking conversation reads naturally.
 
 **Web and API (Jiten)**
@@ -35,23 +35,23 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
   Done when: every mock is documented and works with curl.
 - [x] **J1.2 [anurag] (reassigned) Database and migrations.** Tables: `patient`, `channel_identity`, `family_link`, `journey`, `journey_event` (append-only), `audit_log`, `outbox`, `turn_timing`, `callback_ticket`. Every row has `hospital_id`.
   Done when: Alembic upgrade and downgrade both run cleanly.
-- [ ] **J1.3 API + WebSocket hub.** WhatsApp simulator send and receive go to `handle_turn`, and the WebSocket hub broadcasts to dashboards. Needs: A1.3 (stub until then).
+- [x] **J1.3 API + WebSocket hub.** WhatsApp simulator send and receive go to `handle_turn`, and the WebSocket hub broadcasts to dashboards. Needs: A1.3 (stub until then).
   Done when: a message sent from the simulator gets a reply.
-- [ ] **J1.4 WhatsApp simulator UI.** Chat window, confirmation card ("Appointment confirmed · Thu 10:30 · Medicine OPD"), prep instructions, token card and a one-tap reschedule. Kannada renders correctly.
-- [ ] **J1.5 Dashboard.** Stats (calls today, bookings, sent to a nurse) and a live calls list. Call detail shows the journey stepper, the masked patient and caller, the reason, urgency, the tool log with timings in ms, and the transcript. **Reveal (logged)** writes to `audit_log`.
+- [x] **J1.4 WhatsApp simulator UI.** Chat window, confirmation card ("Appointment confirmed · Thu 10:30 · Medicine OPD"), prep instructions, token card and a one-tap reschedule. Kannada renders correctly.
+- [x] **J1.5 Dashboard.** Stats (calls today, bookings, sent to a nurse) and a live calls list. Call detail shows the journey stepper, the masked patient and caller, the reason, urgency, the tool log with timings in ms, and the transcript. **Reveal (logged)** writes to `audit_log`.
 
 🎯 **Milestone M1:** The son books Amma's BP check-up in Kannada through the WhatsApp simulator. The booking appears live on the dashboard and the confirmation card arrives.
 
 ## Phase 2: Voice pipeline
 
-- [ ] **J2.1 [jiten] Browser call page.** LiveKit token endpoint, `/call` page with mic, a speaking indicator, live captions, end call, and an on-screen keypad that sends key presses as data messages. Shows "Voice models loading…" until `/status` reports `services.speech.status` = `ready`, and "Key not set" only for the LLM key.
+- [x] **J2.1 [jiten] Browser call page.** LiveKit token endpoint, `/call` page with mic, a speaking indicator, live captions, end call, and an on-screen keypad that sends key presses as data messages. Shows "Voice models loading…" until `/status` reports `services.speech.status` = `ready`, and "Key not set" only for the LLM key.
 - [x] **A2.0 [anurag] Speech service (local, no keys).** A `services/speech` FastAPI service. `/stt` uses **faster-whisper** (int8 on CPU, model from `WHISPER_MODEL`, default `small`, language hint kn/hi/en). `/tts` uses **MMS-TTS** (`facebook/mms-tts-kan`, `-hin`, `-eng`), with `speaking_rate` for the calmer medium-urgency voice. **Indic Parler-TTS** sits behind `TTS_ENGINE=indic_parler`. Models download on first start into a Docker volume, and `/health` reports `loading` until they're ready.
   Done when: a Kannada WAV is transcribed, and Kannada text comes back as audio.
-- [ ] **A2.1 [anurag] Agent worker.** Joins the room. LiveKit voice activity detection finds the end of each turn, and the utterance goes to `/stt`. Partial transcripts come from re-transcribing about every 1 s while the caller speaks. Each reply sentence goes to `/tts` as soon as it's ready. Needs: A2.0, J2.1 for testing.
+- [x] **A2.1 [anurag] Agent worker.** Joins the room. LiveKit voice activity detection finds the end of each turn, and the utterance goes to `/stt`. Partial transcripts come from re-transcribing about every 1 s while the caller speaks. Each reply sentence goes to `/tts` as soon as it's ready. Needs: A2.0, J2.1 for testing.
   Done when: you hear a reply in Kannada.
-- [ ] **A2.2 [anurag] Voice uses the same orchestrator.** A journey started on a call continues in WhatsApp without asking anything twice. Needs: A1.3.
-- [ ] **A2.3 [anurag] Barge-in + holding line.** Speech stops when the caller talks over it, and unspoken words are removed from the record. Any tool slower than 700 ms triggers a holding line ("Checking the doctor's timings").
-- [ ] **A2.4 [anurag] Stage timings.** Record per turn: end of turn, final transcript, safety check, first LLM sentence, filter and first audio. Local CPU speech won't reach the deck's 1.1 s target, so show the measured numbers honestly next to the budget. Tune by trying `WHISPER_MODEL=base` and shorter TTS sentences.
+- [x] **A2.2 [anurag] Voice uses the same orchestrator.** A journey started on a call continues in WhatsApp without asking anything twice. Needs: A1.3.
+- [x] **A2.3 [anurag] Barge-in + holding line.** Speech stops when the caller talks over it, and unspoken words are removed from the record. Any tool slower than 700 ms triggers a holding line ("Checking the doctor's timings").
+- [x] **A2.4 [anurag] Stage timings.** Record per turn: end of turn, final transcript, safety check, first LLM sentence, filter and first audio. Local CPU speech won't reach the deck's 1.1 s target, so show the measured numbers honestly next to the budget. Tune by trying `WHISPER_MODEL=base` and shorter TTS sentences.
 - [x] **J2.2 [jiten] Latency page.** Per-stage bars against the 1.5 s budget, plus p95 across turns.
 
 🎯 **Milestone M2:** A browser call in Kannada books a slot, the WhatsApp simulator shows the confirmation, and the latency page shows the call's turns.
@@ -59,12 +59,12 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
 ## Phase 3: Safety check and escalation
 
 - [x] **A3.1 [anurag] Keyword rules** for kn/hi/en (chest pain, breathlessness and so on), plus a request for a human (saying "human" or pressing 0).
-- [ ] **A3.2 [anurag] Safety service.** An IndicBERT classifier with a small head trained on about 300 labelled seed sentences across the 3 languages. emotion2vec sits behind `ENABLE_EMOTION2VEC`.
+- [x] **A3.2 [anurag] Safety service.** An IndicBERT classifier with a small head trained on about 300 labelled seed sentences across the 3 languages. emotion2vec sits behind `ENABLE_EMOTION2VEC`.
   Done when: `/classify` returns an urgency level, and reports "unavailable" if there are no weights.
-- [ ] **A3.3 [anurag] Urgency scorer and actions.** Urgency takes the highest signal and never goes down. Medium means a slower, calmer voice and an offer of a person. High means cut speech mid-sentence, pause bookings (`book_slot` shows "paused: escalated") and create an escalation with a summary.
-- [ ] **A3.4 [anurag] Output filter + RAG.** Ingest the approved docs into pgvector and block diagnoses and doses. If there's no source: "I don't know, a person will call you" and a ticket is opened.
-- [ ] **J3.1 [jiten] Nurse queue page.** Escalations show the summary, reason, urgency and transcript. **Join call** puts the nurse into the LiveKit room, and the escalation can be marked resolved.
-- [ ] **J3.2 [jiten] Alerts.** Urgency badges, plus a toast and sound on the dashboard when an escalation arrives.
+- [x] **A3.3 [anurag] Urgency scorer and actions.** Urgency takes the highest signal and never goes down. Medium means a slower, calmer voice and an offer of a person. High means cut speech mid-sentence, pause bookings (`book_slot` shows "paused: escalated") and create an escalation with a summary.
+- [x] **A3.4 [anurag] Output filter + RAG.** Ingest the approved docs into pgvector and block diagnoses and doses. If there's no source: "I don't know, a person will call you" and a ticket is opened.
+- [x] **J3.1 [jiten] Nurse queue page.** Escalations show the summary, reason, urgency and transcript. **Join call** puts the nurse into the LiveKit room, and the escalation can be marked resolved.
+- [x] **J3.2 [jiten] Alerts.** Urgency badges, plus a toast and sound on the dashboard when an escalation arrives.
 
 🎯 **Milestone M3:** Mid-booking, the caller says "ಅಮ್ಮನಿಗೆ ಬೆಳಿಗ್ಗೆಯಿಂದ ಎದೆ ನೋವು" ("Amma has had chest pain since morning"). Speech stops, booking is paused, the nurse page shows the summary and the nurse joins the call.
 

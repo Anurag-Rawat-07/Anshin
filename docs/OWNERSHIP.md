@@ -5,7 +5,7 @@
 | `packages/anshin_core/` | **Anurag** | Shared engine. Jiten may edit `models.py` together with CONTRACTS.md (same PR, Anurag reviews). |
 | `packages/anshin_core/anshin_core/events/outbox.py` → `enqueue` | Jiten | `deliver_pending` is Anurag's |
 | `services/agent/` | **Anurag** | voice pipeline |
-| `services/safety/` | **Anurag** | IndicBERT, emotion2vec |
+| `services/safety/` | **Anurag** | e5 safety classifier, emotion2vec (flagged) |
 | `services/speech/` | **Anurag** | local faster-whisper STT + MMS-TTS |
 | `services/api/app/routers/`, `ws/`, `mocks/`, `db/` | **Jiten** | |
 | `services/api/app/routers/whatsapp_sim.py`, `calls.py` (engine wiring) | Jiten + Anurag | Jiten owns the HTTP shape, Anurag the engine call |

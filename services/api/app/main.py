@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -9,6 +11,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import outbox_dispatcher, rag
 from .deps import settings
 from .mocks import abha, billing, fhir, insurance, paging, queue, sms
 from .routers import (
@@ -16,6 +19,9 @@ from .routers import (
     calls,
     chaos,
     dashboard,
+    dev,
+    engine_rpc,
+    escalations,
     journeys,
     livekit_token,
     otp,
@@ -32,7 +38,13 @@ logging.basicConfig(level=logging.INFO)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     ws_hub.hub.start()
+    dispatcher = asyncio.create_task(outbox_dispatcher.run_forever())
+    ingest = asyncio.create_task(rag.run_ingest())  # background: never blocks the boot
     yield
+    dispatcher.cancel()
+    ingest.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await dispatcher
     await ws_hub.hub.stop()
 
 
@@ -59,6 +71,7 @@ app.add_middleware(
 for r in (
     status,
     dashboard,
+    escalations,
     journeys,
     calls,
     livekit_token,
@@ -68,6 +81,8 @@ for r in (
     otp,
     chaos,
     audit,
+    dev,
+    engine_rpc,
 ):
     app.include_router(r.router)
 for m in (fhir, abha, queue, billing, insurance, paging, sms):

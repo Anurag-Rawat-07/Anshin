@@ -22,12 +22,19 @@ log = logging.getLogger("anshin.speaker")
 OUT_SR = 16000  # MMS-TTS native rate; other engines are resampled to this
 
 
-def _to_frame(chunk: AudioChunk) -> rtc.AudioFrame:
+FRAME_MS = 40  # small frames: barge-in stops within one frame, and "heard" is accurate
+
+
+def _frames(chunk: AudioChunk) -> list[rtc.AudioFrame]:
     pcm = np.frombuffer(chunk.pcm, dtype=np.int16)
     if chunk.sample_rate != OUT_SR and len(pcm):
         n = int(len(pcm) * OUT_SR / chunk.sample_rate)
         pcm = np.interp(np.linspace(0, len(pcm) - 1, n), np.arange(len(pcm)), pcm).astype(np.int16)
-    return rtc.AudioFrame(pcm.tobytes(), OUT_SR, 1, len(pcm))
+    step = OUT_SR * FRAME_MS // 1000
+    return [
+        rtc.AudioFrame(pcm[i : i + step].tobytes(), OUT_SR, 1, len(pcm[i : i + step]))
+        for i in range(0, len(pcm), step)
+    ]
 
 
 class Speaker:
@@ -37,6 +44,24 @@ class Speaker:
         self.source = rtc.AudioSource(OUT_SR, 1)
         self._task: asyncio.Task | None = None
         self.current: SpokenText | None = None
+        #: (lang, style, text) -> synthesised audio of fixed lines (see warm)
+        self._cache: dict[tuple[str, str, str], list[AudioChunk]] = {}
+
+    async def warm(self, lines, lang: str) -> None:
+        """Synthesise fixed lines ``(key, style)`` (nurse handoff, holding lines) ahead
+        of time, one by one in the background."""
+        from anshin_core.prompts import load_holding_line
+
+        for key, style in lines:
+            text = load_holding_line(key, lang)
+            if (lang, style, text) in self._cache:
+                continue
+            try:
+                chunks = [c async for c in self.tts.synthesize(text, lang=lang, style=style)]
+            except Exception as exc:  # noqa: BLE001 - only an optimisation
+                log.warning("could not pre-synthesise %s: %s", key, exc)
+                return
+            self._cache[(lang, style, text)] = chunks
 
     async def publish(self) -> None:
         track = rtc.LocalAudioTrack.create_audio_track("anshin-voice", self.source)
@@ -79,7 +104,7 @@ class Speaker:
             items = sentences if isinstance(sentences, list) else None
             source = _aiter(items) if items is not None else sentences
             async for i, sentence in _enumerate(source):
-                chunks = [
+                chunks = self._cache.get((lang, style, sentence.strip())) or [
                     c
                     async for c in self.tts.synthesize(
                         sentence, lang=lang, style=style, sentence_index=i
@@ -93,14 +118,20 @@ class Speaker:
         try:
             while (item := await queue.get()) is not None:
                 sentence, chunks = item
-                for n, chunk in enumerate(chunks, start=1):
-                    await self.source.capture_frame(_to_frame(chunk))
+                frames = [f for c in chunks for f in _frames(c)]
+                total = sum(f.samples_per_channel for f in frames) or 1
+                sent = 0
+                for frame in frames:
+                    await self.source.capture_frame(frame)
                     if first and on_first_audio:
                         on_first_audio()
                     first = False
-                    spoken.progress(sentence, n / len(chunks))
+                    sent += frame.samples_per_channel
+                    # heard = sent minus what is still waiting in the playout queue
+                    heard = sent - self.source.queued_duration * OUT_SR
+                    spoken.progress(sentence, heard / total)
+                await self.source.wait_for_playout()
                 spoken.sentence_done(sentence)
-            await self.source.wait_for_playout()
         finally:
             producer.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):

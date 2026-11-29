@@ -75,7 +75,7 @@ docker-compose.yml   one command: postgres, redis, livekit, api, safety, speech,
 packages/anshin_core shared Python engine (state machine, tools, safety, adapters)   Anurag
 services/api         FastAPI gateway: dashboard APIs, channels, WS hub, mocks       Jiten (+ Anurag wiring)
 services/agent       LiveKit Agents worker: the streaming voice pipeline             Anurag
-services/safety      IndicBERT / emotion2vec safety service                          Anurag
+services/safety      e5 classifier / emotion2vec (flagged) safety service           Anurag
 services/speech      local STT (faster-whisper) + TTS (MMS-TTS), CPU, no keys        Anurag
 apps/web             Next.js 14 dashboard, call page, WhatsApp sim, patient view      Jiten
 data/                seed data, approved hospital docs, safety keywords (read-only)

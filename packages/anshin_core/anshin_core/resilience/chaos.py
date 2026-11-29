@@ -21,7 +21,7 @@ class FailureFlag(StrEnum):
 
 FLAG_INFO: dict[FailureFlag, str] = {
     FailureFlag.STT: "Speech to text returns nothing (800 ms timeout)",
-    FailureFlag.LLM: "LLM sends no first token (1.2 s timeout)",
+    FailureFlag.LLM: "LLM sends no first token (1.2 s holding line, 6 s limit)",
     FailureFlag.BOOKING: "FHIR booking fails every time",
     FailureFlag.WHATSAPP: "WhatsApp messages are not delivered",
     FailureFlag.SAFETY_CLASSIFIER: "Safety classifier is down",

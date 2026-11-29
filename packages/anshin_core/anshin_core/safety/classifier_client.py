@@ -1,4 +1,4 @@
-"""Client for the ``safety`` service (IndicBERT per sentence, emotion2vec on 3 s windows).
+"""Client for the ``safety`` service (e5 classifier per sentence; emotion2vec, flagged).
 
 Never raises: on timeout, error, chaos flag or "unavailable" it returns
 ``ClassifierResult(status != "ok")`` and the scorer falls back to rules-only (lower bar).

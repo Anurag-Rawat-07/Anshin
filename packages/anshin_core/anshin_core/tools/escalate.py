@@ -51,9 +51,11 @@ async def handler(ctx: CallContext, target: str, reason: str) -> dict[str, Any]:
     if target not in ("duty_nurse", "front_desk"):
         raise ToolError("target must be 'duty_nurse' or 'front_desk'.")
     pid = ctx.patient_id or ctx.caller_patient_id
+    # Safety escalates the journey before this runs: describe what Anshin was doing then.
+    doing = ctx.journey.previous_state or ctx.journey.state
     summary = build_summary(
         last_utterances=[m.content for m in ctx.history if m.role == "user"],
-        state=ctx.journey.state.value,
+        state=doing.value,
         urgency=ctx.journey.urgency.value,
         reason=reason,
         lang=ctx.lang,

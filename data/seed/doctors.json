@@ -5,7 +5,10 @@
     "name": "Dr. Ananya Rao",
     "gender": "female",
     "department": "General Medicine",
-    "languages": ["kn", "en"],
+    "languages": [
+      "kn",
+      "en"
+    ],
     "qualification": "MBBS, MD (General Medicine)"
   },
   {
@@ -14,7 +17,11 @@
     "name": "Dr. Suresh Patil",
     "gender": "male",
     "department": "Cardiology",
-    "languages": ["kn", "hi", "en"],
+    "languages": [
+      "kn",
+      "hi",
+      "en"
+    ],
     "qualification": "MBBS, MD, DM (Cardiology)"
   },
   {
@@ -23,7 +30,22 @@
     "name": "Dr. Meera Iyer",
     "gender": "female",
     "department": "Diabetology",
-    "languages": ["hi", "en"],
+    "languages": [
+      "hi",
+      "en"
+    ],
     "qualification": "MBBS, MD (Medicine), Diabetology"
+  },
+  {
+    "id": "prac_shetty",
+    "hospital_id": "hsp_blr_demo",
+    "name": "Dr. Kavitha Shetty",
+    "gender": "female",
+    "department": "Orthopaedics",
+    "languages": [
+      "kn",
+      "en"
+    ],
+    "qualification": "MBBS, MS (Orthopaedics)"
   }
 ]

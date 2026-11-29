@@ -2,11 +2,14 @@ import type {
   CallDetail,
   CallSummary,
   ChaosResponse,
+  DevReplayResponse,
   Escalation,
   LatencyResponse,
   LivekitTokenResponse,
   PatientHome,
+  ResolveMode,
   SimMessage,
+  StaffJoinResponse,
   Stats,
   StatusResponse,
   WhatsAppThread,
@@ -46,6 +49,13 @@ export const api = {
   nurseQueue: () => req<Escalation[]>("/api/dashboard/nurse-queue"),
   acceptEscalation: (id: string, staff = "nurse-on-duty") =>
     post<Escalation>(`/api/dashboard/escalations/${id}/accept`, { staff }),
+  joinEscalation: (id: string, staff = "nurse-on-duty") =>
+    post<StaffJoinResponse>(`/api/dashboard/escalations/${id}/join`, { staff }),
+  resolveEscalation: (id: string, resume: ResolveMode, staff = "nurse-on-duty") =>
+    post<Escalation & { result: string }>(`/api/dashboard/escalations/${id}/resolve`, {
+      staff,
+      resume,
+    }),
   latency: () => req<LatencyResponse>("/api/dashboard/latency"),
   reveal: (patient_id: string, field: "name" | "phone" | "dob" | "abha_number") =>
     post<{ value: string | null; logged: boolean }>("/api/audit/reveal", { patient_id, field }),
@@ -55,8 +65,9 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ enabled }),
     }),
-  livekitToken: (lang: string, display_name = "Caller") =>
-    post<LivekitTokenResponse>("/api/livekit/token", { lang, display_name }),
+  devReplay: (speed = 4) => post<DevReplayResponse>("/api/dev/replay", { speed }),
+  livekitToken: (lang: string, caller_patient_id: string | null = null, display_name = "Caller") =>
+    post<LivekitTokenResponse>("/api/livekit/token", { lang, display_name, caller_patient_id }),
   waThreads: () => req<WhatsAppThread[]>("/api/whatsapp/threads"),
   waThread: (pid: string) => req<SimMessage[]>(`/api/whatsapp/threads/${pid}`),
   waSend: (pid: string, body: string) =>

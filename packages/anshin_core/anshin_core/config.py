@@ -63,11 +63,18 @@ class Settings(BaseSettings):
     stt_timeout_ms: int = 800
     tts_timeout_ms: int = 8000
     stt_partial_interval_ms: int = 1000
-    llm_first_token_timeout_ms: int = 1200
+    llm_first_token_timeout_ms: int = 1200  # holding line only (DECISIONS #27)
+    llm_hard_timeout_ms: int = 6000  # no first token by then -> retry once, then callback
     llm_http_timeout_ms: int = 15000  # connect / gap between stream chunks
     slow_tool_holding_line_ms: int = 700
     safety_timeout_ms: int = 150
+    #: a classifier HIGH below this probability counts as MEDIUM (no nurse handoff)
+    safety_high_min_score: float = 0.5
     fhir_timeout_ms: int = 2000
+    engine_store_timeout_ms: int = 3000
+    # RAG (A3.4): local embeddings, cosine similarity cut-off for an approved passage
+    embed_cache_dir: str = "/models/embed"
+    rag_min_score: float = 0.80  # agent -> api /internal/engine (A2.2)
     booking_max_failures: int = 2
 
     # --- Latency budget ---

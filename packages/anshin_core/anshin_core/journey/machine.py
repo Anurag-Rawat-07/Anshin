@@ -41,7 +41,7 @@ def tool_denial_reason(state: JourneyState, tool: str) -> str | None:
         return None
     if state is JourneyState.ESCALATED:
         return (
-            f"'{tool}' is paused because this call was handed to the duty nurse. "
+            f"paused: escalated. '{tool}' is paused because this call was handed to staff. "
             "Reassure the caller that a nurse is joining; do not book or change anything."
         )
     allowed = ", ".join(sorted(ALLOWED_TOOLS[state]))

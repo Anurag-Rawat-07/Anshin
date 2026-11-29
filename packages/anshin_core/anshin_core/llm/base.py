@@ -78,7 +78,8 @@ class LLMProvider(Protocol):
         temperature: float = 0.3,
     ) -> AsyncIterator[LLMChunk]:
         """Stream a reply. Must yield the first chunk fast; the caller enforces
-        ``LLM_FIRST_TOKEN_TIMEOUT_MS`` (1.2 s) via resilience.timeouts.first_item_within.
+        ``LLM_FIRST_TOKEN_TIMEOUT_MS`` (1.2 s, holding line) and ``LLM_HARD_TIMEOUT_MS``
+        (6 s) via resilience.timeouts.first_item_with_holding.
         """
         ...
 

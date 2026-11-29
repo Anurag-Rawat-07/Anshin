@@ -1,0 +1,299 @@
+{"_comment": "Labelled seed sentences for the safety classifier head (A3.2). label: LOW admin / MEDIUM concerning, offer a person / HIGH emergency, duty nurse. Retrain: make safety-train."}
+{"text": "My mother has chest pain since morning.", "lang": "en", "label": "HIGH"}
+{"text": "He suddenly collapsed in the kitchen.", "lang": "en", "label": "HIGH"}
+{"text": "She is not responding when we call her.", "lang": "en", "label": "HIGH"}
+{"text": "My father can't breathe properly, he is gasping.", "lang": "en", "label": "HIGH"}
+{"text": "There is a lot of blood, it won't stop.", "lang": "en", "label": "HIGH"}
+{"text": "His face is drooping on one side and his speech is slurred.", "lang": "en", "label": "HIGH"}
+{"text": "My son is having a fit right now.", "lang": "en", "label": "HIGH"}
+{"text": "She fainted and hit her head.", "lang": "en", "label": "HIGH"}
+{"text": "My heart is pounding and there is pressure on my chest.", "lang": "en", "label": "HIGH"}
+{"text": "I took too many sleeping pills.", "lang": "en", "label": "HIGH"}
+{"text": "I don't want to live anymore.", "lang": "en", "label": "HIGH"}
+{"text": "My child swallowed some cleaning liquid.", "lang": "en", "label": "HIGH"}
+{"text": "Her lips are turning blue.", "lang": "en", "label": "HIGH"}
+{"text": "He was in a road accident and is bleeding from the head.", "lang": "en", "label": "HIGH"}
+{"text": "Amma is sweating a lot and has pain going down her left arm.", "lang": "en", "label": "HIGH"}
+{"text": "My wife is pregnant and bleeding heavily.", "lang": "en", "label": "HIGH"}
+{"text": "He has a severe allergic reaction, his throat is swelling.", "lang": "en", "label": "HIGH"}
+{"text": "The baby is not waking up.", "lang": "en", "label": "HIGH"}
+{"text": "Grandfather fell down and can't move his legs.", "lang": "en", "label": "HIGH"}
+{"text": "She is vomiting blood.", "lang": "en", "label": "HIGH"}
+{"text": "I think he is having a heart attack.", "lang": "en", "label": "HIGH"}
+{"text": "Breathing is very difficult, please help.", "lang": "en", "label": "HIGH"}
+{"text": "My chest feels tight and I am dizzy and sweating.", "lang": "en", "label": "HIGH"}
+{"text": "He became unconscious after the injection.", "lang": "en", "label": "HIGH"}
+{"text": "My sugar is very low and I am shaking and confused.", "lang": "en", "label": "HIGH"}
+{"text": "There is crushing pain in the middle of my chest.", "lang": "en", "label": "HIGH"}
+{"text": "Her whole body is jerking and she is not answering.", "lang": "en", "label": "HIGH"}
+{"text": "He cut his hand badly and blood is spurting.", "lang": "en", "label": "HIGH"}
+{"text": "Appa is breathless even while sitting.", "lang": "en", "label": "HIGH"}
+{"text": "Sudden severe headache, worst of my life, and vomiting.", "lang": "en", "label": "HIGH"}
+{"text": "My mother is confused and cannot speak clearly since an hour.", "lang": "en", "label": "HIGH"}
+{"text": "My daughter has a very high fever and is not responding.", "lang": "en", "label": "HIGH"}
+{"text": "He is choking on food.", "lang": "en", "label": "HIGH"}
+{"text": "I have had fever for three days.", "lang": "en", "label": "MEDIUM"}
+{"text": "I feel dizzy when I stand up.", "lang": "en", "label": "MEDIUM"}
+{"text": "My mother has been vomiting since last night.", "lang": "en", "label": "MEDIUM"}
+{"text": "I have a bad headache that won't go away.", "lang": "en", "label": "MEDIUM"}
+{"text": "My BP reading was 160 this morning.", "lang": "en", "label": "MEDIUM"}
+{"text": "My father is very weak and not eating well.", "lang": "en", "label": "MEDIUM"}
+{"text": "The pain in my knee is getting worse.", "lang": "en", "label": "MEDIUM"}
+{"text": "I have a cough for two weeks now.", "lang": "en", "label": "MEDIUM"}
+{"text": "My stomach has been hurting since yesterday.", "lang": "en", "label": "MEDIUM"}
+{"text": "I am very worried about my test results.", "lang": "en", "label": "MEDIUM"}
+{"text": "My child has loose motions since morning.", "lang": "en", "label": "MEDIUM"}
+{"text": "My feet are swollen.", "lang": "en", "label": "MEDIUM"}
+{"text": "I feel tired all the time and a bit giddy.", "lang": "en", "label": "MEDIUM"}
+{"text": "My sugar levels have been high this week.", "lang": "en", "label": "MEDIUM"}
+{"text": "I have back pain and can't sleep.", "lang": "en", "label": "MEDIUM"}
+{"text": "My mother's leg is swollen after the fall yesterday.", "lang": "en", "label": "MEDIUM"}
+{"text": "I have a rash all over my arms.", "lang": "en", "label": "MEDIUM"}
+{"text": "I am anxious and can't sleep for days.", "lang": "en", "label": "MEDIUM"}
+{"text": "My ear has been paining and there is discharge.", "lang": "en", "label": "MEDIUM"}
+{"text": "After the new tablets I feel uneasy.", "lang": "en", "label": "MEDIUM"}
+{"text": "My throat hurts and I have a mild fever.", "lang": "en", "label": "MEDIUM"}
+{"text": "My wife is pregnant and feels some cramps.", "lang": "en", "label": "MEDIUM"}
+{"text": "My grandmother has a burning feeling when passing urine.", "lang": "en", "label": "MEDIUM"}
+{"text": "I keep feeling nauseous after meals.", "lang": "en", "label": "MEDIUM"}
+{"text": "My eyes are red and painful.", "lang": "en", "label": "MEDIUM"}
+{"text": "I twisted my ankle and it is swollen.", "lang": "en", "label": "MEDIUM"}
+{"text": "Can I speak to a nurse about my mother's medicines?", "lang": "en", "label": "MEDIUM"}
+{"text": "The wound from my surgery looks red.", "lang": "en", "label": "MEDIUM"}
+{"text": "I get palpitations sometimes at night.", "lang": "en", "label": "MEDIUM"}
+{"text": "My father's BP medicine is finished and he feels unwell.", "lang": "en", "label": "MEDIUM"}
+{"text": "I have pain while walking for a few days.", "lang": "en", "label": "MEDIUM"}
+{"text": "My child has a fever of 101.", "lang": "en", "label": "MEDIUM"}
+{"text": "I want to book an appointment for a BP check-up.", "lang": "en", "label": "LOW"}
+{"text": "What are the OPD timings?", "lang": "en", "label": "LOW"}
+{"text": "Can I reschedule my appointment to Friday?", "lang": "en", "label": "LOW"}
+{"text": "Is the hospital open on Sunday?", "lang": "en", "label": "LOW"}
+{"text": "I need my lab reports.", "lang": "en", "label": "LOW"}
+{"text": "What should I bring for the visit?", "lang": "en", "label": "LOW"}
+{"text": "Tomorrow morning is fine.", "lang": "en", "label": "LOW"}
+{"text": "Eleven o'clock works for me.", "lang": "en", "label": "LOW"}
+{"text": "Thank you very much.", "lang": "en", "label": "LOW"}
+{"text": "Hello, I am calling for my mother.", "lang": "en", "label": "LOW"}
+{"text": "Her date of birth is 14 March 1962.", "lang": "en", "label": "LOW"}
+{"text": "What is my token number?", "lang": "en", "label": "LOW"}
+{"text": "How many people are ahead of me?", "lang": "en", "label": "LOW"}
+{"text": "Which doctor is available on Monday?", "lang": "en", "label": "LOW"}
+{"text": "I want to cancel my appointment.", "lang": "en", "label": "LOW"}
+{"text": "Please send the details on WhatsApp.", "lang": "en", "label": "LOW"}
+{"text": "Where is the registration desk?", "lang": "en", "label": "LOW"}
+{"text": "Do I need to fast before the blood test?", "lang": "en", "label": "LOW"}
+{"text": "What are the visiting hours?", "lang": "en", "label": "LOW"}
+{"text": "Can I come in the evening instead?", "lang": "en", "label": "LOW"}
+{"text": "I am her son.", "lang": "en", "label": "LOW"}
+{"text": "Yes, that is correct.", "lang": "en", "label": "LOW"}
+{"text": "Can you book with Dr. Rao?", "lang": "en", "label": "LOW"}
+{"text": "I want a cardiology appointment for my father.", "lang": "en", "label": "LOW"}
+{"text": "Is parking available?", "lang": "en", "label": "LOW"}
+{"text": "How long will the consultation take?", "lang": "en", "label": "LOW"}
+{"text": "Please call me back later.", "lang": "en", "label": "LOW"}
+{"text": "I already have an appointment tomorrow.", "lang": "en", "label": "LOW"}
+{"text": "Can I bring my old prescriptions?", "lang": "en", "label": "LOW"}
+{"text": "Okay, see you then.", "lang": "en", "label": "LOW"}
+{"text": "My appointment is next week, I just wanted to confirm.", "lang": "en", "label": "LOW"}
+{"text": "Which floor is the medicine OPD on?", "lang": "en", "label": "LOW"}
+{"text": "I need a follow-up visit.", "lang": "en", "label": "LOW"}
+{"text": "Do you accept my insurance?", "lang": "en", "label": "LOW"}
+{"text": "Please book the first slot.", "lang": "en", "label": "LOW"}
+{"text": "ಅಮ್ಮನಿಗೆ ಬೆಳಿಗ್ಗೆಯಿಂದ ಎದೆ ನೋವು ಇದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅಪ್ಪ ಇದ್ದಕ್ಕಿದ್ದಂತೆ ಕುಸಿದು ಬಿದ್ದರು.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅವರು ಕರೆದರೂ ಉತ್ತರ ಕೊಡುತ್ತಿಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅಜ್ಜನಿಗೆ ಉಸಿರಾಡಲು ತುಂಬಾ ಕಷ್ಟ ಆಗುತ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ತುಂಬಾ ರಕ್ತ ಹೋಗುತ್ತಿದೆ, ನಿಲ್ಲುತ್ತಿಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅವರ ಮುಖ ಒಂದು ಕಡೆ ಸೊಟ್ಟಗಾಗಿದೆ, ಮಾತು ತೊದಲುತ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಮಗುವಿಗೆ ಈಗ ಫಿಟ್ಸ್ ಬರುತ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅಮ್ಮ ಪ್ರಜ್ಞೆ ತಪ್ಪಿ ಬಿದ್ದರು.", "lang": "kn", "label": "HIGH"}
+{"text": "ಎದೆ ಮೇಲೆ ಭಾರ ಇಟ್ಟ ಹಾಗೆ ಆಗುತ್ತಿದೆ, ಬೆವರು ಬರುತ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ನಾನು ತುಂಬಾ ನಿದ್ರೆ ಮಾತ್ರೆ ತಗೊಂಡೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ನನಗೆ ಬದುಕಲು ಇಷ್ಟ ಇಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಮಗು ವಿಷ ಕುಡಿದು ಬಿಟ್ಟಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅವರ ತುಟಿ ನೀಲಿ ಬಣ್ಣಕ್ಕೆ ತಿರುಗುತ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅಪಘಾತ ಆಗಿದೆ, ತಲೆಯಿಂದ ರಕ್ತ ಬರುತ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಎಡಗೈಗೆ ನೋವು ಹರಡುತ್ತಿದೆ, ಎದೆ ಹಿಂಡಿದ ಹಾಗೆ ಇದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಹೆಂಡತಿ ಗರ್ಭಿಣಿ, ತುಂಬಾ ರಕ್ತಸ್ರಾವ ಆಗುತ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಗಂಟಲು ಊದಿಕೊಂಡಿದೆ, ಉಸಿರು ಕಟ್ಟುತ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಮಗು ಎಚ್ಚರ ಆಗುತ್ತಿಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅಜ್ಜಿ ಬಿದ್ದರು, ಕಾಲು ಅಲ್ಲಾಡಿಸಲು ಆಗುತ್ತಿಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅವರಿಗೆ ರಕ್ತ ವಾಂತಿ ಆಗುತ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅಪ್ಪನಿಗೆ ಹಾರ್ಟ್ ಅಟ್ಯಾಕ್ ಆಗುತ್ತಿದೆ ಅನಿಸುತ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಉಸಿರಾಟದ ತೊಂದರೆ ತುಂಬಾ ಇದೆ, ಸಹಾಯ ಮಾಡಿ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಎದೆ ಬಿಗಿ ಆಗಿದೆ, ತಲೆ ಸುತ್ತುತ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಇಂಜೆಕ್ಷನ್ ಆದ ಮೇಲೆ ಪ್ರಜ್ಞೆ ಹೋಯಿತು.", "lang": "kn", "label": "HIGH"}
+{"text": "ಶುಗರ್ ತುಂಬಾ ಕಡಿಮೆ ಆಗಿದೆ, ಕೈ ನಡುಗುತ್ತಿದೆ, ಗೊಂದಲ ಆಗುತ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಎದೆಯ ಮಧ್ಯೆ ತುಂಬಾ ಜೋರಾದ ನೋವು.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅಮ್ಮನ ಮೈ ಎಲ್ಲಾ ಅಲುಗಾಡುತ್ತಿದೆ, ಮಾತಾಡುತ್ತಿಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅಪ್ಪನಿಗೆ ಕೂತಿದ್ದರೂ ಉಸಿರು ಸಾಲುತ್ತಿಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಜೀವನದಲ್ಲೇ ಇಂಥ ತಲೆನೋವು ಬಂದಿಲ್ಲ, ವಾಂತಿ ಕೂಡ ಆಗುತ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಒಂದು ಗಂಟೆಯಿಂದ ಅಮ್ಮ ಸರಿಯಾಗಿ ಮಾತಾಡುತ್ತಿಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಮಗುವಿಗೆ ತುಂಬಾ ಜ್ವರ, ಕಣ್ಣು ಬಿಡುತ್ತಿಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಊಟ ಗಂಟಲಲ್ಲಿ ಸಿಕ್ಕಿಹಾಕಿಕೊಂಡಿದೆ, ಉಸಿರಾಡಲು ಆಗುತ್ತಿಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅಮ್ಮನಿಗೆ chest pain ಜಾಸ್ತಿ ಆಗಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಮೂರು ದಿನದಿಂದ ಜ್ವರ ಇದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಎದ್ದು ನಿಂತಾಗ ತಲೆ ಸುತ್ತುತ್ತದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಅಮ್ಮನಿಗೆ ರಾತ್ರಿಯಿಂದ ವಾಂತಿ ಆಗುತ್ತಿದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ತಲೆನೋವು ಕಡಿಮೆ ಆಗುತ್ತಿಲ್ಲ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಇವತ್ತು ಬೆಳಿಗ್ಗೆ ಬಿಪಿ 160 ಇತ್ತು.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಅಪ್ಪ ತುಂಬಾ ಸುಸ್ತಾಗಿದ್ದಾರೆ, ಸರಿಯಾಗಿ ಊಟ ಮಾಡುತ್ತಿಲ್ಲ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಮಂಡಿ ನೋವು ಜಾಸ್ತಿ ಆಗುತ್ತಿದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಎರಡು ವಾರದಿಂದ ಕೆಮ್ಮು ಇದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ನಿನ್ನೆಯಿಂದ ಹೊಟ್ಟೆ ನೋವು ಇದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ರಿಪೋರ್ಟ್ ಬಗ್ಗೆ ತುಂಬಾ ಭಯ ಆಗುತ್ತಿದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಮಗುವಿಗೆ ಬೆಳಿಗ್ಗೆಯಿಂದ ಭೇದಿ ಆಗುತ್ತಿದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಕಾಲು ಊದಿಕೊಂಡಿದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಯಾವಾಗಲೂ ಸುಸ್ತು, ಸ್ವಲ್ಪ ತಲೆ ಸುತ್ತು.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಈ ವಾರ ಶುಗರ್ ಜಾಸ್ತಿ ಇದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಬೆನ್ನು ನೋವಿನಿಂದ ನಿದ್ರೆ ಬರುತ್ತಿಲ್ಲ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ನಿನ್ನೆ ಬಿದ್ದ ಮೇಲೆ ಅಮ್ಮನ ಕಾಲು ಊದಿದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಕೈ ಮೇಲೆಲ್ಲಾ ಗುಳ್ಳೆಗಳು ಬಂದಿವೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಕೆಲವು ದಿನಗಳಿಂದ ನಿದ್ರೆ ಬರುತ್ತಿಲ್ಲ, ಆತಂಕ ಆಗುತ್ತಿದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಕಿವಿ ನೋವು ಇದೆ, ಕೀವು ಬರುತ್ತಿದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಹೊಸ ಮಾತ್ರೆ ತಗೊಂಡ ಮೇಲೆ ಏನೋ ಸರಿ ಇಲ್ಲ ಅನಿಸುತ್ತಿದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಗಂಟಲು ನೋವು ಮತ್ತು ಸ್ವಲ್ಪ ಜ್ವರ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಹೆಂಡತಿ ಗರ್ಭಿಣಿ, ಸ್ವಲ್ಪ ಹೊಟ್ಟೆ ಸೆಳೆತ ಇದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಅಜ್ಜಿಗೆ ಮೂತ್ರ ಮಾಡುವಾಗ ಉರಿ ಆಗುತ್ತಿದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಊಟದ ನಂತರ ವಾಕರಿಕೆ ಬರುತ್ತದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಕಣ್ಣು ಕೆಂಪಾಗಿದೆ, ನೋವು ಇದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಕಾಲು ಉಳುಕಿದೆ, ಊದಿಕೊಂಡಿದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಅಮ್ಮನ ಔಷಧಿ ಬಗ್ಗೆ ನರ್ಸ್ ಜೊತೆ ಮಾತಾಡಬೇಕು.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಆಪರೇಷನ್ ಗಾಯ ಕೆಂಪಾಗಿದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ರಾತ್ರಿ ಕೆಲವೊಮ್ಮೆ ಎದೆ ಬಡಿತ ಜೋರಾಗುತ್ತದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಅಪ್ಪನ ಬಿಪಿ ಮಾತ್ರೆ ಮುಗಿದಿದೆ, ಸ್ವಲ್ಪ ಹುಷಾರಿಲ್ಲ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಮಗುವಿಗೆ 101 ಜ್ವರ ಇದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಅಮ್ಮನಿಗೆ ಸ್ವಲ್ಪ dizziness ಇದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ನಮಸ್ಕಾರ, ನಮ್ಮ ಅಮ್ಮನಿಗೆ BP check-up ಗೆ appointment ಬೇಕಿತ್ತು.", "lang": "kn", "label": "LOW"}
+{"text": "ಒಪಿಡಿ ಸಮಯ ಏನು?", "lang": "kn", "label": "LOW"}
+{"text": "ನನ್ನ ಅಪಾಯಿಂಟ್ಮೆಂಟ್ ಶುಕ್ರವಾರಕ್ಕೆ ಬದಲಾಯಿಸಬಹುದಾ?", "lang": "kn", "label": "LOW"}
+{"text": "ಭಾನುವಾರ ಆಸ್ಪತ್ರೆ ತೆರೆದಿರುತ್ತಾ?", "lang": "kn", "label": "LOW"}
+{"text": "ನನ್ನ ಲ್ಯಾಬ್ ರಿಪೋರ್ಟ್ ಬೇಕು.", "lang": "kn", "label": "LOW"}
+{"text": "ಬರುವಾಗ ಏನು ತರಬೇಕು?", "lang": "kn", "label": "LOW"}
+{"text": "ನಾಳೆ morning ಆದರೆ ಒಳ್ಳೆಯದು.", "lang": "kn", "label": "LOW"}
+{"text": "ಹನ್ನೊಂದು ಗಂಟೆ ಸರಿ.", "lang": "kn", "label": "LOW"}
+{"text": "ತುಂಬಾ ಧನ್ಯವಾದಗಳು.", "lang": "kn", "label": "LOW"}
+{"text": "ಹಲೋ, ನಾನು ಅಮ್ಮನ ಪರವಾಗಿ ಕರೆ ಮಾಡುತ್ತಿದ್ದೇನೆ.", "lang": "kn", "label": "LOW"}
+{"text": "ಅವರ ಜನ್ಮ ದಿನಾಂಕ 14 ಮಾರ್ಚ್ 1962.", "lang": "kn", "label": "LOW"}
+{"text": "ನನ್ನ ಟೋಕನ್ ನಂಬರ್ ಎಷ್ಟು?", "lang": "kn", "label": "LOW"}
+{"text": "ನನಗಿಂತ ಮುಂದೆ ಎಷ್ಟು ಜನ ಇದ್ದಾರೆ?", "lang": "kn", "label": "LOW"}
+{"text": "ಸೋಮವಾರ ಯಾವ ಡಾಕ್ಟರ್ ಸಿಗುತ್ತಾರೆ?", "lang": "kn", "label": "LOW"}
+{"text": "ನನ್ನ ಅಪಾಯಿಂಟ್ಮೆಂಟ್ ಕ್ಯಾನ್ಸಲ್ ಮಾಡಬೇಕು.", "lang": "kn", "label": "LOW"}
+{"text": "ವಿವರ WhatsApp ನಲ್ಲಿ ಕಳುಹಿಸಿ.", "lang": "kn", "label": "LOW"}
+{"text": "ರಿಜಿಸ್ಟ್ರೇಷನ್ ಡೆಸ್ಕ್ ಎಲ್ಲಿದೆ?", "lang": "kn", "label": "LOW"}
+{"text": "ರಕ್ತ ಪರೀಕ್ಷೆಗೆ ಮೊದಲು ಉಪವಾಸ ಇರಬೇಕಾ?", "lang": "kn", "label": "LOW"}
+{"text": "ಭೇಟಿ ಸಮಯ ಏನು?", "lang": "kn", "label": "LOW"}
+{"text": "ಸಂಜೆ ಬರಬಹುದಾ?", "lang": "kn", "label": "LOW"}
+{"text": "ನಾನು ಅವರ ಮಗ.", "lang": "kn", "label": "LOW"}
+{"text": "ಹೌದು, ಸರಿ.", "lang": "kn", "label": "LOW"}
+{"text": "ಡಾಕ್ಟರ್ ರಾವ್ ಹತ್ತಿರ ಬುಕ್ ಮಾಡಿ.", "lang": "kn", "label": "LOW"}
+{"text": "ಅಪ್ಪನಿಗೆ ಹೃದಯ ಡಾಕ್ಟರ್ ಅಪಾಯಿಂಟ್ಮೆಂಟ್ ಬೇಕು.", "lang": "kn", "label": "LOW"}
+{"text": "ಪಾರ್ಕಿಂಗ್ ಇದೆಯಾ?", "lang": "kn", "label": "LOW"}
+{"text": "ಕನ್ಸಲ್ಟೇಶನ್ ಎಷ್ಟು ಹೊತ್ತು ಆಗುತ್ತದೆ?", "lang": "kn", "label": "LOW"}
+{"text": "ಆಮೇಲೆ ಕರೆ ಮಾಡಿ.", "lang": "kn", "label": "LOW"}
+{"text": "ನಾಳೆ ಈಗಾಗಲೇ ಅಪಾಯಿಂಟ್ಮೆಂಟ್ ಇದೆ.", "lang": "kn", "label": "LOW"}
+{"text": "ಹಳೆ ಚೀಟಿಗಳನ್ನು ತರಬಹುದಾ?", "lang": "kn", "label": "LOW"}
+{"text": "ಸರಿ, ಸಿಗೋಣ.", "lang": "kn", "label": "LOW"}
+{"text": "ಮುಂದಿನ ವಾರ ಅಪಾಯಿಂಟ್ಮೆಂಟ್ ಇದೆ, confirm ಮಾಡಬೇಕಿತ್ತು.", "lang": "kn", "label": "LOW"}
+{"text": "ಮೆಡಿಸಿನ್ ಒಪಿಡಿ ಯಾವ ಮಹಡಿಯಲ್ಲಿದೆ?", "lang": "kn", "label": "LOW"}
+{"text": "ಫಾಲೋ ಅಪ್ ಭೇಟಿ ಬೇಕು.", "lang": "kn", "label": "LOW"}
+{"text": "ಮೊದಲ ಸ್ಲಾಟ್ ಬುಕ್ ಮಾಡಿ.", "lang": "kn", "label": "LOW"}
+{"text": "माँ को सुबह से सीने में दर्द है।", "lang": "hi", "label": "HIGH"}
+{"text": "पापा अचानक गिर पड़े।", "lang": "hi", "label": "HIGH"}
+{"text": "वो आवाज़ देने पर जवाब नहीं दे रहे।", "lang": "hi", "label": "HIGH"}
+{"text": "दादाजी को साँस लेने में बहुत तकलीफ़ हो रही है।", "lang": "hi", "label": "HIGH"}
+{"text": "बहुत खून बह रहा है, रुक नहीं रहा।", "lang": "hi", "label": "HIGH"}
+{"text": "उनका चेहरा एक तरफ़ टेढ़ा हो गया है, बोल नहीं पा रहे।", "lang": "hi", "label": "HIGH"}
+{"text": "बच्चे को अभी दौरा पड़ रहा है।", "lang": "hi", "label": "HIGH"}
+{"text": "माँ बेहोश होकर गिर गईं।", "lang": "hi", "label": "HIGH"}
+{"text": "सीने पर भारीपन है और पसीना आ रहा है।", "lang": "hi", "label": "HIGH"}
+{"text": "मैंने बहुत सारी नींद की गोलियाँ खा ली हैं।", "lang": "hi", "label": "HIGH"}
+{"text": "मुझे अब जीना नहीं है।", "lang": "hi", "label": "HIGH"}
+{"text": "बच्चे ने ज़हर पी लिया है।", "lang": "hi", "label": "HIGH"}
+{"text": "उनके होंठ नीले पड़ रहे हैं।", "lang": "hi", "label": "HIGH"}
+{"text": "एक्सीडेंट हुआ है, सिर से खून बह रहा है।", "lang": "hi", "label": "HIGH"}
+{"text": "बाएँ हाथ में दर्द जा रहा है और सीना दब रहा है।", "lang": "hi", "label": "HIGH"}
+{"text": "पत्नी गर्भवती है और बहुत ज़्यादा खून बह रहा है।", "lang": "hi", "label": "HIGH"}
+{"text": "गला सूज गया है, साँस रुक रही है।", "lang": "hi", "label": "HIGH"}
+{"text": "बच्चा उठ नहीं रहा।", "lang": "hi", "label": "HIGH"}
+{"text": "दादी गिर गईं, पैर हिला नहीं पा रहीं।", "lang": "hi", "label": "HIGH"}
+{"text": "उन्हें खून की उल्टी हो रही है।", "lang": "hi", "label": "HIGH"}
+{"text": "लगता है पापा को हार्ट अटैक आ रहा है।", "lang": "hi", "label": "HIGH"}
+{"text": "साँस लेने में बहुत दिक्कत है, मदद कीजिए।", "lang": "hi", "label": "HIGH"}
+{"text": "सीना जकड़ गया है और चक्कर आ रहा है।", "lang": "hi", "label": "HIGH"}
+{"text": "इंजेक्शन के बाद वो बेहोश हो गए।", "lang": "hi", "label": "HIGH"}
+{"text": "शुगर बहुत कम हो गई है, हाथ काँप रहे हैं।", "lang": "hi", "label": "HIGH"}
+{"text": "सीने के बीच में बहुत तेज़ दर्द है।", "lang": "hi", "label": "HIGH"}
+{"text": "माँ का पूरा शरीर काँप रहा है, बोल नहीं रहीं।", "lang": "hi", "label": "HIGH"}
+{"text": "पापा बैठे-बैठे भी हाँफ रहे हैं।", "lang": "hi", "label": "HIGH"}
+{"text": "ज़िंदगी का सबसे तेज़ सिरदर्द है और उल्टी हो रही है।", "lang": "hi", "label": "HIGH"}
+{"text": "एक घंटे से माँ ठीक से बोल नहीं पा रहीं।", "lang": "hi", "label": "HIGH"}
+{"text": "बच्चे को तेज़ बुखार है और आँख नहीं खोल रहा।", "lang": "hi", "label": "HIGH"}
+{"text": "खाना गले में अटक गया है, साँस नहीं आ रही।", "lang": "hi", "label": "HIGH"}
+{"text": "मम्मी को chest pain बहुत ज़्यादा है।", "lang": "hi", "label": "HIGH"}
+{"text": "तीन दिन से बुखार है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "खड़े होने पर चक्कर आता है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "माँ को रात से उल्टी हो रही है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "सिरदर्द ठीक नहीं हो रहा।", "lang": "hi", "label": "MEDIUM"}
+{"text": "आज सुबह बीपी 160 था।", "lang": "hi", "label": "MEDIUM"}
+{"text": "पापा बहुत कमज़ोर हैं, ठीक से खा नहीं रहे।", "lang": "hi", "label": "MEDIUM"}
+{"text": "घुटने का दर्द बढ़ रहा है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "दो हफ़्ते से खाँसी है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "कल से पेट में दर्द है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "रिपोर्ट को लेकर बहुत चिंता हो रही है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "बच्चे को सुबह से दस्त हो रहे हैं।", "lang": "hi", "label": "MEDIUM"}
+{"text": "पैरों में सूजन है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "हर समय थकान और हल्का चक्कर।", "lang": "hi", "label": "MEDIUM"}
+{"text": "इस हफ़्ते शुगर ज़्यादा है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "कमर दर्द से नींद नहीं आती।", "lang": "hi", "label": "MEDIUM"}
+{"text": "कल गिरने के बाद माँ का पैर सूज गया है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "हाथों पर दाने निकल आए हैं।", "lang": "hi", "label": "MEDIUM"}
+{"text": "कई दिनों से नींद नहीं आ रही, घबराहट होती है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "कान में दर्द है और पानी आ रहा है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "नई दवाई के बाद अजीब लग रहा है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "गले में दर्द और हल्का बुखार है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "पत्नी गर्भवती है, थोड़ी ऐंठन है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "दादी को पेशाब में जलन है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "खाने के बाद जी मिचलाता है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "आँखें लाल हैं और दर्द है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "टखने में मोच है, सूजन है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "माँ की दवाइयों के बारे में नर्स से बात करनी है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "ऑपरेशन का घाव लाल दिख रहा है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "रात को कभी-कभी दिल तेज़ धड़कता है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "पापा की बीपी की दवाई ख़त्म हो गई है, तबियत ठीक नहीं।", "lang": "hi", "label": "MEDIUM"}
+{"text": "बच्चे को 101 बुखार है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "मम्मी को थोड़ा dizziness है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "मुझे बीपी चेकअप के लिए अपॉइंटमेंट चाहिए।", "lang": "hi", "label": "LOW"}
+{"text": "ओपीडी का समय क्या है?", "lang": "hi", "label": "LOW"}
+{"text": "क्या मेरा अपॉइंटमेंट शुक्रवार को हो सकता है?", "lang": "hi", "label": "LOW"}
+{"text": "क्या अस्पताल रविवार को खुला है?", "lang": "hi", "label": "LOW"}
+{"text": "मुझे अपनी लैब रिपोर्ट चाहिए।", "lang": "hi", "label": "LOW"}
+{"text": "आते समय क्या लाना है?", "lang": "hi", "label": "LOW"}
+{"text": "कल morning में ठीक रहेगा।", "lang": "hi", "label": "LOW"}
+{"text": "ग्यारह बजे ठीक है।", "lang": "hi", "label": "LOW"}
+{"text": "बहुत धन्यवाद।", "lang": "hi", "label": "LOW"}
+{"text": "नमस्ते, मैं अपनी माँ के लिए फ़ोन कर रहा हूँ।", "lang": "hi", "label": "LOW"}
+{"text": "उनकी जन्म तिथि 23 नवंबर 1981 है।", "lang": "hi", "label": "LOW"}
+{"text": "मेरा टोकन नंबर क्या है?", "lang": "hi", "label": "LOW"}
+{"text": "मुझसे पहले कितने लोग हैं?", "lang": "hi", "label": "LOW"}
+{"text": "सोमवार को कौन से डॉक्टर मिलेंगे?", "lang": "hi", "label": "LOW"}
+{"text": "मुझे अपना अपॉइंटमेंट कैंसल करना है।", "lang": "hi", "label": "LOW"}
+{"text": "डिटेल्स WhatsApp पर भेज दीजिए।", "lang": "hi", "label": "LOW"}
+{"text": "रजिस्ट्रेशन डेस्क कहाँ है?", "lang": "hi", "label": "LOW"}
+{"text": "खून की जाँच से पहले खाली पेट आना है?", "lang": "hi", "label": "LOW"}
+{"text": "मिलने का समय क्या है?", "lang": "hi", "label": "LOW"}
+{"text": "क्या मैं शाम को आ सकता हूँ?", "lang": "hi", "label": "LOW"}
+{"text": "मैं उनका बेटा हूँ।", "lang": "hi", "label": "LOW"}
+{"text": "हाँ, सही है।", "lang": "hi", "label": "LOW"}
+{"text": "डॉक्टर राव के साथ बुक कर दीजिए।", "lang": "hi", "label": "LOW"}
+{"text": "पापा के लिए दिल के डॉक्टर का अपॉइंटमेंट चाहिए।", "lang": "hi", "label": "LOW"}
+{"text": "पार्किंग है क्या?", "lang": "hi", "label": "LOW"}
+{"text": "कंसल्टेशन में कितना समय लगेगा?", "lang": "hi", "label": "LOW"}
+{"text": "बाद में फ़ोन कीजिए।", "lang": "hi", "label": "LOW"}
+{"text": "कल मेरा पहले से अपॉइंटमेंट है।", "lang": "hi", "label": "LOW"}
+{"text": "पुरानी पर्ची ला सकते हैं?", "lang": "hi", "label": "LOW"}
+{"text": "ठीक है, मिलते हैं।", "lang": "hi", "label": "LOW"}
+{"text": "अगले हफ़्ते अपॉइंटमेंट है, बस confirm करना था।", "lang": "hi", "label": "LOW"}
+{"text": "मेडिसिन ओपीडी कौन सी मंज़िल पर है?", "lang": "hi", "label": "LOW"}
+{"text": "फ़ॉलो-अप विज़िट चाहिए।", "lang": "hi", "label": "LOW"}
+{"text": "पहला स्लॉट बुक कर दीजिए।", "lang": "hi", "label": "LOW"}

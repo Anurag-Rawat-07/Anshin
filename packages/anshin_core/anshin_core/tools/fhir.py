@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -114,6 +114,15 @@ async def appointment(ctx: CallContext, aid: str) -> dict[str, Any] | None:
         return None
     r.raise_for_status()
     return appointment_from(r.json())
+
+
+async def upcoming_appointments(ctx: CallContext, patient_id: str) -> list[dict[str, Any]]:
+    """The patient's booked appointments from now on, soonest first."""
+    r = await _get(ctx, "Appointment", patient=patient_id, status="booked")
+    r.raise_for_status()
+    now = datetime.now(UTC)
+    rows = [appointment_from(e) for e in _entries(r.json())]
+    return sorted((a for a in rows if a["start"] >= now), key=lambda a: a["start"])
 
 
 async def create_appointment(

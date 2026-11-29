@@ -6,7 +6,7 @@
 * explicit request for a human ("human", pressing 0) -> transfer to the front desk
   (or the nurse if urgency is already HIGH)
 
-When the IndicBERT classifier is down or too slow we run keyword rules alone with a
+When the safety classifier is down or too slow we run keyword rules alone with a
 **lower bar**: a MEDIUM keyword counts as HIGH.
 """
 

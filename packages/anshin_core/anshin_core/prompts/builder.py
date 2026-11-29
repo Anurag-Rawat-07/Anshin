@@ -58,15 +58,108 @@ async def _caller_facts(ctx: CallContext) -> list[str]:
             f"Verified in this call. The patient is {who}; {caller}. Call them by first "
             f"name. Their patient_id `{ctx.patient_id}` is for tool calls only: never say it."
         )
+        lines.append(await _appointments_fact(ctx, ctx.patient_id))
+        if earlier := await _earlier_on_journey(ctx):
+            lines.append(earlier)
     else:
         lines.append("Not verified yet in this call.")
     return lines
+
+
+async def _appointments_fact(ctx: CallContext, patient_id: str) -> str:
+    """Upcoming appointments from FHIR, so rescheduling or a token question works in a new
+    session or on another channel without asking again (ids for tool calls only)."""
+    from ..tools import fhir
+    from ..tools.common import spoken_label
+
+    try:
+        appts = await fhir.upcoming_appointments(ctx, patient_id)
+    except Exception:  # noqa: BLE001 - a fact we can't load is left out, never invented
+        return "Upcoming appointments: could not be loaded right now."
+    if not appts:
+        return "Upcoming appointments: none booked."
+    items = [f"`{a['id']}` {spoken_label(a['start'], 'en')}" for a in appts[:3]]
+    return "Upcoming appointments (appointment_id for tools only): " + "; ".join(items) + "."
+
+
+HISTORY_LINES = 8
+_DOCTORS: dict[str, tuple[float, str]] = {}  # FHIR base url -> (loaded at, fact)
+DOCTORS_TTL_S = 300
+
+
+async def _earlier_on_journey(ctx: CallContext) -> str | None:
+    """What was said on this journey in *other* calls and chats, so a caller who moves
+    from a call to WhatsApp (or back) is not asked the same things again."""
+    if ctx.store is None or not ctx.journey_persisted:
+        return None
+    try:
+        lines = await ctx.store.journey_history(ctx.journey.journey_id, limit=30)
+    except Exception:  # noqa: BLE001 - optional context
+        return None
+    here = {str(m.content).strip() for m in ctx.history if m.content}
+    lines = [
+        h for h in lines if not (ctx.call_id and h.call_id == ctx.call_id) and h.text not in here
+    ][-HISTORY_LINES:]
+    if not lines:
+        return None
+    from ..tools.common import now_ist
+
+    tz = now_ist().tzinfo
+    rows = [
+        f"  - [{h.channel}, {h.ts.astimezone(tz):%d %b %H:%M}] {h.speaker}: {h.text[:200]}"
+        for h in lines
+    ]
+    return (
+        "Earlier on this journey, in other calls or chats (oldest first). Continue from "
+        "here; do not ask again for what was already answered:\n" + "\n".join(rows)
+    )
+
+
+async def _doctors_fact(ctx: CallContext) -> str | None:
+    """Doctors and their departments from FHIR (cached), so 'Dr Patil' maps to the right
+    department instead of a guess."""
+    import time
+
+    from ..config import get_settings
+    from ..tools import fhir
+
+    key = get_settings().fhir_base_url
+    cached = _DOCTORS.get(key)
+    if cached and time.monotonic() - cached[0] < DOCTORS_TTL_S:
+        return cached[1]
+    try:
+        docs = await fhir.practitioners(ctx)
+    except Exception:  # noqa: BLE001 - optional context
+        return None
+    if not docs:
+        return None
+    fact = (
+        "Doctors (practitioner_id for tools): "
+        + "; ".join(f"{d['name']}, {d['department']} (`{d['id']}`)" for d in docs)
+        + "."
+    )
+    _DOCTORS[key] = (time.monotonic(), fact)
+    return fact
 
 
 def _today():
     from ..tools.common import now_ist
 
     return now_ist().date()
+
+
+RELATIVE_DAYS = {0: "today", 1: "tomorrow", 2: "day after tomorrow"}
+
+
+def calendar_line(today, days: int = 8) -> str:
+    """The next days with their dates, written by code so the model never does date
+    arithmetic ("day after tomorrow", "this Friday" -> look the date up here)."""
+    parts = []
+    for i in range(days):
+        d = today + timedelta(days=i)
+        rel = f" ({RELATIVE_DAYS[i]})" if i in RELATIVE_DAYS else ""
+        parts.append(f"{d:%a} {d:%Y-%m-%d}{rel}")
+    return "Calendar (use these dates, never work them out yourself): " + "; ".join(parts) + "."
 
 
 async def build_system_prompt(ctx: CallContext) -> str:
@@ -76,13 +169,13 @@ async def build_system_prompt(ctx: CallContext) -> str:
     if ctx.store is not None:
         hospital = await ctx.store.hospital_name(ctx.hospital_id)
     now = now_ist()
-    tomorrow = now + timedelta(days=1)
     state = ctx.journey.state
     facts = [
-        f"Now: {now:%A %d %B %Y, %H:%M} hospital time (IST). Today is {now:%Y-%m-%d}; "
-        f"tomorrow is {tomorrow:%A} {tomorrow:%Y-%m-%d}.",
+        f"Now: {now:%A %d %B %Y, %H:%M} hospital time (IST).",
+        calendar_line(now.date()),
         CHANNEL_NOTE.get(ctx.channel, CHANNEL_NOTE[Channel.WHATSAPP]),
         *await _caller_facts(ctx),
+        *([d] if (d := await _doctors_fact(ctx)) else []),
         f"Journey state: {state.value}. Tools you may use now: "
         f"{', '.join(sorted(allowed_tools(state)))}.",
     ]

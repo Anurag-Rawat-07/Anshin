@@ -22,7 +22,8 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
                           "whisper_model": "small", "whisper_model_kn": "vasista22/whisper-kannada-small",
                           "whisper_fallback_model": "tiny", "whisper_fallback_model_kn": "vasista22/whisper-kannada-tiny",
                           "tts_engine": "mms"},
-               "agent": {"status": "listen_only", "mode": "listen_only", "missing_keys": ["LLM"], "ts": 1764340000.0}},
+               "agent": {"status": "listen_only", "mode": "listen_only", "missing_keys": ["LLM"], "ts": 1764340000.0},
+               "rag": {"status": "ready", "chunks": 24}},
   "chaos": {"stt": false, "llm": false, "booking": false, "whatsapp": false, "safety_classifier": false},
   "llm": {"provider": "gemini", "model": "gemini-3.5-flash-lite"},
   "hospital_id": "hsp_blr_demo"
@@ -38,6 +39,8 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | GET | `/calls/{call_id}` | `CallDetail`: `{call, journey: {id, state, urgency, version, summary, lang}, patient (masked), transcript[], tools[], events[], timings[], escalation}` |
 | GET | `/nurse-queue` | `Escalation[]` (open first) |
 | POST | `/escalations/{id}/accept` | body `{staff}` → `Escalation` (writes `audit_log`) |
+| POST | `/escalations/{id}/join` | body `{staff}` → `StaffJoinResponse` `{token, room, identity: "staff-…", url: null}` for the live call's LiveKit room; marks the escalation accepted, writes `audit_log`. 409 if the call has ended. The agent stops speaking and stays silent once a `staff-` participant joins |
+| POST | `/escalations/{id}/resolve` | body `{staff, resume: "previous"\|"close", note?}` → `Escalation & {result}`. Status `closed`. `previous`: the journey leaves `ESCALATED` (actor `staff`) to the state it was escalated from, urgency back to `LOW`; `close`: the journey ends (`is_active=false`), the next contact starts a new one. Publishes `journey.state_changed` / `urgency.changed`, writes `audit_log` |
 | GET | `/callbacks` | `CallbackTicket[]` |
 | GET | `/latency?limit=200` | `{target_ms, budget_ms, p50_ms, p95_ms, within_budget_pct, turns: StageTimings[]}` |
 
@@ -54,15 +57,16 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | GET | `/api/calls/live` | live calls |
 | POST | `/api/calls/events` | body `Event` → persisted + broadcast (agent fallback to Redis pub/sub) |
 | POST | `/api/calls/{id}/start`, `/api/calls/{id}/end` | TODO(anurag) |
-| POST | `/api/livekit/token` | body `{lang, display_name}` → `{token, room, identity, url: null, voice: "loading"\|"ready"\|"down", agent_ready, missing_keys}` (`url` is always null; the browser uses `NEXT_PUBLIC_LIVEKIT_URL`) |
+| POST | `/api/livekit/token` | body `{lang, display_name, caller_patient_id?}` (demo caller ID: the call comes "from" that seeded patient's phone; omitted = unknown number) → `{token, room, identity, url: null, voice: "loading"\|"ready"\|"down", agent_ready, missing_keys}` (`url` is always null; the browser uses `NEXT_PUBLIC_LIVEKIT_URL`) |
 | GET | `/api/whatsapp/threads` | `{patient_id, name_masked, phone_masked, lang, messages, last}` |
-| GET | `/api/whatsapp/threads/{patient_id}` | `SimMessage[]`: `{id, channel: "whatsapp"\|"sms", direction: "in"\|"out", body, status, created_at}` |
+| GET | `/api/whatsapp/threads/{patient_id}` | `SimMessage[]`: `{id, channel: "whatsapp"\|"sms", direction: "in"\|"out", body, status, created_at, template}`. `template` is the outbox template (`booking_confirmed`, `prep_instructions`, `token_update`, `reschedule_link`, `callback_created`, `seed`) for delivered updates, `null` for chat replies; the simulator renders it as a card |
 | POST | `/api/whatsapp/threads/{patient_id}/messages` | body `{body, lang?}` → `{inbound, reply}`; runs `orchestrator.handle_turn`. `lang` (`kn`\|`hi`\|`en`) defaults to the patient's preferred language. `make chat` uses this endpoint from the terminal |
 | GET/POST | `/webhooks/whatsapp` | real Meta Cloud API (TODO(jiten)) |
 | GET | `/api/patient/{patient_id}/home` | `{patient, journey, appointment, queue: {token, now_serving, ahead, leave_by}, medicines}` |
 | POST | `/api/patient/{patient_id}/call-staff` | `{ticket_id, within_minutes}` |
 | POST | `/api/otp/request` | body `{phone, purpose}` → `{otp_id, demo_code, expires_in_s}` (demo shows the code) |
 | POST | `/api/otp/verify` | body `{otp_id, code}` → `{verified}` |
+| POST | `/api/dev/replay` | dev only. Body `{speed?}` (default 4) → `{started, events, duration_s}`. Re-broadcasts the seeded `demo_journeys.json` events on `/ws/dashboard` with fresh `ts` and no `seq`; nothing is stored |
 | GET | `/api/chaos` | `{flags: {flag: bool}, info: {flag: text}}` |
 | PUT | `/api/chaos/{flag}` | body `{enabled}`; flags: `stt`, `llm`, `booking`, `whatsapp`, `safety_classifier` |
 | POST | `/api/audit/reveal` | body `{patient_id, field: "name"\|"phone"\|"dob"\|"abha_number", staff, reason}` → `{value, logged: true}` |
@@ -116,7 +120,7 @@ Enums:
 - `Channel`: `voice`, `whatsapp`, `app`, `dashboard`, `sms`
 - `Actor`: `caller`, `agent`, `system`, `staff`
 
-`services.speech.status` is separate from `keys`: speech is local and needs no key. `"down"` means the speech container is unreachable. `services.agent.mode` is `ready` (LLM key set), `listen_only` (no LLM key: captions and safety only), or `error`.
+`services.rag.status` is `loading` until the local embedding model (multilingual-e5-small, no key) has downloaded and the approved documents are in pgvector, then `ready` (`down` if that failed; answers then say a person will call back). `services.speech.status` is separate from `keys`: speech is local and needs no key. `"down"` means the speech container is unreachable. `services.agent.mode` is `ready` (LLM key set), `listen_only` (no LLM key: captions and safety only), or `error`.
 
 ## Speech service (internal, `SPEECH_URL=http://speech:8001`)
 
@@ -135,7 +139,8 @@ While models load, `/stt` and `/tts` return **503** `{"status": "loading", "deta
 Mirrored as `DATA_TOPICS` in `models.py` and `DtmfMessage` / `CaptionMessage` / `AgentStatusMessage` in `types.ts`.
 
 
-- Room name: `anshin-call-<hex>`. The participant metadata is `{"lang": "kn"}`.
+- Room name: `anshin-call-<hex>`. The participant metadata is `{"lang": "kn", "caller_hash"?: "<HMAC of the phone number>", "caller_masked"?: "R•••• M•••• ••••2233"}`. Caller ID arrives only as the hash (like `channel_identity.value_hash`), never the raw number; the agent resolves it like a WhatsApp number (A2.2).
+- Internal (not in `/docs`): the agent reaches the database through the api, `POST /internal/engine/{method}` (the `EngineStore` methods, `anshin_core.store_http`) and `POST /internal/engine/persist_events` (events from before the call knew its journey).
 - Keypad: data packets on topic **`dtmf`** with payload `{"digit": "1"}`. `0` means "a person, please".
 - Captions (agent → browser): topic **`captions`**, `{"speaker": "caller"|"agent", "text": "...", "final": false}`. Partials arrive about every second while the caller speaks.
 - Agent status (agent → browser): topic **`agent_status`**, `{"voice": "loading"|"ready"|"down", "llm": true, "lang": "kn"|"hi"|"en"|null, "lang_locked": false, "message": "Voice models loading…"|null}`.

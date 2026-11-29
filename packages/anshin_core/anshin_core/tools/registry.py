@@ -18,6 +18,7 @@ from . import (
     check_slots,
     create_callback,
     escalate,
+    hospital_info,
     lookup_patient,
     queue_status,
     reschedule,
@@ -62,6 +63,7 @@ TOOLS: dict[str, ToolDef] = {
         queue_status,
         create_callback,
         escalate,
+        hospital_info,
     )
 }
 

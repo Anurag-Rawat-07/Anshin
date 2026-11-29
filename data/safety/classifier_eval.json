@@ -1,0 +1,35 @@
+{
+  "model": "intfloat/multilingual-e5-small",
+  "head": "softmax regression on standardised features, balanced classes, L2 0.001",
+  "decision": "HIGH if P(HIGH) >= 0.2, else the most likely of the rest",
+  "trained_at": "2026-11-29T13:47:39+00:00",
+  "sentences": 298,
+  "cross_validation_5_fold": {
+    "accuracy": 0.886,
+    "high_recall": 0.96,
+    "high_precision": 0.766,
+    "missed_high": 4,
+    "confusion": [
+      [
+        102,
+        0,
+        1
+      ],
+      [
+        1,
+        67,
+        28
+      ],
+      [
+        2,
+        2,
+        95
+      ]
+    ],
+    "per_lang_accuracy": {
+      "en": 0.9,
+      "hi": 0.879,
+      "kn": 0.879
+    }
+  }
+}

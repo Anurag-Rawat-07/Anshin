@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from anshin_core.config import Settings
 from anshin_core.identity.resolver import apply_caller, resolve_caller
-from anshin_core.journey.states import Channel
+from anshin_core.journey.states import Channel, Urgency
 from anshin_core.journey.states import JourneyState as S
 from anshin_core.llm import LLMError
 from anshin_core.models import Turn
@@ -19,6 +19,7 @@ from fakes import (
     FakeHospital,
     ScriptedLLM,
     call,
+    classifier,
     demo_store,
     last_tool_result,
     make_ctx,
@@ -152,7 +153,7 @@ async def test_escalated_journey_pauses_booking():
     assert ctx.journey.journey_id == "jrn_lakshmi" and ctx.journey.state is S.ESCALATED
     book = next(e for e in events if e.type == "tool.result" and e.payload["tool"] == "book_slot")
     assert not book.payload["ok"] and "paused" in book.payload["reason"]
-    assert not h.appointments and llm.calls[1]["tools"] == ["create_callback"]
+    assert not h.appointments and llm.calls[1]["tools"] == ["create_callback", "hospital_info"]
 
 
 async def test_chest_pain_escalates_without_asking_the_llm():
@@ -240,3 +241,240 @@ async def test_prompt_languages_and_unknown_caller():
     assert "## Language: Hindi" in prompt and "not on record" in prompt
     assert "Anshin Demo Hospital" in prompt and "{hospital_name}" not in prompt
     assert "Journey state: VERIFY_CALLER" in prompt and "verify_caller" in prompt
+
+
+async def test_verified_prompt_lists_upcoming_appointments():
+    """A new session can reschedule without guessing an appointment id."""
+    h = FakeHospital()
+    slot = next(iter(h.slots.values()))
+    h.appointments["appt_1"] = {
+        "id": "appt_1",
+        "status": "booked",
+        "start": slot["start"],
+        "slot": slot["id"],
+        "patient": "pat_lakshmi",
+        "prac": slot["prac"],
+        "key": "",
+    }
+    ctx = make_ctx(h, caller_verified=True, patient_id="pat_lakshmi", caller_known=True)
+    prompt = await build_system_prompt(ctx)
+    assert "Upcoming appointments (appointment_id for tools only): `appt_1`" in prompt
+    ctx.patient_id = "pat_ravi"
+    assert "Upcoming appointments: none booked." in await build_system_prompt(ctx)
+
+
+async def test_prompt_carries_other_channel_history_and_doctors():
+    """A2.2: WhatsApp continues what the call started; doctors map to departments."""
+    from datetime import UTC, datetime
+
+    from anshin_core.llm import LLMMessage
+    from anshin_core.store import HistoryLine
+
+    store = demo_store()
+    snap = store.add_journey("pat_lakshmi")
+    now = datetime.now(UTC)
+    store.history[snap.journey_id] = [
+        HistoryLine(now, "voice", "caller", "Amma needs the heart doctor", "call_1"),
+        HistoryLine(now, "voice", "agent", "Tomorrow 10:30 or 11 with Dr. Patil?", "call_1"),
+        HistoryLine(now, "whatsapp", "caller", "already in this chat", None),
+    ]
+    ctx = make_ctx(FakeHospital(), store, caller_verified=True, patient_id="pat_lakshmi")
+    ctx.journey, ctx.journey_persisted = snap, True
+    ctx.history.append(LLMMessage(role="user", content="already in this chat"))
+    prompt = await build_system_prompt(ctx)
+    assert "[voice," in prompt and "caller: Amma needs the heart doctor" in prompt
+    assert "already in this chat" not in prompt.split("Earlier on this journey")[1]
+    assert "Doctors (practitioner_id for tools):" in prompt
+
+    ctx.call_id = "call_1"  # the same call: its own lines are already in the history
+    assert "Amma needs the heart doctor" not in await build_system_prompt(ctx)
+
+
+async def test_slow_tool_plays_holding_line_on_voice():
+    """A2.3: a tool slower than SLOW_TOOL_HOLDING_LINE_MS -> holding line, recorded."""
+    import asyncio
+
+    import httpx
+
+    h = FakeHospital()
+
+    async def slow(req: httpx.Request) -> httpx.Response:
+        if "/Slot" in req.url.path:
+            await asyncio.sleep(0.2)
+        return h.handler(req)
+
+    ctx = make_ctx(h, http=httpx.AsyncClient(transport=httpx.MockTransport(slow)))
+    ctx.channel = Channel.VOICE
+    ctx.lang = "en"
+    s = Settings(slow_tool_holding_line_ms=50, llm_first_token_timeout_ms=3000)
+    llm = ScriptedLLM(
+        [
+            [call("check_slots", department="General Medicine", date_from=TOMORROW)],
+            say("Tomorrow at 10:30 or 11."),
+        ]
+    )
+    # check_slots is allowed only after verification: put the journey in that state
+    from dataclasses import replace
+
+    ctx.journey = replace(ctx.journey, state=S.COLLECT_DETAILS)
+    ctx.caller_verified, ctx.patient_id = True, "pat_lakshmi"
+    _, events, outs = await turn(ctx, "tomorrow please", llm, settings=s)
+    held = [o.text for o in outs if o.kind == "holding_line"]
+    assert held and "timings" in held[0].lower()
+    result = next(e for e in events if e.type == "tool.result")
+    assert result.payload["ok"] and result.payload["holding_line_played"] is True
+
+
+def _persisted_lakshmi(h, store, **kw):
+    snap = store.add_journey("pat_lakshmi", journey_id="jrn_lakshmi")
+    ctx = make_ctx(h, store, journey=snap, journey_persisted=True, **kw)
+    ctx.patient_id = "pat_lakshmi"
+    return ctx
+
+
+async def test_medium_keyword_stays_with_anshin_and_never_goes_down():
+    """A3.3: MEDIUM -> calmer prompt + offer of a person, no handoff; urgency only rises."""
+    h, store = FakeHospital(), demo_store()
+    ctx = _persisted_lakshmi(h, store, lang="en")
+    llm = ScriptedLLM([say("I'm sorry you feel dizzy. Would you like to speak to a person?")])
+    reply, events, _ = await turn(ctx, "I feel dizzy since morning", llm)
+    assert [e.type for e in events] == ["urgency.changed"]
+    assert ctx.journey.urgency is Urgency.MEDIUM and ctx.journey.state is S.VERIFY_CALLER
+    assert "speak slowly and calmly, offer a person" in llm.calls[0]["messages"][0].content
+    llm2 = ScriptedLLM([say("Sure.")])
+    await turn(ctx, "ok thanks", llm2)
+    assert ctx.journey.urgency is Urgency.MEDIUM  # never goes down
+    assert not store.escalations
+
+
+async def test_classifier_down_lowers_the_bar():
+    """A3.3/A4.4 rule: classifier unavailable -> a MEDIUM keyword counts as HIGH."""
+    h, store = FakeHospital(), demo_store()
+    ctx = _persisted_lakshmi(h, store, lang="en", classify=classifier("unavailable", None))
+    reply, events, outs = await turn(ctx, "I feel dizzy since morning", ScriptedLLM([]))
+    assert ctx.journey.state is S.ESCALATED and any(o.kind == "stop_speaking" for o in outs)
+    changed = next(e for e in events if e.type == "urgency.changed")
+    assert changed.payload["rules_only"] is True and changed.payload["to"] == "HIGH"
+
+
+async def test_classifier_high_without_keyword_escalates():
+    h, store = FakeHospital(), demo_store()
+    ctx = _persisted_lakshmi(h, store, lang="en", classify=classifier("ok", "HIGH"))
+    _, events, _ = await turn(ctx, "she is not answering me properly", ScriptedLLM([]))
+    sig = next(e for e in events if e.type == "urgency.changed").payload["signals"]
+    assert sig[0]["source"] == "classifier" and ctx.journey.state is S.ESCALATED
+    (esc,) = store.escalations.values()
+    assert esc["target"] == "duty_nurse"
+
+
+async def test_asking_for_a_person_hands_to_front_desk():
+    h, store = FakeHospital(), demo_store()
+    ctx = _persisted_lakshmi(h, store, lang="en")
+    llm = ScriptedLLM([])  # code decides, not the LLM
+    reply, events, _ = await turn(ctx, "I want to talk to a human", llm)
+    assert "front desk" in reply and not llm.calls
+    (esc,) = store.escalations.values()
+    assert esc["target"] == "front_desk"
+    assert ctx.journey.state is not S.ESCALATED  # bookings not paused for this
+
+
+async def test_escalated_booking_reason_says_paused():
+    from anshin_core.journey.machine import tool_denial_reason
+
+    assert tool_denial_reason(S.ESCALATED, "book_slot").startswith("paused: escalated")
+
+
+async def test_unverified_known_caller_high_still_reaches_the_nurse_queue():
+    from anshin_core.identity.resolver import apply_caller, resolve_caller
+
+    h, store = FakeHospital(), demo_store()
+    ctx = make_ctx(h, store)  # provisional journey, not verified
+    apply_caller(ctx, await resolve_caller(store, ctx.hospital_id, "whatsapp", RAVI_PHONE))
+    await turn(ctx, "ಎದೆ ನೋವು ಇದೆ", ScriptedLLM([]))
+    assert ctx.journey_persisted and not ctx.caller_verified
+    (esc,) = store.escalations.values()
+    assert "not verified" in esc["summary"]["reason"]
+    assert store.journeys[ctx.journey.journey_id][1].state is S.ESCALATED
+
+
+async def test_voice_slow_llm_says_one_moment_then_answers():
+    """DECISIONS #27: a slow first token is not a failure on voice."""
+    import asyncio
+
+    from anshin_core.llm.base import LLMChunk
+
+    class SlowLLM(ScriptedLLM):
+        async def stream(self, messages, tools=(), **kw):
+            await asyncio.sleep(0.08)
+            async for c in super().stream(messages, tools, **kw):
+                yield c
+
+    h, store = FakeHospital(), demo_store()
+    ctx = make_ctx(h, store, channel=Channel.VOICE, lang="en")
+    s = Settings(llm_first_token_timeout_ms=20, llm_hard_timeout_ms=2000)
+    llm = SlowLLM([[LLMChunk(kind="text", text="Hello, how can I help?")]])
+    reply, _, outs = await turn(ctx, "hello", llm, settings=s)
+    assert [o.text for o in outs if o.kind == "holding_line"] == ["One moment please."]
+    assert reply.strip() == "Hello, how can I help?" and not store.callbacks
+
+
+async def test_nurse_summary_says_what_anshin_was_doing_before_escalation():
+    h, store = FakeHospital(), demo_store()
+    snap = store.add_journey("pat_lakshmi", state=S.OFFER_AND_BOOK, journey_id="jrn_x")
+    ctx = make_ctx(h, store, journey=snap, journey_persisted=True)
+    ctx.patient_id = "pat_lakshmi"
+    await turn(ctx, "ಅಮ್ಮನಿಗೆ ಎದೆ ನೋವು", ScriptedLLM([]))
+    (esc,) = store.escalations.values()
+    assert esc["summary"]["what_was_happening"] == "offering and booking a slot"
+
+
+async def test_unsure_classifier_high_is_medium_not_a_handoff():
+    """Garbled speech can score P(HIGH)=0.21: calm voice + offer a person, no nurse."""
+    h, store = FakeHospital(), demo_store()
+    ctx = _persisted_lakshmi(h, store, lang="kn", classify=classifier("ok", "HIGH", 0.21))
+    llm = ScriptedLLM([say("ಸರಿ.")])
+    _, events, outs = await turn(ctx, "ನಾಯೇ ಮಾನಿನ್ ಆದರೆ ಕೊಳ್ಳೆಯದು", llm)
+    assert ctx.journey.urgency is Urgency.MEDIUM and ctx.journey.state is not S.ESCALATED
+    assert not store.escalations and not any(o.kind == "stop_speaking" for o in outs)
+    sig = next(e for e in events if e.type == "urgency.changed").payload["signals"][0]
+    assert sig["detail"] == "classifier unsure, HIGH 0.21"
+
+
+async def test_one_moment_is_said_once_per_turn_across_tool_rounds():
+    import asyncio
+
+    class SlowLLM(ScriptedLLM):
+        async def stream(self, messages, tools=(), **kw):
+            await asyncio.sleep(0.05)
+            async for c in super().stream(messages, tools, **kw):
+                yield c
+
+    h, store = FakeHospital(), demo_store()
+    ctx = _persisted_lakshmi(h, store, lang="en", channel=Channel.VOICE)
+    s = Settings(llm_first_token_timeout_ms=10, llm_hard_timeout_ms=2000)
+    llm = SlowLLM([[call("hospital_info", question="Sunday?")], say("Sorry, I don't know that.")])
+    _, _, outs = await turn(ctx, "Are you open on Sunday?", llm, settings=s)
+    assert [o.text for o in outs if o.kind == "holding_line"] == ["One moment please."]
+
+
+async def test_model_saying_one_moment_is_not_repeated():
+    import asyncio
+
+    class SlowLLM(ScriptedLLM):
+        async def stream(self, messages, tools=(), **kw):
+            await asyncio.sleep(0.05)
+            async for c in super().stream(messages, tools, **kw):
+                yield c
+
+    h, store = FakeHospital(), demo_store()
+    ctx = _persisted_lakshmi(h, store, lang="en", channel=Channel.VOICE)
+    s = Settings(llm_first_token_timeout_ms=10, llm_hard_timeout_ms=2000)
+    llm = SlowLLM(
+        [
+            say("One moment please. ") + [call("hospital_info", question="open?")],
+            say("We are open Monday to Saturday."),
+        ]
+    )
+    reply, _, outs = await turn(ctx, "When are you open?", llm, settings=s)
+    spoken = [o.text.strip() for o in outs if o.kind in ("holding_line", "sentence")]
+    assert spoken.count("One moment please.") == 1
