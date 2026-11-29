@@ -416,3 +416,13 @@ async def test_voice_slow_llm_says_one_moment_then_answers():
     reply, _, outs = await turn(ctx, "hello", llm, settings=s)
     assert [o.text for o in outs if o.kind == "holding_line"] == ["One moment please."]
     assert reply.strip() == "Hello, how can I help?" and not store.callbacks
+
+
+async def test_nurse_summary_says_what_anshin_was_doing_before_escalation():
+    h, store = FakeHospital(), demo_store()
+    snap = store.add_journey("pat_lakshmi", state=S.OFFER_AND_BOOK, journey_id="jrn_x")
+    ctx = make_ctx(h, store, journey=snap, journey_persisted=True)
+    ctx.patient_id = "pat_lakshmi"
+    await turn(ctx, "ಅಮ್ಮನಿಗೆ ಎದೆ ನೋವು", ScriptedLLM([]))
+    (esc,) = store.escalations.values()
+    assert esc["summary"]["what_was_happening"] == "offering and booking a slot"
