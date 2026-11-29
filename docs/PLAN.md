@@ -64,7 +64,7 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
 - [x] **A3.3 [anurag] Urgency scorer and actions.** Urgency takes the highest signal and never goes down. Medium means a slower, calmer voice and an offer of a person. High means cut speech mid-sentence, pause bookings (`book_slot` shows "paused: escalated") and create an escalation with a summary.
 - [x] **A3.4 [anurag] Output filter + RAG.** Ingest the approved docs into pgvector and block diagnoses and doses. If there's no source: "I don't know, a person will call you" and a ticket is opened.
 - [x] **J3.1 [jiten] Nurse queue page.** Escalations show the summary, reason, urgency and transcript. **Join call** puts the nurse into the LiveKit room, and the escalation can be marked resolved.
-- [ ] **J3.2 [jiten] Alerts.** Urgency badges, plus a toast and sound on the dashboard when an escalation arrives.
+- [x] **J3.2 [jiten] Alerts.** Urgency badges, plus a toast and sound on the dashboard when an escalation arrives.
 
 🎯 **Milestone M3:** Mid-booking, the caller says "ಅಮ್ಮನಿಗೆ ಬೆಳಿಗ್ಗೆಯಿಂದ ಎದೆ ನೋವು" ("Amma has had chest pain since morning"). Speech stops, booking is paused, the nurse page shows the summary and the nurse joins the call.
 
