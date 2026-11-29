@@ -251,6 +251,24 @@ export interface OutboxItem {
   sent_at: string | null;
 }
 
+/** GET /api/dashboard/callbacks: the front desk's callback list (J4.3). */
+export interface CallbackTicket {
+  id: string;
+  journey_id: string | null;
+  call_id: string | null;
+  /** null when the caller was never identified (no journey) */
+  patient_id: string | null;
+  patient_masked: string | null;
+  phone_masked: string | null;
+  /** language to call back in: the journey's, else the patient's preferred one */
+  lang: Lang | null;
+  reason: string;
+  details: string;
+  status: string;
+  due_at: string | null;
+  created_at: string;
+}
+
 export interface WhatsAppThread {
   patient_id: string;
   name_masked: string;

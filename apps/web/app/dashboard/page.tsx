@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, PhoneCall, PhoneIncoming, Stethoscope, Timer } from "lucide-react";
+import { CallbackList } from "@/components/CallbackList";
 import { KeyNotSetBanner } from "@/components/KeyNotSetBanner";
 import { OutboxList } from "@/components/OutboxList";
 import { UrgencyBadge } from "@/components/UrgencyBadge";
@@ -11,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import {
   isEvent,
+  type CallbackTicket,
   type CallSummary,
   type EventType,
   type LiveEvent,
@@ -27,7 +29,9 @@ const OUTCOME_VARIANT: Record<string, "success" | "destructive" | "warning" | "m
   callback: "warning",
 };
 
-// Events after which stats, calls and messages to patients may have changed.
+// Events after which stats, calls, callbacks and messages may have changed. A callback
+// ticket has no event of its own: it is opened inside a tool call or a turn, so the
+// turn's reply (voice or WhatsApp) is the signal.
 const RELOAD_ON = new Set<EventType>([
   "call.started",
   "call.ended",
@@ -95,6 +99,7 @@ function eventLine(e: LiveEvent): string {
 export default function DashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [calls, setCalls] = useState<CallSummary[]>([]);
+  const [callbacks, setCallbacks] = useState<CallbackTicket[]>([]);
   const [outbox, setOutbox] = useState<OutboxItem[]>([]);
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -106,6 +111,10 @@ export default function DashboardPage() {
     api
       .calls()
       .then(setCalls)
+      .catch(() => {});
+    api
+      .callbacks()
+      .then(setCallbacks)
       .catch(() => {});
     api
       .outbox()
@@ -215,7 +224,10 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          <OutboxList items={outbox} />
+          <div className="grid gap-6 md:grid-cols-2">
+            <CallbackList items={callbacks} />
+            <OutboxList items={outbox} />
+          </div>
 
           <Card>
             <CardHeader>

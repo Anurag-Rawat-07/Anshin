@@ -307,11 +307,18 @@ async def accept_escalation(
 
 @router.get("/callbacks")
 async def callbacks(db: AsyncSession = Depends(get_session)) -> list[dict]:
+    """The front desk's work list (J4.3): open tickets first, the soonest due on top."""
     rows = (
-        await db.scalars(
-            select(CallbackTicket)
+        await db.execute(
+            select(CallbackTicket, Journey, Patient)
+            .join(Journey, CallbackTicket.journey_id == Journey.id, isouter=True)
+            .join(Patient, Journey.patient_id == Patient.id, isouter=True)
             .where(CallbackTicket.hospital_id == HOSPITAL_ID)
-            .order_by(CallbackTicket.created_at.desc())
+            .order_by(
+                CallbackTicket.status != "open",
+                CallbackTicket.due_at.asc().nulls_last(),
+                CallbackTicket.created_at.desc(),
+            )
         )
     ).all()
     return [
@@ -319,13 +326,17 @@ async def callbacks(db: AsyncSession = Depends(get_session)) -> list[dict]:
             "id": c.id,
             "journey_id": c.journey_id,
             "call_id": c.call_id,
+            "patient_id": p.id if p else None,
+            "patient_masked": mask_name(p.name) if p else None,
+            "phone_masked": mask_phone(p.phone) if p else None,
+            "lang": (j.lang if j else None) or (p.preferred_lang if p else None),
             "reason": c.reason,
             "details": c.details,
             "status": c.status,
             "due_at": c.due_at,
             "created_at": c.created_at,
         }
-        for c in rows
+        for c, j, p in rows
     ]
 
 

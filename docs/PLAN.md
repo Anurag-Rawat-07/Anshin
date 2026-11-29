@@ -76,7 +76,7 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
 - [ ] **A4.3 [anurag] Booking failure.** Fails twice → keep the details, create a callback and never confirm ("The front desk will call you back within the hour").
 - [ ] **A4.4 [anurag] Classifier failure.** Classifier down → keyword rules alone, with a lower bar to escalate.
 - [x] **J4.2 [jiten] Outbox dispatcher + SMS fallback.** An undelivered WhatsApp message is resent by SMS (mock), with no duplicates. The dashboard shows an "SMS fallback" badge.
-- [ ] **J4.3 [jiten] Callback tickets list** on the dashboard.
+- [x] **J4.3 [jiten] Callback tickets list** on the dashboard.
 
 🎯 **Milestone M4:** Each of the 5 toggles is shown live with the expected caller-facing behaviour.
 

@@ -1,4 +1,5 @@
 import type {
+  CallbackTicket,
   CallDetail,
   CallSummary,
   ChaosResponse,
@@ -58,6 +59,7 @@ export const api = {
       resume,
     }),
   latency: () => req<LatencyResponse>("/api/dashboard/latency"),
+  callbacks: () => req<CallbackTicket[]>("/api/dashboard/callbacks"),
   outbox: (limit = 20) => req<OutboxItem[]>(`/api/dashboard/outbox?limit=${limit}`),
   reveal: (patient_id: string, field: "name" | "phone" | "dob" | "abha_number") =>
     post<{ value: string | null; logged: boolean }>("/api/audit/reveal", { patient_id, field }),
