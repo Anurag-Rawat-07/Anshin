@@ -45,6 +45,8 @@ class CallContext:
     slot_is_free: SlotFreeLookup | None = None
     #: approved documents used in the current turn (turn.reply ``sources``)
     turn_sources: list[str] = field(default_factory=list)
+    #: the "one moment" holding line was already said in this turn
+    turn_holding_said: bool = False
     #: safety classifier (default: the safety service); tests inject a fake
     classify: Any = None
     #: consecutive FHIR booking failures in this call (2 -> callback, never confirm)

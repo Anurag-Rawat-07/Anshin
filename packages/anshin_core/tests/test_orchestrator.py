@@ -438,3 +438,20 @@ async def test_unsure_classifier_high_is_medium_not_a_handoff():
     assert not store.escalations and not any(o.kind == "stop_speaking" for o in outs)
     sig = next(e for e in events if e.type == "urgency.changed").payload["signals"][0]
     assert sig["detail"] == "classifier unsure, HIGH 0.21"
+
+
+async def test_one_moment_is_said_once_per_turn_across_tool_rounds():
+    import asyncio
+
+    class SlowLLM(ScriptedLLM):
+        async def stream(self, messages, tools=(), **kw):
+            await asyncio.sleep(0.05)
+            async for c in super().stream(messages, tools, **kw):
+                yield c
+
+    h, store = FakeHospital(), demo_store()
+    ctx = _persisted_lakshmi(h, store, lang="en", channel=Channel.VOICE)
+    s = Settings(llm_first_token_timeout_ms=10, llm_hard_timeout_ms=2000)
+    llm = SlowLLM([[call("hospital_info", question="Sunday?")], say("Sorry, I don't know that.")])
+    _, _, outs = await turn(ctx, "Are you open on Sunday?", llm, settings=s)
+    assert [o.text for o in outs if o.kind == "holding_line"] == ["One moment please."]

@@ -309,12 +309,10 @@ async def _one_round(
     s: Settings,
     out: asyncio.Queue,
 ) -> list[LLMChunk] | None:
-    held = False
-
     async def holding() -> None:
-        nonlocal held
-        if not held:  # at most once per round, even across the retry
-            held = True
+        # At most once per caller turn (a turn with tools has several LLM rounds).
+        if not ctx.turn_holding_said:
+            ctx.turn_holding_said = True
             await out.put(("holding", load_holding_line("one_moment", ctx.lang)))
 
     for attempt in (0, 1):
@@ -482,6 +480,7 @@ async def handle_turn(
     """
     s = settings or get_settings()
     ctx.turn_sources = []
+    ctx.turn_holding_said = False
     ctx.history.append(LLMMessage(role="user", content=turn.text))
     if run_safety:
         handed_off = False
