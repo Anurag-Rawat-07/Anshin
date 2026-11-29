@@ -35,7 +35,7 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
   Done when: every mock is documented and works with curl.
 - [x] **J1.2 [anurag] (reassigned) Database and migrations.** Tables: `patient`, `channel_identity`, `family_link`, `journey`, `journey_event` (append-only), `audit_log`, `outbox`, `turn_timing`, `callback_ticket`. Every row has `hospital_id`.
   Done when: Alembic upgrade and downgrade both run cleanly.
-- [ ] **J1.3 API + WebSocket hub.** WhatsApp simulator send and receive go to `handle_turn`, and the WebSocket hub broadcasts to dashboards. Needs: A1.3 (stub until then).
+- [x] **J1.3 API + WebSocket hub.** WhatsApp simulator send and receive go to `handle_turn`, and the WebSocket hub broadcasts to dashboards. Needs: A1.3 (stub until then).
   Done when: a message sent from the simulator gets a reply.
 - [ ] **J1.4 WhatsApp simulator UI.** Chat window, confirmation card ("Appointment confirmed · Thu 10:30 · Medicine OPD"), prep instructions, token card and a one-tap reschedule. Kannada renders correctly.
 - [ ] **J1.5 Dashboard.** Stats (calls today, bookings, sent to a nurse) and a live calls list. Call detail shows the journey stepper, the masked patient and caller, the reason, urgency, the tool log with timings in ms, and the transcript. **Reveal (logged)** writes to `audit_log`.
