@@ -426,3 +426,15 @@ async def test_nurse_summary_says_what_anshin_was_doing_before_escalation():
     await turn(ctx, "ಅಮ್ಮನಿಗೆ ಎದೆ ನೋವು", ScriptedLLM([]))
     (esc,) = store.escalations.values()
     assert esc["summary"]["what_was_happening"] == "offering and booking a slot"
+
+
+async def test_unsure_classifier_high_is_medium_not_a_handoff():
+    """Garbled speech can score P(HIGH)=0.21: calm voice + offer a person, no nurse."""
+    h, store = FakeHospital(), demo_store()
+    ctx = _persisted_lakshmi(h, store, lang="kn", classify=classifier("ok", "HIGH", 0.21))
+    llm = ScriptedLLM([say("ಸರಿ.")])
+    _, events, outs = await turn(ctx, "ನಾಯೇ ಮಾನಿನ್ ಆದರೆ ಕೊಳ್ಳೆಯದು", llm)
+    assert ctx.journey.urgency is Urgency.MEDIUM and ctx.journey.state is not S.ESCALATED
+    assert not store.escalations and not any(o.kind == "stop_speaking" for o in outs)
+    sig = next(e for e in events if e.type == "urgency.changed").payload["signals"][0]
+    assert sig["detail"] == "classifier unsure, HIGH 0.21"

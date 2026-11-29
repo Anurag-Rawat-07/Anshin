@@ -543,7 +543,8 @@ class CallPipeline:
     async def _reply_event(self, text: str, interrupted: bool) -> None:
         if not text and self.handed_over:
             return
-        await self._data("captions", {"speaker": "agent", "text": text, "final": True})
+        if text:  # nothing heard (cut off before the first word): no empty caption
+            await self._data("captions", {"speaker": "agent", "text": text, "final": True})
         await self._event(
             "turn.reply",
             {

@@ -199,13 +199,14 @@ async def safety_signals(ctx: CallContext, text: str) -> tuple[list[SafetySignal
     classify = ctx.classify or classify_sentence
     result = await classify(text, ctx.lang, chaos_down=down)
     if result.available and result.urgency and result.urgency is not Urgency.LOW:
+        urgency, score = result.urgency, result.score or 0.0
+        detail = f"classifier {score:.2f}"
+        if urgency is Urgency.HIGH and score < get_settings().safety_high_min_score:
+            # The head leans to HIGH for recall; an unsure HIGH (often garbled speech)
+            # gets the MEDIUM response (calm voice, offer a person), not a nurse handoff.
+            urgency, detail = Urgency.MEDIUM, f"classifier unsure, HIGH {score:.2f}"
         signals.append(
-            SafetySignal(
-                source="classifier",
-                urgency=result.urgency,
-                detail=f"classifier {result.score:.2f}" if result.score else "classifier",
-                lang=ctx.lang,
-            )
+            SafetySignal(source="classifier", urgency=urgency, detail=detail, lang=ctx.lang)
         )
     return signals, result.available
 

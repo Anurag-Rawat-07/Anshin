@@ -211,7 +211,7 @@ def demo_store() -> InMemoryStore:
     return s
 
 
-def classifier(status: str = "ok", urgency: str | None = "LOW"):
+def classifier(status: str = "ok", urgency: str | None = "LOW", score: float = 0.9):
     """A fake safety classifier (the real one is a service)."""
     from anshin_core.journey.states import Urgency
     from anshin_core.safety.classifier_client import ClassifierResult
@@ -220,7 +220,7 @@ def classifier(status: str = "ok", urgency: str | None = "LOW"):
         if chaos_down:
             return ClassifierResult(status="unavailable")
         u = Urgency(urgency) if urgency else None
-        return ClassifierResult(status=status, urgency=u, score=0.9 if u else None)
+        return ClassifierResult(status=status, urgency=u, score=score if u else None)
 
     return classify
 

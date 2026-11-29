@@ -161,6 +161,7 @@ async def main() -> None:
         await c.key(lang_key)
         c.agent_first_voice = None  # wait for the greeting in the chosen language
     await c.wait_quiet(40)
+    await c.silence(2.0)  # let the greeting fully finish before the first line
 
     for i, clip in enumerate(clips):
         c.agent_audio_s, c.agent_first_voice = 0.0, None

@@ -68,6 +68,8 @@ class Settings(BaseSettings):
     llm_http_timeout_ms: int = 15000  # connect / gap between stream chunks
     slow_tool_holding_line_ms: int = 700
     safety_timeout_ms: int = 150
+    #: a classifier HIGH below this probability counts as MEDIUM (no nurse handoff)
+    safety_high_min_score: float = 0.5
     fhir_timeout_ms: int = 2000
     engine_store_timeout_ms: int = 3000
     # RAG (A3.4): local embeddings, cosine similarity cut-off for an approved passage
