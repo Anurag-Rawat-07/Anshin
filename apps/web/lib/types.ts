@@ -288,8 +288,30 @@ export interface PatientHome {
     doctor: string | null;
     department: string | null;
   } | null;
+  /** Visit day only. */
   queue: { token: number; now_serving: number; ahead: number; leave_by: string } | null;
+  /** `times`: morning | afternoon | evening | night */
   medicines: { name: string; instructions: string; times: string[] }[];
+  /** The journey state allows the reschedule tool (the guard still decides). */
+  can_reschedule: boolean;
+  /** The journey is ESCALATED: changes wait for staff. */
+  paused: boolean;
+}
+
+/** GET /api/patient/{patient_id}/slots */
+export interface PatientSlots {
+  appointment_id: string;
+  slots: { id: string; start: string }[];
+}
+
+export type RescheduleError = "paused" | "not_now" | "slot_taken" | "callback" | "unavailable";
+
+/** POST /api/patient/{patient_id}/reschedule */
+export interface RescheduleResponse {
+  ok: boolean;
+  error: RescheduleError | null;
+  appointment: PatientHome["appointment"];
+  confirmation_queued: boolean;
 }
 
 /** POST /api/livekit/token */

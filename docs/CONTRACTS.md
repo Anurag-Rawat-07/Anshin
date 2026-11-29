@@ -63,8 +63,10 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | GET | `/api/whatsapp/threads/{patient_id}` | `SimMessage[]`: `{id, channel: "whatsapp"\|"sms", direction: "in"\|"out", body, status, created_at, template}`. `template` is the outbox template (`booking_confirmed`, `prep_instructions`, `token_update`, `reschedule_link`, `callback_created`, `seed`) for delivered updates, `null` for chat replies; the simulator renders it as a card |
 | POST | `/api/whatsapp/threads/{patient_id}/messages` | body `{body, lang?}` → `{inbound, reply}`; runs `orchestrator.handle_turn`. `lang` (`kn`\|`hi`\|`en`) defaults to the patient's preferred language. `make chat` uses this endpoint from the terminal |
 | GET/POST | `/webhooks/whatsapp` | real Meta Cloud API (TODO(jiten)) |
-| GET | `/api/patient/{patient_id}/home` | `{patient, journey, appointment, queue: {token, now_serving, ahead, leave_by}, medicines}` |
-| POST | `/api/patient/{patient_id}/call-staff` | `{ticket_id, within_minutes}` |
+| GET | `/api/patient/{patient_id}/home` | `{patient, journey, appointment, queue: {token, now_serving, ahead, leave_by}, medicines, can_reschedule, paused}`. `appointment` is the next booked one (rest of today counts); `queue` only on the visit day; `can_reschedule` = the journey state allows the `reschedule` tool; `paused` = the journey is `ESCALATED` |
+| GET | `/api/patient/{patient_id}/slots` | `{appointment_id, slots: [{id, start}]}`: free slots with the same doctor for the next 7 days (FHIR mock), soonest first. 404 without an upcoming appointment, 503 if FHIR is down |
+| POST | `/api/patient/{patient_id}/reschedule` | body `{appointment_id, slot_id, lang?}` → `{ok, error, appointment, confirmation_queued}`. Runs the engine's `reschedule` tool through the guards, then `send_confirmation` (`booking_confirmed`, outbox). `error` ∈ `paused` (escalated), `not_now` (state does not allow it), `slot_taken`, `callback` (booking failed twice: callback ticket opened, never confirm), `unavailable` |
+| POST | `/api/patient/{patient_id}/call-staff` | body `{lang?}` (optional) → `{ticket_id, within_minutes}`. The engine's `create_callback` tool |
 | POST | `/api/otp/request` | body `{phone, purpose}` → `{otp_id, demo_code, expires_in_s}` (demo shows the code) |
 | POST | `/api/otp/verify` | body `{otp_id, code}` → `{verified}` |
 | POST | `/api/dev/replay` | dev only. Body `{speed?}` (default 4) → `{started, events, duration_s}`. Re-broadcasts the seeded `demo_journeys.json` events on `/ws/dashboard` with fresh `ts` and no `seq`; nothing is stored |
@@ -72,6 +74,8 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | PUT | `/api/chaos/{flag}` | body `{enabled}`; flags: `stt`, `llm`, `booking`, `whatsapp`, `safety_classifier` |
 | POST | `/api/audit/reveal` | body `{patient_id, field: "name"\|"phone"\|"dob"\|"abha_number", staff, reason}` → `{value, logged: true}` |
 | GET | `/api/audit` | recent audit rows |
+
+Patient app (demo): the patient picked on screen counts as signed in (verified). Its actions are tool proposals from the caller on channel `app`; `tool.proposed`, `tool.result` and `journey.state_changed` are published like any channel's.
 
 Mocks are documented in `/docs` under `/mock/*`.
 

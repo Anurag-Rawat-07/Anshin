@@ -5,10 +5,13 @@ import type {
   ChaosResponse,
   DevReplayResponse,
   Escalation,
+  Lang,
   LatencyResponse,
   LivekitTokenResponse,
   OutboxItem,
   PatientHome,
+  PatientSlots,
+  RescheduleResponse,
   ResolveMode,
   SimMessage,
   StaffJoinResponse,
@@ -79,8 +82,13 @@ export const api = {
       body,
     }),
   patientHome: (pid: string) => req<PatientHome>(`/api/patient/${pid}/home`),
-  callStaff: (pid: string) =>
-    post<{ ticket_id: string; within_minutes: number }>(`/api/patient/${pid}/call-staff`, {}),
+  patientSlots: (pid: string) => req<PatientSlots>(`/api/patient/${pid}/slots`),
+  reschedule: (pid: string, appointment_id: string, slot_id: string, lang: Lang) =>
+    post<RescheduleResponse>(`/api/patient/${pid}/reschedule`, { appointment_id, slot_id, lang }),
+  callStaff: (pid: string, lang?: Lang) =>
+    post<{ ticket_id: string; within_minutes: number }>(`/api/patient/${pid}/call-staff`, {
+      lang,
+    }),
   requestOtp: (phone: string) =>
     post<{ otp_id: string; demo_code: string; expires_in_s: number }>("/api/otp/request", {
       phone,

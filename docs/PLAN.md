@@ -82,7 +82,7 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
 
 ## Phase 5: Demo polish
 
-- [ ] **J5.1 [jiten] Patient mobile view.** Token ("Now serving 9 · 5 ahead · Leave home by 9:50"), my medicines, reschedule and call staff, in kn/hi/en.
+- [x] **J5.1 [jiten] Patient mobile view.** Token ("Now serving 9 · 5 ahead · Leave home by 9:50"), my medicines, reschedule and call staff, in kn/hi/en.
 - [ ] **A5.1 [anurag] Remaining journey states.** REMIND_RESCHEDULE: a reminder the night before with prep instructions. QUEUE_VISIT_DAY: token updates. FOLLOW_UP: visit notes become medicine reminders in Kannada through the WhatsApp simulator.
 - [ ] **B5.1 [both] Rehearse `docs/DEMO_SCRIPT.md` end-to-end** three times, then record a backup video.
 - [ ] **B5.2 [both] Release check.** On a fresh clone: `docker compose up --build` with no `.env` → `localhost:3000` works. Make the repo public and add README screenshots.
