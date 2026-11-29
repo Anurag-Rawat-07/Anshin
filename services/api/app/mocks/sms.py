@@ -13,18 +13,24 @@ from ..deps import get_redis
 
 router = APIRouter(prefix="/mock/sms", tags=["mock: SMS"])
 KEY = "anshin:mock:sms"
+REF_KEY = "anshin:mock:sms:ref:"
+REF_TTL_S = 86400
 
 
 class Sms(BaseModel):
     to: str
     body: str
     sender: str = "ANSHIN"
+    #: the sender's reference (the outbox row id). A repeat with the same ref returns the
+    #: first message instead of sending a second SMS.
+    ref: str | None = None
 
 
 @router.post("/send")
 async def send(req: Sms) -> dict:
     """Send an SMS (the WhatsApp fallback). Stored, never delivered; only the last 4 digits
-    of the number are kept."""
+    of the number are kept. A repeated `ref` is not sent again (`duplicate: true`)."""
+    r = get_redis()
     item = {
         "message_id": f"sms_{secrets.token_hex(4)}",
         "ts": time.time(),
@@ -32,9 +38,13 @@ async def send(req: Sms) -> dict:
         "body": req.body,
         "sender": req.sender,
         "status": "sent",
+        "ref": req.ref,
     }
-    await get_redis().lpush(KEY, json.dumps(item))
-    await get_redis().ltrim(KEY, 0, 99)
+    if req.ref and not await r.set(REF_KEY + req.ref, json.dumps(item), nx=True, ex=REF_TTL_S):
+        first = await r.get(REF_KEY + req.ref)
+        return (json.loads(first) if first else item) | {"duplicate": True}
+    await r.lpush(KEY, json.dumps(item))
+    await r.ltrim(KEY, 0, 99)
     return item
 
 

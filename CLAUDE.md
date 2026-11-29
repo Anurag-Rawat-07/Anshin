@@ -45,6 +45,7 @@ make stt-eval                      # STT CER/WER + time per clip (stack up); MOD
 make llm-smoke                     # A0.1: stream a reply + one tool call, or "Key not set: LLM" (stack up)
 make mock-smoke                    # J1.1: curl every /mock endpoint (FHIR, ABHA, queue, billing, SMS, paging) + /docs check
 make migrate-check                 # J1.2: Alembic upgrade/check/downgrade/upgrade on a throwaway DB
+make outbox-smoke                  # J4.2: WhatsApp down -> exactly one SMS fallback; toggle off -> no duplicates
 make chat ARGS="--phone 9845045567 --lang kn"   # terminal WhatsApp simulator (same endpoint) + live tool/state events
 make engine-e2e E2E_LANG=kn          # tools on real mocks + scripted WhatsApp booking with the real LLM (throwaway DB)
 docker compose config -q           # validate compose

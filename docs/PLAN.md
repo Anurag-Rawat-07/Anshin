@@ -75,14 +75,14 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
 - [ ] **A4.2 [anurag] LLM failure.** No first words within 1.2 s → holding line → one retry → create a callback.
 - [ ] **A4.3 [anurag] Booking failure.** Fails twice → keep the details, create a callback and never confirm ("The front desk will call you back within the hour").
 - [ ] **A4.4 [anurag] Classifier failure.** Classifier down → keyword rules alone, with a lower bar to escalate.
-- [ ] **J4.2 [jiten] Outbox dispatcher + SMS fallback.** An undelivered WhatsApp message is resent by SMS (mock), with no duplicates. The dashboard shows an "SMS fallback" badge.
-- [ ] **J4.3 [jiten] Callback tickets list** on the dashboard.
+- [x] **J4.2 [jiten] Outbox dispatcher + SMS fallback.** An undelivered WhatsApp message is resent by SMS (mock), with no duplicates. The dashboard shows an "SMS fallback" badge.
+- [x] **J4.3 [jiten] Callback tickets list** on the dashboard.
 
 🎯 **Milestone M4:** Each of the 5 toggles is shown live with the expected caller-facing behaviour.
 
 ## Phase 5: Demo polish
 
-- [ ] **J5.1 [jiten] Patient mobile view.** Token ("Now serving 9 · 5 ahead · Leave home by 9:50"), my medicines, reschedule and call staff, in kn/hi/en.
+- [x] **J5.1 [jiten] Patient mobile view.** Token ("Now serving 9 · 5 ahead · Leave home by 9:50"), my medicines, reschedule and call staff, in kn/hi/en.
 - [ ] **A5.1 [anurag] Remaining journey states.** REMIND_RESCHEDULE: a reminder the night before with prep instructions. QUEUE_VISIT_DAY: token updates. FOLLOW_UP: visit notes become medicine reminders in Kannada through the WhatsApp simulator.
 - [ ] **B5.1 [both] Rehearse `docs/DEMO_SCRIPT.md` end-to-end** three times, then record a backup video.
 - [ ] **B5.2 [both] Release check.** On a fresh clone: `docker compose up --build` with no `.env` → `localhost:3000` works. Make the repo public and add README screenshots.

@@ -1,3 +1,5 @@
-# Shell scripts run inside Linux containers; CRLF breaks them ("set: Illegal option -").
-# Force LF on checkout even when core.autocrlf=true (Windows).
+# Every text file is LF, in the repo and in the working tree, even when core.autocrlf=true
+# (Windows). Prettier, ruff and the Linux containers all expect LF; CRLF made
+# `make lint` fail on Windows checkouts and broke shell scripts ("set: Illegal option -").
+* text=auto eol=lf
 *.sh text eol=lf

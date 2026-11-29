@@ -1,12 +1,17 @@
 import type {
+  CallbackTicket,
   CallDetail,
   CallSummary,
   ChaosResponse,
   DevReplayResponse,
   Escalation,
+  Lang,
   LatencyResponse,
   LivekitTokenResponse,
+  OutboxItem,
   PatientHome,
+  PatientSlots,
+  RescheduleResponse,
   ResolveMode,
   SimMessage,
   StaffJoinResponse,
@@ -57,6 +62,8 @@ export const api = {
       resume,
     }),
   latency: () => req<LatencyResponse>("/api/dashboard/latency"),
+  callbacks: () => req<CallbackTicket[]>("/api/dashboard/callbacks"),
+  outbox: (limit = 20) => req<OutboxItem[]>(`/api/dashboard/outbox?limit=${limit}`),
   reveal: (patient_id: string, field: "name" | "phone" | "dob" | "abha_number") =>
     post<{ value: string | null; logged: boolean }>("/api/audit/reveal", { patient_id, field }),
   chaos: () => req<ChaosResponse>("/api/chaos"),
@@ -75,8 +82,13 @@ export const api = {
       body,
     }),
   patientHome: (pid: string) => req<PatientHome>(`/api/patient/${pid}/home`),
-  callStaff: (pid: string) =>
-    post<{ ticket_id: string; within_minutes: number }>(`/api/patient/${pid}/call-staff`, {}),
+  patientSlots: (pid: string) => req<PatientSlots>(`/api/patient/${pid}/slots`),
+  reschedule: (pid: string, appointment_id: string, slot_id: string, lang: Lang) =>
+    post<RescheduleResponse>(`/api/patient/${pid}/reschedule`, { appointment_id, slot_id, lang }),
+  callStaff: (pid: string, lang?: Lang) =>
+    post<{ ticket_id: string; within_minutes: number }>(`/api/patient/${pid}/call-staff`, {
+      lang,
+    }),
   requestOtp: (phone: string) =>
     post<{ otp_id: string; demo_code: string; expires_in_s: number }>("/api/otp/request", {
       phone,

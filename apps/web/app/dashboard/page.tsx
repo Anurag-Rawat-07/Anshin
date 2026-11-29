@@ -1,14 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, PhoneCall, PhoneIncoming, Stethoscope, Timer } from "lucide-react";
+import { CallbackList } from "@/components/CallbackList";
 import { KeyNotSetBanner } from "@/components/KeyNotSetBanner";
+import { OutboxList } from "@/components/OutboxList";
 import { UrgencyBadge } from "@/components/UrgencyBadge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
-import type { CallSummary, LiveEvent, Stats } from "@/lib/types";
+import {
+  isEvent,
+  type CallbackTicket,
+  type CallSummary,
+  type EventType,
+  type LiveEvent,
+  type OutboxItem,
+  type Stats,
+} from "@/lib/types";
 import { LANG_LABEL, clock, duration, stateLabel, timeAgo } from "@/lib/utils";
 import { useLiveEvents } from "@/lib/ws";
 
@@ -18,6 +28,20 @@ const OUTCOME_VARIANT: Record<string, "success" | "destructive" | "warning" | "m
   escalated: "destructive",
   callback: "warning",
 };
+
+// Events after which stats, calls, callbacks and messages may have changed. A callback
+// ticket has no event of its own: it is opened inside a tool call or a turn, so the
+// turn's reply (voice or WhatsApp) is the signal.
+const RELOAD_ON = new Set<EventType>([
+  "call.started",
+  "call.ended",
+  "escalation.created",
+  "tool.result",
+  "turn.reply",
+  "whatsapp.message",
+  "outbox.sent",
+]);
+const RELOAD_DEBOUNCE_MS = 400;
 
 function StatCard({
   icon: Icon,
@@ -75,6 +99,9 @@ function eventLine(e: LiveEvent): string {
 export default function DashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [calls, setCalls] = useState<CallSummary[]>([]);
+  const [callbacks, setCallbacks] = useState<CallbackTicket[]>([]);
+  const [outbox, setOutbox] = useState<OutboxItem[]>([]);
+  const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(() => {
     api
@@ -85,11 +112,28 @@ export default function DashboardPage() {
       .calls()
       .then(setCalls)
       .catch(() => {});
+    api
+      .callbacks()
+      .then(setCallbacks)
+      .catch(() => {});
+    api
+      .outbox()
+      .then(setOutbox)
+      .catch(() => {});
   }, []);
   useEffect(load, [load]);
+  useEffect(
+    () => () => {
+      if (reloadTimer.current) clearTimeout(reloadTimer.current);
+    },
+    [],
+  );
 
   const { events, connected } = useLiveEvents((e) => {
-    if (["call.started", "call.ended", "escalation.created"].includes(e.type) && !e.replay) load();
+    if (e.replay || !RELOAD_ON.has(e.type)) return;
+    // A WhatsApp turn sends several events at once: reload once after the burst.
+    if (reloadTimer.current) clearTimeout(reloadTimer.current);
+    reloadTimer.current = setTimeout(load, RELOAD_DEBOUNCE_MS);
   });
 
   const live = useMemo(() => calls.filter((c) => c.status === "live"), [calls]);
@@ -180,6 +224,11 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
+          <div className="grid gap-6 md:grid-cols-2">
+            <CallbackList items={callbacks} />
+            <OutboxList items={outbox} />
+          </div>
+
           <Card>
             <CardHeader>
               <CardTitle>Recent calls</CardTitle>
@@ -267,6 +316,9 @@ export default function DashboardPage() {
                 >
                   <div className="mb-0.5 flex items-center gap-2 text-[11px] text-muted-foreground">
                     <span className="font-mono">{e.type}</span>
+                    {isEvent(e, "outbox.sent") && e.payload.fallback_of && (
+                      <Badge variant="warning">SMS fallback</Badge>
+                    )}
                     <span className="ml-auto">{clock(e.ts)}</span>
                   </div>
                   <p className="line-clamp-3">{eventLine(e)}</p>

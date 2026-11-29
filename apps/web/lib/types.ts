@@ -233,6 +233,42 @@ export type OutboxTemplate =
   | "callback_created"
   | "seed";
 
+export type OutboxStatus = "pending" | "sent" | "delivered" | "failed";
+
+/** GET /api/dashboard/outbox: an update sent to a patient (J4.2). */
+export interface OutboxItem {
+  id: string;
+  journey_id: string | null;
+  channel: "whatsapp" | "sms";
+  template: OutboxTemplate | string;
+  status: OutboxStatus;
+  /** Set on an SMS that replaced an undelivered WhatsApp message (the "SMS fallback"). */
+  fallback_of: string | null;
+  attempts: number;
+  last_error: string | null;
+  patient_masked: string;
+  created_at: string;
+  sent_at: string | null;
+}
+
+/** GET /api/dashboard/callbacks: the front desk's callback list (J4.3). */
+export interface CallbackTicket {
+  id: string;
+  journey_id: string | null;
+  call_id: string | null;
+  /** null when the caller was never identified (no journey) */
+  patient_id: string | null;
+  patient_masked: string | null;
+  phone_masked: string | null;
+  /** language to call back in: the journey's, else the patient's preferred one */
+  lang: Lang | null;
+  reason: string;
+  details: string;
+  status: string;
+  due_at: string | null;
+  created_at: string;
+}
+
 export interface WhatsAppThread {
   patient_id: string;
   name_masked: string;
@@ -252,8 +288,30 @@ export interface PatientHome {
     doctor: string | null;
     department: string | null;
   } | null;
+  /** Visit day only. */
   queue: { token: number; now_serving: number; ahead: number; leave_by: string } | null;
+  /** `times`: morning | afternoon | evening | night */
   medicines: { name: string; instructions: string; times: string[] }[];
+  /** The journey state allows the reschedule tool (the guard still decides). */
+  can_reschedule: boolean;
+  /** The journey is ESCALATED: changes wait for staff. */
+  paused: boolean;
+}
+
+/** GET /api/patient/{patient_id}/slots */
+export interface PatientSlots {
+  appointment_id: string;
+  slots: { id: string; start: string }[];
+}
+
+export type RescheduleError = "paused" | "not_now" | "slot_taken" | "callback" | "unavailable";
+
+/** POST /api/patient/{patient_id}/reschedule */
+export interface RescheduleResponse {
+  ok: boolean;
+  error: RescheduleError | null;
+  appointment: PatientHome["appointment"];
+  confirmation_queued: boolean;
 }
 
 /** POST /api/livekit/token */

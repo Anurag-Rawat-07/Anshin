@@ -17,6 +17,7 @@ from ..db.models import (
     Journey,
     JourneyEvent,
     MockAppointment,
+    Outbox,
     Patient,
     TurnTiming,
 )
@@ -306,11 +307,18 @@ async def accept_escalation(
 
 @router.get("/callbacks")
 async def callbacks(db: AsyncSession = Depends(get_session)) -> list[dict]:
+    """The front desk's work list (J4.3): open tickets first, the soonest due on top."""
     rows = (
-        await db.scalars(
-            select(CallbackTicket)
+        await db.execute(
+            select(CallbackTicket, Journey, Patient)
+            .join(Journey, CallbackTicket.journey_id == Journey.id, isouter=True)
+            .join(Patient, Journey.patient_id == Patient.id, isouter=True)
             .where(CallbackTicket.hospital_id == HOSPITAL_ID)
-            .order_by(CallbackTicket.created_at.desc())
+            .order_by(
+                CallbackTicket.status != "open",
+                CallbackTicket.due_at.asc().nulls_last(),
+                CallbackTicket.created_at.desc(),
+            )
         )
     ).all()
     return [
@@ -318,13 +326,48 @@ async def callbacks(db: AsyncSession = Depends(get_session)) -> list[dict]:
             "id": c.id,
             "journey_id": c.journey_id,
             "call_id": c.call_id,
+            "patient_id": p.id if p else None,
+            "patient_masked": mask_name(p.name) if p else None,
+            "phone_masked": mask_phone(p.phone) if p else None,
+            "lang": (j.lang if j else None) or (p.preferred_lang if p else None),
             "reason": c.reason,
             "details": c.details,
             "status": c.status,
             "due_at": c.due_at,
             "created_at": c.created_at,
         }
-        for c in rows
+        for c, j, p in rows
+    ]
+
+
+@router.get("/outbox")
+async def outbox(limit: int = 20, db: AsyncSession = Depends(get_session)) -> list[dict]:
+    """Recent updates sent to patients (J4.2). An SMS row with ``fallback_of`` replaced a
+    WhatsApp message that was not delivered."""
+    rows = (
+        await db.execute(
+            select(Outbox, Patient)
+            .join(Patient, Outbox.patient_id == Patient.id, isouter=True)
+            .where(Outbox.hospital_id == HOSPITAL_ID)
+            .order_by(Outbox.created_at.desc())
+            .limit(max(1, min(limit, 100)))
+        )
+    ).all()
+    return [
+        {
+            "id": o.id,
+            "journey_id": o.journey_id,
+            "channel": o.channel,
+            "template": o.template,
+            "status": o.status,
+            "fallback_of": o.fallback_of,
+            "attempts": o.attempts,
+            "last_error": o.last_error,
+            "patient_masked": mask_name(p.name if p else None),
+            "created_at": o.created_at,
+            "sent_at": o.sent_at,
+        }
+        for o, p in rows
     ]
 
 

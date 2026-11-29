@@ -21,7 +21,7 @@ Then open **http://localhost:3000**. The dashboard loads with seeded demo journe
 | http://localhost:3000 | Staff dashboard (redirects to `/dashboard`) |
 | http://localhost:3000/call | "Call the hospital": browser WebRTC call + on-screen keypad |
 | http://localhost:3000/whatsapp | Simulated WhatsApp inbox |
-| http://localhost:3000/patient | Patient mobile view (token, medicines, call staff) |
+| http://localhost:3000/patient | Patient mobile app (token, visit, medicines, reschedule, call me back; kn/hi/en). Works with no API key |
 | http://localhost:3000/dev | Failure toggles + key status |
 | http://localhost:8000/docs | API + every mock (`/mock/fhir`, `/mock/abha`, ...) |
 | http://localhost:8000/status | Keys set / not set, service health |

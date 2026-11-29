@@ -41,7 +41,8 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | POST | `/escalations/{id}/accept` | body `{staff}` → `Escalation` (writes `audit_log`) |
 | POST | `/escalations/{id}/join` | body `{staff}` → `StaffJoinResponse` `{token, room, identity: "staff-…", url: null}` for the live call's LiveKit room; marks the escalation accepted, writes `audit_log`. 409 if the call has ended. The agent stops speaking and stays silent once a `staff-` participant joins |
 | POST | `/escalations/{id}/resolve` | body `{staff, resume: "previous"\|"close", note?}` → `Escalation & {result}`. Status `closed`. `previous`: the journey leaves `ESCALATED` (actor `staff`) to the state it was escalated from, urgency back to `LOW`; `close`: the journey ends (`is_active=false`), the next contact starts a new one. Publishes `journey.state_changed` / `urgency.changed`, writes `audit_log` |
-| GET | `/callbacks` | `CallbackTicket[]` |
+| GET | `/callbacks` | `CallbackTicket[]`: `{id, journey_id, call_id, patient_id, patient_masked, phone_masked, lang, reason, details, status, due_at, created_at}`, open first, the soonest `due_at` on top. `patient_*` and `lang` are null when the caller was never identified |
+| GET | `/outbox?limit=20` | `OutboxItem[]`: `{id, journey_id, channel: "whatsapp"\|"sms", template, status: "pending"\|"sent"\|"delivered"\|"failed", fallback_of, attempts, last_error, patient_masked, created_at, sent_at}`, newest first. An SMS with `fallback_of` replaced the WhatsApp row it names (the dashboard's "SMS fallback" badge) |
 | GET | `/latency?limit=200` | `{target_ms, budget_ms, p50_ms, p95_ms, within_budget_pct, turns: StageTimings[]}` |
 
 `CallDetail.transcript[]`: `{seq, ts, speaker: "caller"|"agent", text, translation_en?, interrupted, sources[]}`
@@ -62,8 +63,10 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | GET | `/api/whatsapp/threads/{patient_id}` | `SimMessage[]`: `{id, channel: "whatsapp"\|"sms", direction: "in"\|"out", body, status, created_at, template}`. `template` is the outbox template (`booking_confirmed`, `prep_instructions`, `token_update`, `reschedule_link`, `callback_created`, `seed`) for delivered updates, `null` for chat replies; the simulator renders it as a card |
 | POST | `/api/whatsapp/threads/{patient_id}/messages` | body `{body, lang?}` → `{inbound, reply}`; runs `orchestrator.handle_turn`. `lang` (`kn`\|`hi`\|`en`) defaults to the patient's preferred language. `make chat` uses this endpoint from the terminal |
 | GET/POST | `/webhooks/whatsapp` | real Meta Cloud API (TODO(jiten)) |
-| GET | `/api/patient/{patient_id}/home` | `{patient, journey, appointment, queue: {token, now_serving, ahead, leave_by}, medicines}` |
-| POST | `/api/patient/{patient_id}/call-staff` | `{ticket_id, within_minutes}` |
+| GET | `/api/patient/{patient_id}/home` | `{patient, journey, appointment, queue: {token, now_serving, ahead, leave_by}, medicines, can_reschedule, paused}`. `appointment` is the next booked one (rest of today counts); `queue` only on the visit day; `can_reschedule` = the journey state allows the `reschedule` tool; `paused` = the journey is `ESCALATED` |
+| GET | `/api/patient/{patient_id}/slots` | `{appointment_id, slots: [{id, start}]}`: free slots with the same doctor for the next 7 days (FHIR mock), soonest first. 404 without an upcoming appointment, 503 if FHIR is down |
+| POST | `/api/patient/{patient_id}/reschedule` | body `{appointment_id, slot_id, lang?}` → `{ok, error, appointment, confirmation_queued}`. Runs the engine's `reschedule` tool through the guards, then `send_confirmation` (`booking_confirmed`, outbox). `error` ∈ `paused` (escalated), `not_now` (state does not allow it), `slot_taken`, `callback` (booking failed twice: callback ticket opened, never confirm), `unavailable` |
+| POST | `/api/patient/{patient_id}/call-staff` | body `{lang?}` (optional) → `{ticket_id, within_minutes}`. The engine's `create_callback` tool |
 | POST | `/api/otp/request` | body `{phone, purpose}` → `{otp_id, demo_code, expires_in_s}` (demo shows the code) |
 | POST | `/api/otp/verify` | body `{otp_id, code}` → `{verified}` |
 | POST | `/api/dev/replay` | dev only. Body `{speed?}` (default 4) → `{started, events, duration_s}`. Re-broadcasts the seeded `demo_journeys.json` events on `/ws/dashboard` with fresh `ts` and no `seq`; nothing is stored |
@@ -71,6 +74,8 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | PUT | `/api/chaos/{flag}` | body `{enabled}`; flags: `stt`, `llm`, `booking`, `whatsapp`, `safety_classifier` |
 | POST | `/api/audit/reveal` | body `{patient_id, field: "name"\|"phone"\|"dob"\|"abha_number", staff, reason}` → `{value, logged: true}` |
 | GET | `/api/audit` | recent audit rows |
+
+Patient app (demo): the patient picked on screen counts as signed in (verified). Its actions are tool proposals from the caller on channel `app`; `tool.proposed`, `tool.result` and `journey.state_changed` are published like any channel's.
 
 Mocks are documented in `/docs` under `/mock/*`.
 
@@ -111,7 +116,7 @@ Server → client only. Every message uses this envelope:
 | `escalation.created` | `{"escalation_id": "esc_lakshmi", "urgency": "HIGH", "target": "duty_nurse", "summary": "64 F, Kannada. Chest pain since morning..."}` |
 | `stage.timing` | `{"turn": 3, "end_of_turn_ms": 220, "transcript_ms": 280, "safety_ms": 25, "llm_first_sentence_ms": 610, "filter_first_audio_ms": 150, "total_ms": 1285, "budget_ms": 1500}` |
 | `whatsapp.message` | `{"direction": "out", "thread": "••••5567", "body": "✅ ...", "status": "delivered"}` |
-| `outbox.sent` | `{"outbox_id": "obx_2", "channel": "sms", "status": "sent", "fallback_of": "obx_1"}` |
+| `outbox.sent` | `{"outbox_id": "obx_2", "channel": "sms", "status": "sent", "fallback_of": "obx_1"}`. A WhatsApp row that is not delivered (failure toggle `whatsapp`) publishes `status: "failed"` and is never retried on WhatsApp; its one SMS row (`fallback_of` = that row) follows within about a second |
 
 Enums:
 

@@ -27,7 +27,7 @@ export function AppHeader() {
           <span className="font-semibold tracking-tight">Anshin</span>
           <span className="hidden text-xs text-muted-foreground sm:inline">Front desk</span>
         </Link>
-        <nav className="flex flex-wrap gap-1 text-sm">
+        <nav className="order-last -mx-1 flex w-full gap-1 overflow-x-auto text-sm sm:order-none sm:mx-0 sm:w-auto sm:flex-wrap">
           {NAV.map((n) => {
             const active =
               n.href === "/dashboard"
@@ -38,7 +38,7 @@ export function AppHeader() {
                 key={n.href}
                 href={n.href}
                 className={cn(
-                  "rounded-md px-2.5 py-1.5 transition-colors",
+                  "shrink-0 whitespace-nowrap rounded-md px-2.5 py-1.5 transition-colors",
                   active
                     ? "bg-muted font-medium text-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -49,7 +49,7 @@ export function AppHeader() {
             );
           })}
         </nav>
-        <div className="ml-auto">
+        <div className="ml-auto sm:order-last">
           <KeyStatusChips />
         </div>
       </div>
