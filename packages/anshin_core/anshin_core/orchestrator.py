@@ -421,6 +421,10 @@ async def _converse(
                     ctx.history.append(LLMMessage(role="assistant", content=filtered.text))
                     await _blocked_ticket(ctx, filtered.reason)
                     return
+                if _is_one_moment(ctx, sentence):
+                    if ctx.turn_holding_said:  # already said this turn: don't repeat it
+                        continue
+                    ctx.turn_holding_said = True
                 yield OrchestratorOutput(kind="sentence", text=sentence)
         await producer
         if buffer.strip():
@@ -453,6 +457,12 @@ async def _converse(
             async for out in _after_tool(ctx, proposal, result):
                 yield out
     log.warning("turn hit %d tool rounds", MAX_TOOL_ROUNDS)
+
+
+def _is_one_moment(ctx: CallContext, sentence: str) -> bool:
+    """The model sometimes writes the holding line itself before a tool call."""
+    norm = sentence.strip().rstrip(".।!").strip().lower()
+    return norm == load_holding_line("one_moment", ctx.lang).rstrip(".।!").strip().lower()
 
 
 async def _blocked_ticket(ctx: CallContext, reason: str | None) -> None:

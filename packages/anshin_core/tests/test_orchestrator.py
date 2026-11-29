@@ -455,3 +455,26 @@ async def test_one_moment_is_said_once_per_turn_across_tool_rounds():
     llm = SlowLLM([[call("hospital_info", question="Sunday?")], say("Sorry, I don't know that.")])
     _, _, outs = await turn(ctx, "Are you open on Sunday?", llm, settings=s)
     assert [o.text for o in outs if o.kind == "holding_line"] == ["One moment please."]
+
+
+async def test_model_saying_one_moment_is_not_repeated():
+    import asyncio
+
+    class SlowLLM(ScriptedLLM):
+        async def stream(self, messages, tools=(), **kw):
+            await asyncio.sleep(0.05)
+            async for c in super().stream(messages, tools, **kw):
+                yield c
+
+    h, store = FakeHospital(), demo_store()
+    ctx = _persisted_lakshmi(h, store, lang="en", channel=Channel.VOICE)
+    s = Settings(llm_first_token_timeout_ms=10, llm_hard_timeout_ms=2000)
+    llm = SlowLLM(
+        [
+            say("One moment please. ") + [call("hospital_info", question="open?")],
+            say("We are open Monday to Saturday."),
+        ]
+    )
+    reply, _, outs = await turn(ctx, "When are you open?", llm, settings=s)
+    spoken = [o.text.strip() for o in outs if o.kind in ("holding_line", "sentence")]
+    assert spoken.count("One moment please.") == 1

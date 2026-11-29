@@ -169,7 +169,9 @@ async def main() -> None:
         sent = time.monotonic()
         await c.speak(pcm(clip))
         await c.silence(1.0)  # end of turn for the VAD
-        if barge_in and i + 1 < len(clips):
+        # BARGE_IN_LAST: only the last clip is spoken over the agent's reply
+        barge_here = i + 1 < len(clips) and (not os.getenv("BARGE_IN_LAST") or i + 2 == len(clips))
+        if barge_in and barge_here:
             while c.agent_first_voice is None and time.monotonic() - sent < wait_s:
                 await c.silence(0.1)
             await c.silence(float(barge_in))
@@ -185,8 +187,16 @@ async def main() -> None:
 
 async def staff_joins(c: Caller) -> None:
     """J3.1: a nurse joins through /join; after that the agent must stay silent."""
-    queue = httpx.get(f"{API}/api/dashboard/nurse-queue", timeout=10).json()
-    esc = next((e for e in queue if e["call_id"] == c.room_name), None)
+    esc = None
+    for _ in range(30):  # the escalation appears once STT + safety have run
+        queue = httpx.get(f"{API}/api/dashboard/nurse-queue", timeout=10).json()
+        esc = next((e for e in queue if e["call_id"] == c.room_name), None)
+        if esc:
+            break
+        await c.silence(1.0)
+    if esc:
+        s = esc["summary"]
+        c.log(f"nurse queue: {s.get('patient_label')} | {s.get('reason')}")
     if esc is None:
         c.log("no escalation for this call, so no staff join")
         return
