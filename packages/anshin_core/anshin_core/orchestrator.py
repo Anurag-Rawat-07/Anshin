@@ -7,7 +7,7 @@ Per turn (rule 1 propose / rule 2 decide / rule 3 confirm):
   1. safety (text channels; voice runs it beside STT in the agent): keyword rules ->
      urgency never goes down. HIGH -> ESCALATED, nurse handoff, no LLM reply.
   2. messages: system prompt (rules + language + state + caller facts) + history.
-  3. LLM streams. Voice: no first token in 1.2 s -> holding line, one retry, then callback.
+  3. LLM streams. Voice: no first token in 3 s (LLM_FIRST_TOKEN_TIMEOUT_MS) -> holding line, one retry, then callback.
   4. tool proposals -> tools.run_tool (state + guards). Reasons go back to the LLM.
      Successful results -> journey.apply_tool_result (state advances, saved with
      optimistic locking). verify_caller binds the patient's real journey.

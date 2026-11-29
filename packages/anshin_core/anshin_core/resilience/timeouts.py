@@ -26,7 +26,7 @@ async def with_timeout(aw: Awaitable[T], ms: int, stage: str) -> T:
 async def first_item_within(it: AsyncIterator[T], ms: int, stage: str) -> AsyncIterator[T]:
     """Re-yield ``it`` but raise StageTimeout if the *first* item is later than ``ms``.
 
-    Used for "LLM: no first token within 1.2 s".
+    Used for "LLM: no first token within LLM_FIRST_TOKEN_TIMEOUT_MS (3 s)".
     """
     try:
         first = await asyncio.wait_for(it.__anext__(), timeout=ms / 1000)

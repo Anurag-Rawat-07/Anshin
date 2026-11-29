@@ -3,7 +3,7 @@
 | Service           | Detected by             | What Anshin does                         |
 |-------------------|-------------------------|------------------------------------------|
 | Speech to text    | no transcript in 800 ms | fallback STT provider, then keypad       |
-| LLM               | no first token in 1.2 s | holding line, one retry, then callback   |
+| LLM               | no first token in 3 s   | holding line, one retry, then callback   |
 | Booking (FHIR)    | fails twice in a row    | keep details, callback, NEVER confirm    |
 | WhatsApp          | not delivered           | same update by SMS (mock)                |
 | Safety classifier | down or too slow        | keyword rules alone, lower bar           |
