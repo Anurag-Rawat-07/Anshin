@@ -465,6 +465,7 @@ async def handle_turn(
     so text channels can show it and nothing crashes (safety still runs).
     """
     s = settings or get_settings()
+    ctx.turn_sources = []
     ctx.history.append(LLMMessage(role="user", content=turn.text))
     if run_safety:
         handed_off = False

@@ -153,7 +153,7 @@ async def test_escalated_journey_pauses_booking():
     assert ctx.journey.journey_id == "jrn_lakshmi" and ctx.journey.state is S.ESCALATED
     book = next(e for e in events if e.type == "tool.result" and e.payload["tool"] == "book_slot")
     assert not book.payload["ok"] and "paused" in book.payload["reason"]
-    assert not h.appointments and llm.calls[1]["tools"] == ["create_callback"]
+    assert not h.appointments and llm.calls[1]["tools"] == ["create_callback", "hospital_info"]
 
 
 async def test_chest_pain_escalates_without_asking_the_llm():

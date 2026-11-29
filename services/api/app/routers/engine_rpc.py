@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from anshin_core.models import Event
+from anshin_core.rag.retrieve import DocsNotReady
 from anshin_core.store_http import METHODS, decode_args, encode
 from fastapi import APIRouter, Body, HTTPException
 from sqlalchemy.exc import IntegrityError
@@ -45,6 +46,8 @@ async def call(method: str, args: dict[str, Any] = Body(default_factory=dict)) -
         result = await getattr(_store, method)(**decode_args(method, args))
     except TypeError as exc:
         raise HTTPException(400, f"bad arguments for {method}: {exc}") from exc
+    except DocsNotReady as exc:
+        raise HTTPException(503, str(exc)) from exc
     except IntegrityError as exc:
         # e.g. an escalation for a journey that does not exist
         raise HTTPException(404, f"{method}: {exc.orig}") from exc

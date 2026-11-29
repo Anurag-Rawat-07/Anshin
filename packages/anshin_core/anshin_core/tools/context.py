@@ -43,6 +43,8 @@ class CallContext:
     patient_id: str | None = None
     idempotency: IdempotencyStore = field(default_factory=InMemoryIdempotencyStore)
     slot_is_free: SlotFreeLookup | None = None
+    #: approved documents used in the current turn (turn.reply ``sources``)
+    turn_sources: list[str] = field(default_factory=list)
     #: safety classifier (default: the safety service); tests inject a fake
     classify: Any = None
     #: consecutive FHIR booking failures in this call (2 -> callback, never confirm)

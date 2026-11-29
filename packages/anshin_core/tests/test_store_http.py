@@ -80,3 +80,20 @@ async def test_journey_history_round_trip():
     store = HttpEngineStore("http://api", client=client_for(mem))
     [line] = await store.journey_history(snap.journey_id)
     assert line.text == "hi" and isinstance(line.ts, datetime)
+
+
+async def test_search_docs_round_trip_and_not_ready():
+    from anshin_core.rag.retrieve import DocsNotReady
+
+    mem = demo_store()
+    mem.docs = [("kn/opd_timings", "kn", "Opd", "Sunday emergency only")]
+    store = HttpEngineStore("http://api", client=client_for(mem))
+    [p] = await store.search_docs("hsp_blr_demo", "open on Sunday?", "kn")
+    assert p.doc_id == "kn/opd_timings" and p.score >= 0.8
+
+    def loading(req):
+        return httpx.Response(503, json={"detail": "approved documents are loading"})
+
+    client = httpx.AsyncClient(base_url="http://api", transport=httpx.MockTransport(loading))
+    with pytest.raises(DocsNotReady):
+        await HttpEngineStore("http://api", client=client).search_docs("h", "q", "kn")

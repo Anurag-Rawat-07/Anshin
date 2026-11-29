@@ -12,7 +12,7 @@ from __future__ import annotations
 from .states import JourneyState as S
 
 # Tools that are always available, whatever the state (the safety net).
-ALWAYS_ALLOWED: frozenset[str] = frozenset({"escalate", "create_callback"})
+ALWAYS_ALLOWED: frozenset[str] = frozenset({"escalate", "create_callback", "hospital_info"})
 
 ALLOWED_TOOLS: dict[S, frozenset[str]] = {
     S.VERIFY_CALLER: frozenset({"verify_caller", "lookup_patient"}) | ALWAYS_ALLOWED,
@@ -23,8 +23,8 @@ ALLOWED_TOOLS: dict[S, frozenset[str]] = {
     | ALWAYS_ALLOWED,
     S.QUEUE_VISIT_DAY: frozenset({"queue_status", "send_confirmation"}) | ALWAYS_ALLOWED,
     S.FOLLOW_UP: frozenset({"send_confirmation", "check_slots"}) | ALWAYS_ALLOWED,
-    # Bookings are paused once escalated; only a callback ticket can be opened.
-    S.ESCALATED: frozenset({"create_callback"}),
+    # Bookings are paused once escalated; a callback ticket or a document lookup only.
+    S.ESCALATED: frozenset({"create_callback", "hospital_info"}),
 }
 
 TRANSITIONS: dict[S, frozenset[S]] = {

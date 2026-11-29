@@ -12,6 +12,7 @@ from anshin_core.speech.health import speech_status
 from fastapi import APIRouter
 from sqlalchemy import text
 
+from .. import rag
 from ..db.session import engine
 from ..deps import get_redis, settings
 
@@ -76,6 +77,7 @@ async def status() -> dict:
             "livekit": await _check_http(livekit_http),
             "speech": await speech_status(),
             "agent": await _agent(),
+            "rag": dict(rag.STATE),
         },
         "chaos": flags,
         "llm": {"provider": settings.llm_provider, "model": settings.llm_model},

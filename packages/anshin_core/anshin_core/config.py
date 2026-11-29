@@ -68,7 +68,10 @@ class Settings(BaseSettings):
     slow_tool_holding_line_ms: int = 700
     safety_timeout_ms: int = 150
     fhir_timeout_ms: int = 2000
-    engine_store_timeout_ms: int = 3000  # agent -> api /internal/engine (A2.2)
+    engine_store_timeout_ms: int = 3000
+    # RAG (A3.4): local embeddings, cosine similarity cut-off for an approved passage
+    embed_cache_dir: str = "/models/embed"
+    rag_min_score: float = 0.80  # agent -> api /internal/engine (A2.2)
     booking_max_failures: int = 2
 
     # --- Latency budget ---

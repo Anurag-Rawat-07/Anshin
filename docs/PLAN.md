@@ -62,7 +62,7 @@ Tasks are numbered: `A` for Anurag, `J` for Jiten, `B` for both. "Needs" lists t
 - [ ] **A3.2 [anurag] Safety service.** An IndicBERT classifier with a small head trained on about 300 labelled seed sentences across the 3 languages. emotion2vec sits behind `ENABLE_EMOTION2VEC`.
   Done when: `/classify` returns an urgency level, and reports "unavailable" if there are no weights.
 - [x] **A3.3 [anurag] Urgency scorer and actions.** Urgency takes the highest signal and never goes down. Medium means a slower, calmer voice and an offer of a person. High means cut speech mid-sentence, pause bookings (`book_slot` shows "paused: escalated") and create an escalation with a summary.
-- [ ] **A3.4 [anurag] Output filter + RAG.** Ingest the approved docs into pgvector and block diagnoses and doses. If there's no source: "I don't know, a person will call you" and a ticket is opened.
+- [x] **A3.4 [anurag] Output filter + RAG.** Ingest the approved docs into pgvector and block diagnoses and doses. If there's no source: "I don't know, a person will call you" and a ticket is opened.
 - [ ] **J3.1 [jiten] Nurse queue page.** Escalations show the summary, reason, urgency and transcript. **Join call** puts the nurse into the LiveKit room, and the escalation can be marked resolved.
 - [ ] **J3.2 [jiten] Alerts.** Urgency badges, plus a toast and sound on the dashboard when an escalation arrives.
 

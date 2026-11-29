@@ -506,7 +506,12 @@ class CallPipeline:
         await self._data("captions", {"speaker": "agent", "text": text, "final": True})
         await self._event(
             "turn.reply",
-            {"turn": self.turn_index, "text": text, "interrupted": interrupted},
+            {
+                "turn": self.turn_index,
+                "text": text,
+                "interrupted": interrupted,
+                "sources": list(self.ctx_engine.turn_sources),
+            },
             actor="agent",
         )
 

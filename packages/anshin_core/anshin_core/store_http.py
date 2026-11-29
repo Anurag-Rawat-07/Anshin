@@ -16,6 +16,7 @@ import httpx
 
 from .journey.machine import JourneySnapshot
 from .journey.states import JourneyState, Urgency
+from .rag.retrieve import DocsNotReady, Passage
 from .store import FamilyLinkRecord, HistoryLine, IdentityRecord, OutboxRow, PatientRecord
 
 #: every method the RPC endpoint serves (the EngineStore protocol)
@@ -34,12 +35,15 @@ METHODS = (
     "create_escalation",
     "enqueue_outbox",
     "journey_history",
+    "search_docs",
 )
 
 
 # ----------------------------------------------------------------------------- codec
 def encode(value: Any) -> Any:
     """Plain JSON: dataclasses -> dicts, dates -> ISO strings, enums -> their value."""
+    if hasattr(value, "model_dump"):  # pydantic models (Passage, ...)
+        return encode(value.model_dump())
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         return {f.name: encode(getattr(value, f.name)) for f in dataclasses.fields(value)}
     if isinstance(value, Enum):
@@ -110,6 +114,8 @@ def decode_result(method: str, value: Any) -> Any:
         return snapshot(value)
     if method == "enqueue_outbox":
         return value[0], value[1]
+    if method == "search_docs":
+        return [Passage(**p) for p in value]
     if method == "journey_history":
         return [HistoryLine(**(h | {"ts": _datetime(h["ts"])})) for h in value]
     return value
@@ -229,3 +235,20 @@ class HttpEngineStore:
 
     async def journey_history(self, journey_id: str, limit: int = 10) -> list[HistoryLine]:
         return await self._call("journey_history", journey_id=journey_id, limit=limit)
+
+    async def search_docs(
+        self, hospital_id: str, query: str, lang: str, k: int = 2, min_score: float = 0.8
+    ) -> list[Passage]:
+        try:
+            return await self._call(
+                "search_docs",
+                hospital_id=hospital_id,
+                query=query,
+                lang=lang,
+                k=k,
+                min_score=min_score,
+            )
+        except StoreUnavailable as exc:
+            if "503" in str(exc):
+                raise DocsNotReady(str(exc)) from exc
+            raise

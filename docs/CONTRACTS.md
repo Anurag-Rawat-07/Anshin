@@ -22,7 +22,8 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
                           "whisper_model": "small", "whisper_model_kn": "vasista22/whisper-kannada-small",
                           "whisper_fallback_model": "tiny", "whisper_fallback_model_kn": "vasista22/whisper-kannada-tiny",
                           "tts_engine": "mms"},
-               "agent": {"status": "listen_only", "mode": "listen_only", "missing_keys": ["LLM"], "ts": 1764340000.0}},
+               "agent": {"status": "listen_only", "mode": "listen_only", "missing_keys": ["LLM"], "ts": 1764340000.0},
+               "rag": {"status": "ready", "chunks": 24}},
   "chaos": {"stt": false, "llm": false, "booking": false, "whatsapp": false, "safety_classifier": false},
   "llm": {"provider": "gemini", "model": "gemini-3.5-flash-lite"},
   "hospital_id": "hsp_blr_demo"
@@ -117,7 +118,7 @@ Enums:
 - `Channel`: `voice`, `whatsapp`, `app`, `dashboard`, `sms`
 - `Actor`: `caller`, `agent`, `system`, `staff`
 
-`services.speech.status` is separate from `keys`: speech is local and needs no key. `"down"` means the speech container is unreachable. `services.agent.mode` is `ready` (LLM key set), `listen_only` (no LLM key: captions and safety only), or `error`.
+`services.rag.status` is `loading` until the local embedding model (multilingual-e5-small, no key) has downloaded and the approved documents are in pgvector, then `ready` (`down` if that failed; answers then say a person will call back). `services.speech.status` is separate from `keys`: speech is local and needs no key. `"down"` means the speech container is unreachable. `services.agent.mode` is `ready` (LLM key set), `listen_only` (no LLM key: captions and safety only), or `error`.
 
 ## Speech service (internal, `SPEECH_URL=http://speech:8001`)
 

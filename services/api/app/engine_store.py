@@ -12,6 +12,7 @@ from typing import Any
 
 from anshin_core.journey.machine import JourneySnapshot
 from anshin_core.journey.states import JourneyState, Urgency
+from anshin_core.rag.retrieve import Passage
 from anshin_core.store import (
     FamilyLinkRecord,
     HistoryLine,
@@ -275,3 +276,10 @@ class SqlEngineStore:
             if text.strip():
                 out.append(HistoryLine(r.created_at, r.channel, speaker, text.strip(), r.call_id))
         return out
+
+    async def search_docs(
+        self, hospital_id: str, query: str, lang: str, k: int = 2, min_score: float = 0.8
+    ) -> list[Passage]:
+        from .rag import search  # the embedding model lives in the api process
+
+        return await search(hospital_id, query, lang, k=k, min_score=min_score)

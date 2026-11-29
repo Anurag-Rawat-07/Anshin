@@ -57,6 +57,8 @@ export interface StatusResponse {
     livekit: ServiceHealth;
     speech: SpeechStatus;
     agent: { status: string; mode?: string; missing_keys?: string[]; ts?: number };
+    /** approved documents in pgvector (A3.4); the embedding model downloads on first start */
+    rag: { status: "loading" | "ready" | "down"; chunks: number };
   };
   chaos: Record<string, boolean>;
   llm: { provider: string; model: string };

@@ -87,6 +87,8 @@ services:
       - "8000:8000"
     volumes:
       - ./data:/data:ro
+      # RAG embeddings (multilingual-e5-small) download here on first start (A3.4)
+      - embed_models:/models/embed
     depends_on:
       postgres:
         condition: service_healthy
@@ -192,3 +194,4 @@ services:
 volumes:
   pgdata:
   speech_models:
+  embed_models:
