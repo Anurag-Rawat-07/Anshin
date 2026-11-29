@@ -58,15 +58,46 @@ async def _caller_facts(ctx: CallContext) -> list[str]:
             f"Verified in this call. The patient is {who}; {caller}. Call them by first "
             f"name. Their patient_id `{ctx.patient_id}` is for tool calls only: never say it."
         )
+        lines.append(await _appointments_fact(ctx, ctx.patient_id))
     else:
         lines.append("Not verified yet in this call.")
     return lines
+
+
+async def _appointments_fact(ctx: CallContext, patient_id: str) -> str:
+    """Upcoming appointments from FHIR, so rescheduling or a token question works in a new
+    session or on another channel without asking again (ids for tool calls only)."""
+    from ..tools import fhir
+    from ..tools.common import spoken_label
+
+    try:
+        appts = await fhir.upcoming_appointments(ctx, patient_id)
+    except Exception:  # noqa: BLE001 - a fact we can't load is left out, never invented
+        return "Upcoming appointments: could not be loaded right now."
+    if not appts:
+        return "Upcoming appointments: none booked."
+    items = [f"`{a['id']}` {spoken_label(a['start'], 'en')}" for a in appts[:3]]
+    return "Upcoming appointments (appointment_id for tools only): " + "; ".join(items) + "."
 
 
 def _today():
     from ..tools.common import now_ist
 
     return now_ist().date()
+
+
+RELATIVE_DAYS = {0: "today", 1: "tomorrow", 2: "day after tomorrow"}
+
+
+def calendar_line(today, days: int = 8) -> str:
+    """The next days with their dates, written by code so the model never does date
+    arithmetic ("day after tomorrow", "this Friday" -> look the date up here)."""
+    parts = []
+    for i in range(days):
+        d = today + timedelta(days=i)
+        rel = f" ({RELATIVE_DAYS[i]})" if i in RELATIVE_DAYS else ""
+        parts.append(f"{d:%a} {d:%Y-%m-%d}{rel}")
+    return "Calendar (use these dates, never work them out yourself): " + "; ".join(parts) + "."
 
 
 async def build_system_prompt(ctx: CallContext) -> str:
@@ -76,11 +107,10 @@ async def build_system_prompt(ctx: CallContext) -> str:
     if ctx.store is not None:
         hospital = await ctx.store.hospital_name(ctx.hospital_id)
     now = now_ist()
-    tomorrow = now + timedelta(days=1)
     state = ctx.journey.state
     facts = [
-        f"Now: {now:%A %d %B %Y, %H:%M} hospital time (IST). Today is {now:%Y-%m-%d}; "
-        f"tomorrow is {tomorrow:%A} {tomorrow:%Y-%m-%d}.",
+        f"Now: {now:%A %d %B %Y, %H:%M} hospital time (IST).",
+        calendar_line(now.date()),
         CHANNEL_NOTE.get(ctx.channel, CHANNEL_NOTE[Channel.WHATSAPP]),
         *await _caller_facts(ctx),
         f"Journey state: {state.value}. Tools you may use now: "

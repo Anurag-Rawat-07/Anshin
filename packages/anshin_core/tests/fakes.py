@@ -145,6 +145,14 @@ class FakeHospital:
                 "key": key,
             }
             return httpx.Response(201, json=self._appt(self.appointments[aid]))
+        if path.endswith("/Appointment") and m == "GET":
+            rows = [
+                a
+                for a in self.appointments.values()
+                if a["patient"] == q.get("patient", [""])[0].split("/")[-1]
+                and a["status"] == q.get("status", ["booked"])[0]
+            ]
+            return httpx.Response(200, json=self._bundle([self._appt(a) for a in rows]))
         if "/Appointment/" in path:
             a = self.appointments.get(path.rsplit("/", 1)[1])
             if a is None:

@@ -262,3 +262,15 @@ def test_spoken_labels_are_localized():
     tomorrow = datetime.combine(TOMORROW, time(9, 0), IST)
     assert spoken_label(tomorrow, "kn").startswith("ನಾಳೆ, ")
     assert spoken_label(tomorrow, "hi").startswith("कल, ")
+
+
+def test_calendar_line_names_relative_days() -> None:
+    from datetime import date
+
+    from anshin_core.prompts.builder import calendar_line
+
+    line = calendar_line(date(2026, 11, 29))
+    assert "Sun 2026-11-29 (today)" in line
+    assert "Mon 2026-11-30 (tomorrow)" in line
+    assert "Tue 2026-12-01 (day after tomorrow)" in line
+    assert "Fri 2026-12-04" in line

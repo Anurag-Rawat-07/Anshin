@@ -240,3 +240,23 @@ async def test_prompt_languages_and_unknown_caller():
     assert "## Language: Hindi" in prompt and "not on record" in prompt
     assert "Anshin Demo Hospital" in prompt and "{hospital_name}" not in prompt
     assert "Journey state: VERIFY_CALLER" in prompt and "verify_caller" in prompt
+
+
+async def test_verified_prompt_lists_upcoming_appointments():
+    """A new session can reschedule without guessing an appointment id."""
+    h = FakeHospital()
+    slot = next(iter(h.slots.values()))
+    h.appointments["appt_1"] = {
+        "id": "appt_1",
+        "status": "booked",
+        "start": slot["start"],
+        "slot": slot["id"],
+        "patient": "pat_lakshmi",
+        "prac": slot["prac"],
+        "key": "",
+    }
+    ctx = make_ctx(h, caller_verified=True, patient_id="pat_lakshmi", caller_known=True)
+    prompt = await build_system_prompt(ctx)
+    assert "Upcoming appointments (appointment_id for tools only): `appt_1`" in prompt
+    ctx.patient_id = "pat_ravi"
+    assert "Upcoming appointments: none booked." in await build_system_prompt(ctx)
