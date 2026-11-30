@@ -823,7 +823,8 @@
     "direction": "out",
     "minutes_ago": 1375,
     "status": "read",
-    "body": "✅ ಬುಕ್ ಆಗಿದೆ: ಲಕ್ಷ್ಮಿ ಮೂರ್ತಿ, ನಾಳೆ 11:00, Dr. Ananya Rao (General Medicine).\nತಯಾರಿ: ಭೇಟಿಗೆ 30 ನಿಮಿಷ ಮೊದಲು ಟೀ/ಕಾಫಿ ಬೇಡ. ಔಷಧಿ ಚೀಟಿ ತನ್ನಿ.\nಬದಲಾಯಿಸಲು 'RESCHEDULE' ಎಂದು ಉತ್ತರಿಸಿ."
+    "body": "✅ ಬುಕ್ ಆಗಿದೆ: ಲಕ್ಷ್ಮಿ ಮೂರ್ತಿ, ನಾಳೆ 11:00, Dr. Ananya Rao (General Medicine).\nತಯಾರಿ: ಭೇಟಿಗೆ 30 ನಿಮಿಷ ಮೊದಲು ಟೀ/ಕಾಫಿ ಬೇಡ. ಔಷಧಿ ಚೀಟಿ ತನ್ನಿ.\nಬದಲಾಯಿಸಲು 'RESCHEDULE' ಎಂದು ಉತ್ತರಿಸಿ.",
+    "translation_en": "✅ Booked: Lakshmi Murthy, tomorrow 11:00, Dr. Ananya Rao (General Medicine).\nPreparation: no tea or coffee for 30 minutes before the visit. Bring your prescription.\nReply 'RESCHEDULE' to change it."
    },
    {
     "thread_patient_id": "pat_lakshmi",
@@ -831,7 +832,8 @@
     "direction": "out",
     "minutes_ago": 120,
     "status": "read",
-    "body": "ಇಂದು 11:00 Dr. Ananya Rao. ನಿಮ್ಮ ಟೋಕನ್ 14. 9:50ಕ್ಕೆ ಮನೆಯಿಂದ ಹೊರಡಿ."
+    "body": "ಇಂದು 11:00 Dr. Ananya Rao. ನಿಮ್ಮ ಟೋಕನ್ 14. 9:50ಕ್ಕೆ ಮನೆಯಿಂದ ಹೊರಡಿ.",
+    "translation_en": "Today 11:00, Dr. Ananya Rao. Your token is 14. Leave home by 9:50."
    }
   ],
   "callbacks": [],
@@ -1217,7 +1219,8 @@
     "direction": "out",
     "minutes_ago": 188,
     "status": "failed",
-    "body": "✅ अपॉइंटमेंट बदला गया: परसों 9:30, Dr. Meera Iyer (Diabetology)."
+    "body": "✅ अपॉइंटमेंट बदला गया: परसों 9:30, Dr. Meera Iyer (Diabetology).",
+    "translation_en": "✅ Appointment moved: day after tomorrow 9:30, Dr. Meera Iyer (Diabetology)."
    }
   ],
   "sms": [
