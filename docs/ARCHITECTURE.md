@@ -85,7 +85,7 @@ No API keys. Everything runs in Docker on CPU:
 | Endpoint | Engine | Notes |
 |---|---|---|
 | `POST /stt` | faster-whisper, int8, routed by language: `kn` → `WHISPER_MODEL_KN` (Kannada fine-tune `vasista22/whisper-kannada-small`, converted to CTranslate2 on first start), `hi`/`en` → `WHISPER_MODEL` (stock `small`) | `language` = `kn`/`hi`/`en`, or `auto` (detect among kn/hi/en with stock `small`, then route); `model=fallback` uses `WHISPER_FALLBACK_MODEL_KN` / `WHISPER_FALLBACK_MODEL` |
-| `POST /tts` | MMS-TTS VITS (`facebook/mms-tts-kan`, `-hin`, `-eng`) | `speaking_rate` < 1 gives the calmer MEDIUM-urgency voice; Indic Parler-TTS behind `TTS_ENGINE=indic_parler` |
+| `POST /tts` | SYSPIN female VITS voices (`SYSPIN/tts_vits_coquiai_{Kannada,Hindi,English}Female`, TorchScript, 22.05 kHz); MMS-TTS (`facebook/mms-tts-*`, male) fills in for a voice that can't load | Text is prepared first (`speech/tts_text.py`): numbers and times as words, Latin words in the voice's script. `speaking_rate` < 1 gives the calmer MEDIUM-urgency voice. `TTS_ENGINE=mms` or `indic_parler` switch engines |
 | `GET /health` | | answers instantly: `loading` until the models are in the `speech_models` volume, then `ready` |
 
 Clients: `anshin_core/speech/whisper_stt.py` and `local_tts.py`, behind the `STTProvider` / `TTSProvider` interfaces. Whisper works per utterance. LiveKit's Silero VAD decides where a turn ends; the agent sends that utterance to `/stt`, and re-sends the growing buffer about every second for live captions (data topic `captions`). Each reply sentence goes to `/tts` as soon as the output filter passes it, and the next sentence is synthesised while the current one plays.

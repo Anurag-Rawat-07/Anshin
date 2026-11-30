@@ -42,15 +42,15 @@ Ports used: `3000` web, `8000` api, `7880` + `7881/tcp` + `50000-50100/udp` Live
 
 ### Voice runs locally (no keys)
 
-Speech to text (faster-whisper) and text to speech (MMS-TTS) run on CPU in the `speech` container, so a browser call works with **no API keys**. Kannada uses a Kannada fine-tuned Whisper (`vasista22/whisper-kannada-small`); Hindi and English use stock Whisper `small`. The first start downloads the models (~2 GB, converting the Kannada ones to int8) into the `speech_models` Docker volume, which takes a few minutes. Until then `/call` shows **"Voice models loading…"** and `/status` reports `services.speech.status = "loading"`. Later starts are fast. Only the LLM needs a key: without it, Anshin still hears the caller (captions + safety check) and says that its key isn't set.
+Speech to text (faster-whisper) and text to speech (female SYSPIN voices) run on CPU in the `speech` container, so a browser call works with **no API keys**. Kannada uses a Kannada fine-tuned Whisper (`vasista22/whisper-kannada-small`); Hindi and English use stock Whisper `small`. The first start downloads the models (~3 GB, converting the Kannada ones to int8) into the `speech_models` Docker volume, which takes a few minutes. Until then `/call` shows **"Voice models loading…"** and `/status` reports `services.speech.status = "loading"`. Later starts are fast. Only the LLM needs a key: without it, Anshin still hears the caller (captions + safety check) and says that its key isn't set.
 
 ### Behaviour when a key is missing
 
-The app starts and shows its main screen **without any secret keys**. Speech is local and never needs one. Features that need a key show a **"Key not set: NAME"** banner, and the dashboard header shows each key as *set* or *not set*. No service exits because a key is missing:
+The app starts and shows its main screen **without any secret keys**. Speech is local and never needs one. Features that need a key show a **"Key not set: NAME"** banner, and the header shows whether the LLM is connected or the demo script is answering. No service exits because a key is missing:
 
 | Key | Without it |
 |---|---|
-| `LLM` (`GEMINI_API_KEY`, or `OPENAI_COMPATIBLE_*`) | The agent idles. WhatsApp replies say "Key not set". The dashboard works with seeded data. |
+| `LLM` (`GEMINI_API_KEY`, or `OPENAI_COMPATIBLE_*`) | The demo script answers instead (`DEMO_SCRIPT=true`): calls and WhatsApp can book, move a visit, give a token or the OPD timings, through the same guards. With `DEMO_SCRIPT=false` the agent only listens and WhatsApp replies say "Key not set". |
 | `WHATSAPP` (`WHATSAPP_TOKEN` + `WHATSAPP_PHONE_NUMBER_ID`) | The simulated inbox at `/whatsapp` is used instead. |
 
 ### How to add a key
@@ -86,7 +86,7 @@ packages/anshin_core shared Python engine (state machine, tools, safety, adapter
 services/api         FastAPI gateway: dashboard APIs, channels, WS hub, mocks       Jiten (+ Anurag wiring)
 services/agent       LiveKit Agents worker: the streaming voice pipeline             Anurag
 services/safety      e5 classifier / emotion2vec (flagged) safety service           Anurag
-services/speech      local STT (faster-whisper) + TTS (MMS-TTS), CPU, no keys        Anurag
+services/speech      local STT (faster-whisper) + TTS (SYSPIN), CPU, no keys         Anurag
 apps/web             Next.js 14 dashboard, call page, WhatsApp sim, patient view      Jiten
 data/                seed data, approved hospital docs, safety keywords (read-only)
 docs/                architecture, contracts, ownership, demo script, decisions
@@ -95,6 +95,10 @@ docs/                architecture, contracts, ownership, demo script, decisions
 ## Who owns what
 
 See [docs/OWNERSHIP.md](docs/OWNERSHIP.md). In short: **Anurag** owns the agentic AI side (voice pipeline, local speech service, LLM agent, state machine, tools, safety, RAG, failure handling). **Jiten** owns the web side (dashboard, call page, WhatsApp simulator, patient view, dashboard APIs, mocks, seed data). Both work against [docs/CONTRACTS.md](docs/CONTRACTS.md). Stubs are marked `TODO(anurag)` or `TODO(jiten)`.
+
+## Credits
+
+Anshin's voice in Kannada, Hindi and English uses the female VITS voices from the [SYSPIN project](https://huggingface.co/SYSPIN) (SPIRE Lab, IISc Bengaluru), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). They are used unchanged; `services/speech/speech/syspin.py` runs them with a speaking-rate control.
 
 ## More
 
