@@ -4,8 +4,9 @@ Speech is local (services/speech), so the worker always registers with LiveKit
 (ws://livekit:7880, devkey/secret) and joins every caller room. It never exits because of
 a missing key or a loading model:
 
-* LLM key missing -> mode ``listen_only``: the caller is transcribed (captions, safety) and
-  Anshin says, in the caller's language, that the key is not set.
+* LLM key missing -> mode ``demo_script``: the rule-based demo script answers instead of a
+  model, through the same guards and tools (``DEMO_SCRIPT=false`` -> mode ``listen_only``:
+  the caller is transcribed and Anshin says, in their language, that the key is not set).
 * Speech service still loading -> the agent stays in the room, tells the browser
   ``voice models loading`` (data topic ``agent_status``) and starts talking once ready.
 
@@ -85,8 +86,12 @@ def run_livekit_worker() -> None:
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     missing = [k for k in missing_keys() if k == "LLM"]
-    STATE.update(mode="listen_only" if missing else "ready", missing_keys=missing)
-    if missing:
+    demo = bool(missing) and get_settings().demo_script
+    mode = "demo_script" if demo else "listen_only" if missing else "ready"
+    STATE.update(mode=mode, missing_keys=missing)
+    if demo:
+        log.warning("Key not set: LLM. Calls are answered by the demo script (DEMO_SCRIPT).")
+    elif missing:
         log.warning("Key not set: LLM. Joining calls in listen-only mode (captions + safety).")
     start_heartbeat()
     while True:

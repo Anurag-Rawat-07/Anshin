@@ -2,16 +2,19 @@
 
 import { MessageCircle, Send, Smartphone } from "lucide-react";
 import { Badge } from "./ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
+import { EmptyState } from "./ui/card";
 import type { OutboxItem, OutboxStatus } from "@/lib/types";
-import { timeAgo } from "@/lib/utils";
+import { clock, cn } from "@/lib/utils";
 
 const TEMPLATE_LABEL: Record<string, string> = {
-  booking_confirmed: "Booking confirmed",
-  prep_instructions: "Prep instructions",
+  booking_confirmed: "Booking confirmation",
+  prep_instructions: "How to prepare",
   token_update: "Token update",
-  reschedule_link: "Reschedule link",
-  callback_created: "Callback promised",
+  reschedule_link: "How to change the visit",
+  callback_created: "We'll call you back",
+  visit_reminder: "Visit reminder",
+  visit_notes: "Doctor's notes",
+  medicine_reminder: "Medicine reminder",
   seed: "Update",
 };
 
@@ -19,58 +22,52 @@ const STATUS: Record<
   OutboxStatus,
   { label: string; variant: "success" | "muted" | "destructive" }
 > = {
-  delivered: { label: "delivered", variant: "success" },
-  sent: { label: "sent", variant: "success" },
-  pending: { label: "pending", variant: "muted" },
-  failed: { label: "not delivered", variant: "destructive" },
+  delivered: { label: "Delivered", variant: "success" },
+  sent: { label: "Sent", variant: "success" },
+  pending: { label: "Sending…", variant: "muted" },
+  failed: { label: "Not delivered", variant: "destructive" },
 };
 
 /**
- * J4.2: updates sent to patients. A WhatsApp message that is not delivered is sent again by
- * SMS, once; that SMS carries the "SMS fallback" badge.
+ * Updates sent to patients. A WhatsApp message that is not delivered is sent again by SMS,
+ * once; that SMS carries the "SMS fallback" badge.
  */
-export function OutboxList({ items }: { items: OutboxItem[] }) {
+export function OutboxList({ items, fresh }: { items: OutboxItem[]; fresh?: Set<string> }) {
+  if (items.length === 0)
+    return (
+      <EmptyState icon={Send} title="No messages sent yet">
+        Confirmations, reminders and token updates show up here as Anshin sends them.
+      </EmptyState>
+    );
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Send className="h-4 w-4 text-primary" /> Messages to patients
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        {items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing sent yet.</p>
-        ) : (
-          <ul className="max-h-[380px] divide-y divide-border overflow-y-auto pr-1">
-            {items.map((o) => {
-              const Icon = o.channel === "sms" ? Smartphone : MessageCircle;
-              const status = STATUS[o.status] ?? { label: o.status, variant: "muted" as const };
-              return (
-                <li key={o.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-sm">
-                  <Icon className="h-4 w-4 text-muted-foreground" />
-                  <span className="font-medium">{TEMPLATE_LABEL[o.template] ?? o.template}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {o.channel === "sms" ? "SMS" : "WhatsApp"} · {o.patient_masked}
-                  </span>
-                  <span className="ml-auto flex items-center gap-1.5">
-                    {o.fallback_of && <Badge variant="warning">SMS fallback</Badge>}
-                    <Badge variant={status.variant}>{status.label}</Badge>
-                  </span>
-                  <p className="w-full text-[11px] text-muted-foreground">
-                    {timeAgo(o.created_at)}
-                    {o.last_error && (
-                      <span className={o.status === "failed" ? "text-destructive" : undefined}>
-                        {" "}
-                        · {o.last_error}
-                      </span>
-                    )}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
+    <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+      {items.map((o) => {
+        const Icon = o.channel === "sms" ? Smartphone : MessageCircle;
+        const status = STATUS[o.status] ?? { label: o.status, variant: "muted" as const };
+        return (
+          <li
+            key={o.id}
+            className={cn(
+              "flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm",
+              fresh?.has(o.id) && "animate-arrive",
+            )}
+          >
+            <span className="w-12 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+              {clock(o.created_at)}
+            </span>
+            <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <span className="font-medium">{TEMPLATE_LABEL[o.template] ?? o.template}</span>
+            <span className="text-muted-foreground">to {o.patient_masked}</span>
+            <span className="ml-auto flex items-center gap-1.5">
+              {o.fallback_of && <Badge variant="warning">SMS fallback</Badge>}
+              <Badge variant={status.variant}>{status.label}</Badge>
+            </span>
+            {o.last_error && o.status === "failed" && (
+              <p className="w-full pl-[4.75rem] text-xs text-destructive">{o.last_error}</p>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

@@ -196,13 +196,15 @@ async def test_output_filter_blocks_doses_and_opens_ticket():
 
 
 async def test_no_llm_key_says_so_and_does_not_crash():
+    """DEMO_SCRIPT off: no stand-in, one clear sentence (the demo script is tested in
+    test_demo_script.py)."""
     ctx = make_ctx(FakeHospital())
     outs = [
         o
         async for o in handle_turn(
             ctx,
             Turn(journey_id="x", channel=Channel.WHATSAPP, index=0, text="hi"),
-            settings=Settings(_env_file=None, gemini_api_key=""),
+            settings=Settings(_env_file=None, gemini_api_key="", demo_script=False),
         )
     ]
     assert [o.text for o in outs] == ["Key not set: GEMINI_API_KEY. Anshin can't reply yet."]

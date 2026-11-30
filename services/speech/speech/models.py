@@ -8,6 +8,14 @@ Whisper routing by language (the caller's language is fixed per call by the agen
   hi / en  -> WHISPER_MODEL (stock)
   auto     -> detect with WHISPER_MODEL, then route (first utterance of a call only)
 ``model=fallback`` uses WHISPER_FALLBACK_MODEL_KN / WHISPER_FALLBACK_MODEL the same way.
+
+TTS (Anshin's voice is a woman's in all three languages):
+  syspin (default) -> SYSPIN female VITS voices (speech/syspin.py). If one cannot load
+                      (no network on first start), that language falls back to MMS-TTS.
+  mms              -> MMS-TTS (male voices; one per language)
+  indic_parler     -> Indic Parler-TTS, gated (needs a Hugging Face login), MMS as fallback
+Every engine reads text prepared by speech/tts_text.py (numbers as words, Latin words in
+the voice's own script).
 """
 
 from __future__ import annotations
@@ -21,7 +29,9 @@ from typing import Any
 
 import numpy as np
 
+from . import syspin
 from .convert import ensure_ct2
+from .tts_text import prepare
 
 log = logging.getLogger("anshin.speech")
 
@@ -30,7 +40,7 @@ WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small")
 WHISPER_FALLBACK_MODEL = os.getenv("WHISPER_FALLBACK_MODEL", "tiny")
 WHISPER_MODEL_KN = os.getenv("WHISPER_MODEL_KN", "vasista22/whisper-kannada-small")
 WHISPER_FALLBACK_MODEL_KN = os.getenv("WHISPER_FALLBACK_MODEL_KN", "vasista22/whisper-kannada-tiny")
-TTS_ENGINE = os.getenv("TTS_ENGINE", "mms")  # mms | indic_parler
+TTS_ENGINE = os.getenv("TTS_ENGINE", "syspin")  # syspin | mms | indic_parler
 CPU_THREADS = int(os.getenv("WHISPER_CPU_THREADS", "0"))  # 0 = ctranslate2 default
 
 MMS_VOICES = {
@@ -70,6 +80,7 @@ class Registry:
     whisper: dict[str, Any] = field(default_factory=dict)  # model id -> WhisperModel
     whisper_locks: dict[str, threading.Lock] = field(default_factory=dict)
     mms: dict[str, TTSVoice] = field(default_factory=dict)
+    syspin: dict[str, syspin.SyspinVoice] = field(default_factory=dict)
     parler: dict[str, Any] = field(default_factory=dict)
     started_at: float = field(default_factory=time.time)
 
@@ -77,11 +88,21 @@ class Registry:
     @property
     def required(self) -> list[str]:
         names = [f"whisper:{WHISPER_MODEL}", f"whisper:{WHISPER_MODEL_KN}"]
-        return [*dict.fromkeys(names), *(f"tts:{v}" for v in MMS_VOICES.values())]
+        if TTS_ENGINE == "syspin":
+            voices = [f"tts:{syspin.model_name(lang)}" for lang in LANGS]
+        else:
+            voices = [f"tts:{v}" for v in MMS_VOICES.values()]
+        return [*dict.fromkeys(names), *voices]
+
+    def can_speak(self, lang: str) -> bool:
+        return lang in self.syspin or lang in self.mms or bool(self.parler)
 
     @property
     def ready(self) -> bool:
-        return all(self.states.get(n) == "ready" for n in self.required)
+        whisper = [n for n in self.required if n.startswith("whisper:")]
+        return all(self.states.get(n) == "ready" for n in whisper) and all(
+            self.can_speak(lang) for lang in LANGS
+        )
 
     def health(self) -> dict:
         return {
@@ -126,13 +147,24 @@ class Registry:
                 except Exception as exc:  # noqa: BLE001 - keep serving, retry later
                     self.states[name] = f"error: {exc}"[:300]
                     log.warning("could not load %s: %s", name, exc)
+                    self._fallback_for(name)
             if all(s == "ready" for s in self.states.values()):
                 return
             time.sleep(RETRY_S)
 
+    def _fallback_for(self, name: str) -> None:
+        """A SYSPIN voice that cannot load: speak that language with MMS meanwhile (the
+        loop keeps retrying SYSPIN and prefers it once it loads)."""
+        for lang in LANGS:
+            if name == f"tts:{syspin.model_name(lang)}":
+                self.states.setdefault(f"tts:{MMS_VOICES[lang]}", "pending")
+
     def _load(self, name: str) -> None:
         kind, model_id = name.split(":", 1)
-        if kind == "whisper":
+        if kind == "tts" and model_id.startswith("SYSPIN/"):
+            lang = next(k for k in LANGS if syspin.model_name(k) == model_id)
+            self.syspin[lang] = syspin.SyspinVoice.load(lang, syspin.cache_dir(MODELS_DIR))
+        elif kind == "whisper":
             from faster_whisper import WhisperModel
 
             self.whisper[model_id] = WhisperModel(
@@ -244,6 +276,10 @@ class Registry:
         """Returns (float32 waveform, sample_rate, engine used)."""
         import torch
 
+        text = prepare(text, lang)
+        if TTS_ENGINE == "syspin" and lang in self.syspin:
+            voice = self.syspin[lang]
+            return voice.synthesize(text, speaking_rate), voice.sample_rate, "syspin"
         if TTS_ENGINE == "indic_parler" and self.parler:
             p = self.parler
             pace = "slightly slow, calm" if speaking_rate < 1 else "moderate"

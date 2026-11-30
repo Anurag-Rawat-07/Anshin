@@ -1,5 +1,5 @@
-"""TTS client for the local speech service (MMS-TTS by default, Indic Parler-TTS behind
-``TTS_ENGINE=indic_parler``). No API key.
+"""TTS client for the local speech service (SYSPIN female voices by default, MMS-TTS or
+Indic Parler-TTS behind ``TTS_ENGINE``). No API key.
 """
 
 from __future__ import annotations

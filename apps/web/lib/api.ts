@@ -20,6 +20,7 @@ import type {
   StaffJoinResponse,
   Stats,
   StatusResponse,
+  TranslateResponse,
   VisitNotes,
   VisitNotesResponse,
   WhatsAppThread,
@@ -101,6 +102,7 @@ export const api = {
     post<{ ticket_id: string; within_minutes: number }>(`/api/patient/${pid}/call-staff`, {
       lang,
     }),
+  translate: (texts: string[]) => post<TranslateResponse>("/api/translate", { texts }),
   requestOtp: (phone: string) =>
     post<{ otp_id: string; demo_code: string; expires_in_s: number }>("/api/otp/request", {
       phone,

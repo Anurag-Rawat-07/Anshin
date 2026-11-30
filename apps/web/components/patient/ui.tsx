@@ -309,12 +309,29 @@ function useClock() {
  * The phone. On a real phone the app fills the screen; on a laptop it sits in a device
  * frame (with a status bar) so the demo looks like the phone a patient holds.
  */
-export function PhoneFrame({ children }: { children: React.ReactNode }) {
+export function PhoneFrame({
+  children,
+  tone = "light",
+}: {
+  children: React.ReactNode;
+  /** dark: the in-call screen (white status bar on a dark background) */
+  tone?: "light" | "dark";
+}) {
   const now = useClock();
   return (
     <div className="-mx-4 self-stretch sm:mx-0 sm:w-[393px] sm:shrink-0 sm:self-auto">
-      <div className="relative flex min-h-[calc(100dvh-57px)] flex-col bg-ios-bg sm:h-[852px] sm:min-h-0 sm:overflow-hidden sm:rounded-[56px] sm:border-[11px] sm:border-[#1d1d1f] sm:shadow-[0_30px_60px_-20px_rgba(0,0,0,0.35)]">
-        <div className="relative hidden h-[50px] shrink-0 items-center justify-between px-8 pt-1 text-[15px] font-semibold text-ios-label sm:flex">
+      <div
+        className={cn(
+          "relative flex min-h-[calc(100dvh-57px)] flex-col sm:h-[852px] sm:min-h-0 sm:overflow-hidden sm:rounded-[56px] sm:border-[11px] sm:border-[#1d1d1f] sm:shadow-[0_30px_60px_-20px_rgba(0,0,0,0.35)]",
+          tone === "dark" ? "bg-[#0c1615]" : "bg-ios-bg",
+        )}
+      >
+        <div
+          className={cn(
+            "relative hidden h-[50px] shrink-0 items-center justify-between px-8 pt-1 text-[15px] font-semibold sm:flex",
+            tone === "dark" ? "text-white" : "text-ios-label",
+          )}
+        >
           <span className="tabular-nums">{now}</span>
           <span className="absolute left-1/2 top-[10px] h-[32px] w-[118px] -translate-x-1/2 rounded-full bg-black" />
           <span className="flex items-center gap-1.5">

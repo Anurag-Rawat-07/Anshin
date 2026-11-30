@@ -18,14 +18,14 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
     "WHATSAPP": {"name": "WHATSAPP", "set": false, "env": ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"], "feature": "...", "fallback": "..."}
   },
   "services": {"api": "ok", "postgres": "ok", "redis": "ok", "safety": "ok", "livekit": "ok",
-               "speech": {"status": "loading", "models": {"whisper:small": "ready", "tts:facebook/mms-tts-kan": "loading"},
+               "speech": {"status": "loading", "models": {"whisper:small": "ready", "tts:SYSPIN/tts_vits_coquiai_KannadaFemale": "loading"},
                           "whisper_model": "small", "whisper_model_kn": "vasista22/whisper-kannada-small",
                           "whisper_fallback_model": "tiny", "whisper_fallback_model_kn": "vasista22/whisper-kannada-tiny",
-                          "tts_engine": "mms"},
-               "agent": {"status": "listen_only", "mode": "listen_only", "missing_keys": ["LLM"], "ts": 1764340000.0},
+                          "tts_engine": "syspin"},
+               "agent": {"status": "demo_script", "mode": "demo_script", "missing_keys": ["LLM"], "ts": 1764340000.0},
                "rag": {"status": "ready", "chunks": 24}},
   "chaos": {"stt": false, "llm": false, "booking": false, "whatsapp": false, "safety_classifier": false},
-  "llm": {"provider": "gemini", "model": "gemini-3.5-flash-lite"},
+  "llm": {"provider": "gemini", "model": "gemini-3.5-flash-lite", "demo_script": true},
   "hospital_id": "hsp_blr_demo"
 }
 ```
@@ -62,6 +62,7 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | GET | `/api/whatsapp/threads` | `{patient_id, name_masked, phone_masked, lang, messages, last}` |
 | GET | `/api/whatsapp/threads/{patient_id}` | `SimMessage[]`: `{id, channel: "whatsapp"\|"sms", direction: "in"\|"out", body, status, created_at, template}`. `template` is the outbox template (`booking_confirmed`, `prep_instructions`, `token_update`, `reschedule_link`, `callback_created`, `visit_reminder`, `visit_notes`, `medicine_reminder`, `seed`) for delivered updates, `null` for chat replies; the simulator renders it as a card |
 | POST | `/api/whatsapp/threads/{patient_id}/messages` | body `{body, lang?}` → `{inbound, reply}`; runs `orchestrator.handle_turn`. `lang` (`kn`\|`hi`\|`en`) defaults to the patient's preferred language. `make chat` uses this endpoint from the terminal |
+| POST | `/api/translate` | body `{texts: string[]}` (max 200) → `{items: [{text, en, source}]}`. English view for the demo (the simulator's "Show in English" switch); patients always get messages in their own language. `source`: `same` (already English), `known` (Anshin's own template, line, approved document or seeded message, translated back exactly), `llm` (LLM key set), or null with `en: null` (no key and not Anshin's own text) |
 | GET/POST | `/webhooks/whatsapp` | real Meta Cloud API (TODO(jiten)) |
 | GET | `/api/patient/{patient_id}/home` | `{patient, journey, appointment, queue: {token, now_serving, ahead, leave_by}, medicines, can_reschedule, paused}`. `appointment` is the next booked one (rest of today counts); `queue` only on the visit day; `can_reschedule` = the journey state allows the `reschedule` tool; `paused` = the journey is `ESCALATED` |
 | GET | `/api/patient/{patient_id}/slots` | `{appointment_id, slots: [{id, start}]}`: free slots with the same doctor for the next 7 days (FHIR mock), soonest first. 404 without an upcoming appointment, 503 if FHIR is down |
@@ -128,7 +129,7 @@ Enums:
 - `Channel`: `voice`, `whatsapp`, `app`, `dashboard`, `sms`
 - `Actor`: `caller`, `agent`, `system`, `staff`
 
-`services.rag.status` is `loading` until the local embedding model (multilingual-e5-small, no key) has downloaded and the approved documents are in pgvector, then `ready` (`down` if that failed; answers then say a person will call back). `services.speech.status` is separate from `keys`: speech is local and needs no key. `"down"` means the speech container is unreachable. `services.agent.mode` is `ready` (LLM key set), `listen_only` (no LLM key: captions and safety only), or `error`.
+`services.rag.status` is `loading` until the local embedding model (multilingual-e5-small, no key) has downloaded and the approved documents are in pgvector, then `ready` (`down` if that failed; answers then say a person will call back). `services.speech.status` is separate from `keys`: speech is local and needs no key. `"down"` means the speech container is unreachable. `services.agent.mode` is `ready` (LLM key set), `demo_script` (no LLM key, `DEMO_SCRIPT=true`: the rule-based demo script answers, through the same guards and tools), `listen_only` (no LLM key and `DEMO_SCRIPT=false`: captions and safety only), or `error`. `llm.demo_script` is true when replies on every channel come from the demo script (no key, `DEMO_SCRIPT=true`).
 
 ## Speech service (internal, `SPEECH_URL=http://speech:8001`)
 
@@ -152,5 +153,5 @@ Mirrored as `DATA_TOPICS` in `models.py` and `DtmfMessage` / `CaptionMessage` / 
 - Keypad: data packets on topic **`dtmf`** with payload `{"digit": "1"}`. `0` means "a person, please".
 - Captions (agent → browser): topic **`captions`**, `{"speaker": "caller"|"agent", "text": "...", "final": false}`. Partials arrive about every second while the caller speaks.
 - Agent status (agent → browser): topic **`agent_status`**, `{"voice": "loading"|"ready"|"down", "llm": true, "lang": "kn"|"hi"|"en"|null, "lang_locked": false, "message": "Voice models loading…"|null}`.
-- Language choice: the agent speaks a menu after the greeting ("1 ಕನ್ನಡ, 2 हिंदी, 3 English"). Until the language is locked, keypad `1`/`2`/`3` choose it; otherwise the first utterance's detected language is used. Once locked, it never changes during the call and is stored on the journey (`journey.lang`).
-- Agent heartbeat: Redis key `anshin:agent:heartbeat` = `{"ts", "mode": "ready"|"listen_only"|"error", "missing_keys"}`.
+- Language choice: the agent speaks a menu after the greeting ("1 ಕನ್ನಡ, 2 हिंदी, 3 English"). Keypad `1`/`2`/`3` choose it at any point in the call (except while a keypad prompt is open, when `1`/`2` answer it); with no key press, the first utterance's detected language is used. It is never re-detected: only a key press changes it, and `agent_status` then reports the new `lang`. It is stored on the journey (`journey.lang`).
+- Agent heartbeat: Redis key `anshin:agent:heartbeat` = `{"ts", "mode": "ready"|"demo_script"|"listen_only"|"error", "missing_keys"}`.

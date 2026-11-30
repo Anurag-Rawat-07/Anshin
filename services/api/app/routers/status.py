@@ -80,6 +80,11 @@ async def status() -> dict:
             "rag": dict(rag.STATE),
         },
         "chaos": flags,
-        "llm": {"provider": settings.llm_provider, "model": settings.llm_model},
+        "llm": {
+            "provider": settings.llm_provider,
+            "model": settings.llm_model,
+            # no key + DEMO_SCRIPT: replies come from the rule-based demo script
+            "demo_script": settings.demo_script and not key_status(settings)["LLM"].set,
+        },
         "hospital_id": settings.hospital_id,
     }

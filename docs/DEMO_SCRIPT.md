@@ -10,11 +10,11 @@ The seeded data already contains this journey (`jrn_lakshmi`), so every step can
 docker compose up --build      # no .env needed for the seeded walkthrough
 ```
 
-Open http://localhost:3000. Point out the header chips: **LLM: not set, WHATSAPP: not set**. The app works anyway. Speech needs no key: it runs locally in the `speech` container. On a fresh machine, start the stack a few minutes early so the speech models finish downloading (`/call` shows "Voice models loading…" until then).
+Open http://localhost:3000. Point out the header pill: **Key not set: LLM · demo script on**. The app works anyway: with no LLM key, the rule-based demo script answers calls and chats (book, move a visit, token, OPD timings), and every booking it proposes still goes through the guards. The cue card next to `/call` and `/whatsapp` lists lines to try. Speech needs no key: it runs locally in the `speech` container. On a fresh machine, start the stack a few minutes early so the speech models finish downloading (`/call` shows "Voice models loading…" until then).
 
 ## 1. The dashboard (30 s)
 
-- Show the stats (calls, bookings, sent to nurse, p95 latency) and the recent calls table.
+- Read the page top to bottom: the day's numbers, **Needs you now** (nurse cases and callbacks), **On the line**, then **Today** (calls, and the messages sent to patients). Seeded rows carry a *Sample* tag.
 - Point out that patient names are masked: `L•••• M••••`.
 
 ## 2. The son books a BP check-up (90 s), *call_ravi_books_bp*
@@ -70,6 +70,6 @@ The api runs these on its own clock (IST): 19:00 the night before, 08:00 on the 
 - **Visit notes**: open that patient's call on the dashboard and fill **Visit notes** (e.g. Amlodipine 5 mg, after breakfast, morning, 30 days). The journey moves to `FOLLOW_UP`, the notes summary arrives on WhatsApp, and `/patient` shows the medicines.
 - **Medicine reminder** (pick a dose time): "💊 … ರಾತ್ರಿಯ ಔಷಧಿ: …" in Kannada, copied from the doctor's words. Anshin never chooses a medicine.
 
-## 6. Latency (20 s)
+## 6. Latency (hidden for now)
 
-Go to `/dashboard/latency`: per-stage bars against the 1.5 s budget, plus p50 and p95. One turn is over budget on purpose (red), to show we measure honestly.
+The latency view is off in the UI while there is no LLM key: with the demo script answering, there is no model reply to time, so the numbers would not mean much. The agent still records every turn's stage timings (`stage.timing` events, `GET /api/dashboard/latency`), and `apps/web/components/LatencyPanel.tsx` can show them again once a key is set.

@@ -28,6 +28,7 @@ from .routers import (
     otp,
     patient_app,
     status,
+    translate,
     whatsapp_sim,
     whatsapp_webhook,
 )
@@ -87,6 +88,7 @@ for r in (
     audit,
     dev,
     engine_rpc,
+    translate,
 ):
     app.include_router(r.router)
 for m in (fhir, abha, queue, billing, insurance, paging, sms):

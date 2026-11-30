@@ -10,11 +10,11 @@
 Stage timings are recorded per turn (end_of_turn, transcript, safety, llm_first_sentence,
 filter_first_audio) and published as ``stage.timing``.
 
-Language: chosen once per call. The greeting is in the room's language hint, followed by
-a keypad menu ("1 ಕನ್ನಡ, 2 हिंदी, 3 English"). A key press, or else the language detected
-on the first utterance, locks it; from then on STT gets that fixed language (never
-re-detected), and prompts and TTS use it. It is stored on the journey snapshot and in
-Redis (``anshin:call:<room>:lang``).
+Language: the greeting is in the room's language hint, followed by a keypad menu
+("1 ಕನ್ನಡ, 2 हिंदी, 3 English"). A key press, or else the language detected on the first
+utterance, locks it; pressing 1, 2 or 3 later switches it. STT always gets that fixed
+language (never re-detected), and prompts and TTS use it. It is stored on the journey
+snapshot and in Redis (``anshin:call:<room>:lang``).
 
 Browser data topics: ``captions`` {speaker, text, final},
 ``agent_status`` {voice, llm, lang, lang_locked, message}.
@@ -224,9 +224,10 @@ class CallPipeline:
                 return
             await self._say([holding_line("language_menu", lang)], lang=lang)
 
-    async def _lock_language(self, lang: str, source: str) -> None:
-        """Fix the caller's language for the rest of the call (never re-detected)."""
-        if self.lang_locked:
+    async def _lock_language(self, lang: str, source: str, *, switch: bool = False) -> None:
+        """Fix the caller's language (never re-detected). Only a key press (``switch``)
+        changes it again later in the call; speech recognition then gets the new one."""
+        if self.lang_locked and not switch:
             return
         if lang not in LANGS:
             lang = self.lang if self.lang in LANGS else "kn"
@@ -333,10 +334,16 @@ class CallPipeline:
             self._tasks.append(asyncio.create_task(self._keypad(digit)))
 
     async def _keypad(self, digit: str) -> None:
-        if not self.lang_locked and digit in KEYPAD_LANG:
+        # 1 ಕನ್ನಡ, 2 हिंदी, 3 English at any point in the call, except while a keypad
+        # prompt is open (then 1 and 2 answer it, A4.1).
+        if digit in KEYPAD_LANG and not self.ctx_engine.keypad_open:
+            lang = KEYPAD_LANG[digit]
+            if self.lang_locked and lang == self.lang:
+                return
+            first = self.turn_index == 0
             self.speaker.stop()
-            await self._lock_language(KEYPAD_LANG[digit], "keypad")
-            await self._say([holding_line("greeting", self.lang)])
+            await self._lock_language(lang, "keypad", switch=True)
+            await self._say([holding_line("greeting" if first else "language_switched", lang)])
             return
         if digit == "0":  # a person, please -> front desk (nurse if urgency is HIGH)
             signal = SafetySignal(
@@ -498,7 +505,7 @@ class CallPipeline:
         The engine turn runs in its own task: a barge-in stops the *audio* (this generator
         is closed) but never the turn, so a booking that is under way still finishes and
         is recorded. What was not heard is trimmed from the history afterwards."""
-        if not key_status(self.s)["LLM"].set:
+        if not key_status(self.s)["LLM"].set and not self.s.demo_script:
             timer.mark("llm_first_sentence")
             yield holding_line("llm_key_not_set", self.lang)
             return

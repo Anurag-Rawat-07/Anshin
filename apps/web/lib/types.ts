@@ -56,12 +56,14 @@ export interface StatusResponse {
     safety: ServiceHealth;
     livekit: ServiceHealth;
     speech: SpeechStatus;
+    /** mode: ready | demo_script (no LLM key) | listen_only (no key, DEMO_SCRIPT off) | error */
     agent: { status: string; mode?: string; missing_keys?: string[]; ts?: number };
     /** approved documents in pgvector (A3.4); the embedding model downloads on first start */
     rag: { status: "loading" | "ready" | "down"; chunks: number };
   };
   chaos: Record<string, boolean>;
-  llm: { provider: string; model: string };
+  /** demo_script: no LLM key and DEMO_SCRIPT on, so the rule-based demo script answers */
+  llm: { provider: string; model: string; demo_script: boolean };
   hospital_id: string;
 }
 
@@ -521,4 +523,16 @@ export interface VisitNotesResponse {
   journey_id: string;
   state: JourneyState;
   messages: QueuedMessage[];
+}
+
+/** POST /api/translate: English view of patient messages for the demo (patients always get
+ *  their own language). `source` null with `en` null: no stored English and no LLM key. */
+export interface TranslateItem {
+  text: string;
+  en: string | null;
+  source: "same" | "known" | "llm" | null;
+}
+
+export interface TranslateResponse {
+  items: TranslateItem[];
 }

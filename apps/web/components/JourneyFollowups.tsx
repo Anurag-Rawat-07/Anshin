@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Select } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
@@ -49,10 +50,10 @@ export function JourneyFollowups() {
       <CardHeader>
         <CardTitle>Journey follow-ups</CardTitle>
         <CardDescription>
-          The api sends these on its own clock (IST). Run one now for a patient; each update is sent
-          once, and a token again only when the queue moves. Messages appear in{" "}
-          <a className="underline" href="/whatsapp">
-            the WhatsApp simulator
+          Anshin sends these on its own clock (IST). Run one now for a patient: each update goes out
+          once, and a token update again only when the queue moves. The messages appear in{" "}
+          <a className="font-medium text-primary hover:underline" href="/whatsapp">
+            WhatsApp
           </a>
           .
         </CardDescription>
@@ -61,29 +62,21 @@ export function JourneyFollowups() {
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <label className="flex items-center gap-2">
             Patient
-            <select
-              className="rounded-md border bg-background px-2 py-1"
-              value={pid}
-              onChange={(e) => setPid(e.target.value)}
-            >
+            <Select value={pid} onChange={(e) => setPid(e.target.value)}>
               {patients.map((p) => (
                 <option key={p.patient_id} value={p.patient_id}>
                   {p.name_masked} ({p.lang})
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="flex items-center gap-2">
             Dose time
-            <select
-              className="rounded-md border bg-background px-2 py-1"
-              value={time}
-              onChange={(e) => setTime(e.target.value as MedicineTime)}
-            >
+            <Select value={time} onChange={(e) => setTime(e.target.value as MedicineTime)}>
               {TIMES.map((t) => (
                 <option key={t}>{t}</option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -110,7 +103,7 @@ export function JourneyFollowups() {
               </p>
             )}
             {result.messages?.map((m) => (
-              <div key={m.outbox_id} className="rounded-md border p-2">
+              <div key={m.outbox_id} className="rounded-lg border border-border p-3">
                 <Badge variant={m.queued ? "success" : "outline"}>
                   {m.queued ? "queued" : "already sent"}
                 </Badge>

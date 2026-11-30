@@ -1,0 +1,167 @@
+# Lines for the demo script (llm/scripted.py): what Anshin says when no LLM key is set.
+# Same tone as the real prompts: short, polite, one question at a time. Fields come from
+# tool results only (names, slot labels, tokens); never invented here.
+ask_dob_book:
+  en: "Sure, I can book that. First, could you tell me the patient's date of birth?"
+  kn: "ಖಂಡಿತ, ಬುಕ್ ಮಾಡುತ್ತೇನೆ. ಮೊದಲು ರೋಗಿಯ ಹುಟ್ಟಿದ ದಿನಾಂಕ ಹೇಳುತ್ತೀರಾ?"
+  hi: "ज़रूर, मैं बुक कर देती हूँ। पहले मरीज़ की जन्म तिथि बता दीजिए?"
+ask_dob_reschedule:
+  en: "Of course, I can move it. First, could you tell me the patient's date of birth?"
+  kn: "ಖಂಡಿತ, ಬದಲಾಯಿಸುತ್ತೇನೆ. ಮೊದಲು ರೋಗಿಯ ಹುಟ್ಟಿದ ದಿನಾಂಕ ಹೇಳುತ್ತೀರಾ?"
+  hi: "ज़रूर, मैं बदल देती हूँ। पहले मरीज़ की जन्म तिथि बता दीजिए?"
+ask_dob_token:
+  en: "I'll check that for you. First, could you tell me the patient's date of birth?"
+  kn: "ನೋಡುತ್ತೇನೆ. ಮೊದಲು ರೋಗಿಯ ಹುಟ್ಟಿದ ದಿನಾಂಕ ಹೇಳುತ್ತೀರಾ?"
+  hi: "मैं देख लेती हूँ। पहले मरीज़ की जन्म तिथि बता दीजिए?"
+ask_dob_again:
+  en: "Sorry, I didn't catch that. Could you say the day, month and year of birth?"
+  kn: "ಕ್ಷಮಿಸಿ, ಸರಿಯಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ. ಹುಟ್ಟಿದ ದಿನ, ತಿಂಗಳು ಮತ್ತು ವರ್ಷ ಹೇಳುತ್ತೀರಾ?"
+  hi: "माफ़ कीजिए, ठीक से समझ नहीं आया। जन्म का दिन, महीना और साल बताइए?"
+dob_mismatch:
+  en: "That date doesn't match our records. Could you check it and tell me once more?"
+  kn: "ಆ ದಿನಾಂಕ ನಮ್ಮ ದಾಖಲೆಗೆ ಹೊಂದುತ್ತಿಲ್ಲ. ಒಮ್ಮೆ ನೋಡಿ ಮತ್ತೆ ಹೇಳುತ್ತೀರಾ?"
+  hi: "यह तारीख़ हमारे रिकॉर्ड से मेल नहीं खा रही। एक बार देखकर फिर से बताइए?"
+verify_give_up:
+  en: "I'm sorry, I couldn't confirm the details. I'll ask the front desk to call you back."
+  kn: "ಕ್ಷಮಿಸಿ, ವಿವರಗಳನ್ನು ಖಚಿತಪಡಿಸಲು ಆಗಲಿಲ್ಲ. ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ ನಿಮಗೆ ಕರೆ ಮಾಡಿಸುತ್ತೇನೆ."
+  hi: "माफ़ कीजिए, जानकारी की पुष्टि नहीं हो पाई। मैं फ्रंट डेस्क से आपको कॉल करवाती हूँ।"
+unknown_number:
+  en: "I can't find this number in our records, so I'll ask the front desk to call you back."
+  kn: "ಈ ನಂಬರ್ ನಮ್ಮ ದಾಖಲೆಯಲ್ಲಿ ಸಿಗುತ್ತಿಲ್ಲ. ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ ನಿಮಗೆ ಕರೆ ಮಾಡಿಸುತ್ತೇನೆ."
+  hi: "यह नंबर हमारे रिकॉर्ड में नहीं मिल रहा। मैं फ्रंट डेस्क से आपको कॉल करवाती हूँ।"
+callback_waiting:
+  en: "The front desk already has your request and will call you back soon."
+  kn: "ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ಗೆ ನಿಮ್ಮ ವಿನಂತಿ ತಲುಪಿದೆ, ಸ್ವಲ್ಪ ಹೊತ್ತಿನಲ್ಲಿ ಕರೆ ಮಾಡುತ್ತಾರೆ."
+  hi: "फ्रंट डेस्क को आपका अनुरोध मिल गया है, वे जल्द ही आपको कॉल करेंगे।"
+verified:
+  en: "Thank you, I have {name}'s record."
+  kn: "ಧನ್ಯವಾದ, {name} ಅವರ ದಾಖಲೆ ಸಿಕ್ಕಿತು."
+  hi: "धन्यवाद, {name} का रिकॉर्ड मिल गया।"
+ask_need:
+  en: "Which department do you need, and which day suits you?"
+  kn: "ಯಾವ ವಿಭಾಗ ಬೇಕು, ಯಾವ ದಿನ ಅನುಕೂಲ?"
+  hi: "किस विभाग में दिखाना है, और कौन-सा दिन ठीक रहेगा?"
+already_booked:
+  en: "{name} already has an appointment {when}."
+  kn: "{name} ಅವರಿಗೆ ಈಗಾಗಲೇ {when} ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಇದೆ."
+  hi: "{name} का अपॉइंटमेंट पहले से {when} है।"
+move_q:
+  en: "Would you like to move it?"
+  kn: "ಅದನ್ನು ಬದಲಾಯಿಸಲೇ?"
+  hi: "क्या उसे बदल दूँ?"
+which_department:
+  en: "Which department do you need? For example General Medicine, Cardiology, Diabetology or Orthopaedics."
+  kn: "ಯಾವ ವಿಭಾಗ ಬೇಕು? ಉದಾಹರಣೆಗೆ General Medicine, Cardiology, Diabetology ಅಥವಾ Orthopaedics."
+  hi: "किस विभाग में दिखाना है? जैसे General Medicine, Cardiology, Diabetology या Orthopaedics."
+offer_one:
+  en: "{doctor} is free {a}. Shall I book it?"
+  kn: "{doctor} ಅವರು {a} ಸಿಗುತ್ತಾರೆ. ಬುಕ್ ಮಾಡಲೇ?"
+  hi: "{doctor} {a} को उपलब्ध हैं। बुक कर दूँ?"
+offer_two:
+  en: "{doctor} is free {a}, or {b}. Which would you prefer?"
+  kn: "{doctor} ಅವರು {a}, ಅಥವಾ {b} ಸಿಗುತ್ತಾರೆ. ಯಾವುದು ಅನುಕೂಲ?"
+  hi: "{doctor} {a}, या {b} को उपलब्ध हैं। कौन-सा समय ठीक रहेगा?"
+offer_two_mixed:
+  en: "I have {a} with {doc_a}, or {b} with {doc_b}. Which would you prefer?"
+  kn: "{a} {doc_a} ಅವರ ಬಳಿ, ಅಥವಾ {b} {doc_b} ಅವರ ಬಳಿ ಸಮಯ ಇದೆ. ಯಾವುದು ಅನುಕೂಲ?"
+  hi: "{a} {doc_a} के साथ, या {b} {doc_b} के साथ समय है। कौन-सा ठीक रहेगा?"
+offer_list_intro:
+  en: "These are the next free times:"
+  kn: "ಮುಂದಿನ ಖಾಲಿ ಸಮಯಗಳು ಇವು:"
+  hi: "अगले खाली समय ये हैं:"
+offer_list_reply:
+  en: "Reply with the number that suits you."
+  kn: "ನಿಮಗೆ ಅನುಕೂಲವಾದ ಸಂಖ್ಯೆಯನ್ನು ಉತ್ತರಿಸಿ."
+  hi: "जो समय ठीक लगे, उसका नंबर लिखकर भेजिए।"
+which_one:
+  en: "Which one would you like, the first or the second?"
+  kn: "ಯಾವುದು ಬೇಕು, ಮೊದಲನೆಯದಾ ಅಥವಾ ಎರಡನೆಯದಾ?"
+  hi: "कौन-सा चाहिए, पहला या दूसरा?"
+which_one_text:
+  en: "Please reply with the number of the time you'd like, or tell me another day."
+  kn: "ಬೇಕಾದ ಸಮಯದ ಸಂಖ್ಯೆಯನ್ನು ಉತ್ತರಿಸಿ, ಅಥವಾ ಬೇರೆ ದಿನ ಹೇಳಿ."
+  hi: "जो समय चाहिए उसका नंबर लिखिए, या कोई और दिन बताइए।"
+no_slots_widen:
+  en: "Nothing is free then, so I've looked at the next few days."
+  kn: "ಆ ಸಮಯದಲ್ಲಿ ಖಾಲಿ ಇಲ್ಲ, ಮುಂದಿನ ಕೆಲವು ದಿನಗಳನ್ನು ನೋಡಿದ್ದೇನೆ."
+  hi: "उस समय कुछ खाली नहीं है, इसलिए मैंने अगले कुछ दिन देखे हैं।"
+no_slots:
+  en: "There's nothing free at that time. Shall I look at another day?"
+  kn: "ಆ ಸಮಯದಲ್ಲಿ ಯಾವುದೂ ಖಾಲಿ ಇಲ್ಲ. ಬೇರೆ ದಿನ ನೋಡಲೇ?"
+  hi: "उस समय कुछ खाली नहीं है। कोई और दिन देखूँ?"
+booked_sent:
+  en: "Done. {name} is booked {when} with {doctor}. I've sent the details on WhatsApp."
+  kn: "ಆಯಿತು. {name} ಅವರಿಗೆ {when}, {doctor} ಅವರ ಬಳಿ ಬುಕ್ ಆಗಿದೆ. ವಿವರಗಳನ್ನು ವಾಟ್ಸಾಪ್‌ನಲ್ಲಿ ಕಳುಹಿಸಿದ್ದೇನೆ."
+  hi: "हो गया। {name} की बुकिंग {when}, {doctor} के साथ हो गई है। पूरी जानकारी WhatsApp पर भेज दी है।"
+booked:
+  en: "Done. {name} is booked {when} with {doctor}."
+  kn: "ಆಯಿತು. {name} ಅವರಿಗೆ {when}, {doctor} ಅವರ ಬಳಿ ಬುಕ್ ಆಗಿದೆ."
+  hi: "हो गया। {name} की बुकिंग {when}, {doctor} के साथ हो गई है।"
+moved_sent:
+  en: "Done. The appointment is now {when} with {doctor}. I've sent the new details on WhatsApp."
+  kn: "ಆಯಿತು. ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಈಗ {when}, {doctor} ಅವರ ಬಳಿ. ಹೊಸ ವಿವರಗಳನ್ನು ವಾಟ್ಸಾಪ್‌ನಲ್ಲಿ ಕಳುಹಿಸಿದ್ದೇನೆ."
+  hi: "हो गया। अपॉइंटमेंट अब {when}, {doctor} के साथ है। नई जानकारी WhatsApp पर भेज दी है।"
+moved:
+  en: "Done. The appointment is now {when} with {doctor}."
+  kn: "ಆಯಿತು. ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಈಗ {when}, {doctor} ಅವರ ಬಳಿ."
+  hi: "हो गया। अपॉइंटमेंट अब {when}, {doctor} के साथ है।"
+booking_retry:
+  en: "That didn't go through. Let me try once more."
+  kn: "ಅದು ಆಗಲಿಲ್ಲ. ಇನ್ನೊಮ್ಮೆ ಪ್ರಯತ್ನಿಸುತ್ತೇನೆ."
+  hi: "वह नहीं हो पाया। मैं एक बार फिर कोशिश करती हूँ।"
+booking_failed_callback:
+  en: "Our booking system isn't responding, so nothing is booked yet. The front desk will call you back within the hour."
+  kn: "ಬುಕಿಂಗ್ ವ್ಯವಸ್ಥೆ ಈಗ ಪ್ರತಿಕ್ರಿಯಿಸುತ್ತಿಲ್ಲ, ಹಾಗಾಗಿ ಇನ್ನೂ ಏನೂ ಬುಕ್ ಆಗಿಲ್ಲ. ಒಂದು ಗಂಟೆಯೊಳಗೆ ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ ಕರೆ ಬರುತ್ತದೆ."
+  hi: "बुकिंग सिस्टम अभी जवाब नहीं दे रहा, इसलिए अभी कुछ बुक नहीं हुआ है। फ्रंट डेस्क एक घंटे के अंदर आपको कॉल करेगा।"
+slot_taken:
+  en: "Someone just took that time. Let me find the next free one."
+  kn: "ಆ ಸಮಯ ಈಗಷ್ಟೇ ಬೇರೆಯವರಿಗೆ ಹೋಯಿತು. ಮುಂದಿನ ಖಾಲಿ ಸಮಯ ನೋಡುತ್ತೇನೆ."
+  hi: "वह समय अभी-अभी किसी और ने ले लिया। मैं अगला खाली समय देखती हूँ।"
+token:
+  en: "Your token is {token}. Number {now_serving} is with the doctor now, so {ahead} people are ahead of you. Please leave home by {leave_by}."
+  kn: "ನಿಮ್ಮ ಟೋಕನ್ {token}. ಈಗ {now_serving}ನೇ ಸಂಖ್ಯೆ ಡಾಕ್ಟರ್ ಬಳಿ ಇದೆ, ನಿಮ್ಮ ಮುಂದೆ {ahead} ಜನ ಇದ್ದಾರೆ. {leave_by}ಕ್ಕೆ ಮನೆಯಿಂದ ಹೊರಡಿ."
+  hi: "आपका टोकन {token} है। अभी {now_serving} नंबर डॉक्टर के पास है, आपसे पहले {ahead} लोग हैं। {leave_by} तक घर से निकल जाइए।"
+token_not_today:
+  en: "Your visit is {when}. Tokens are given on the morning of the visit, and we'll send yours on WhatsApp."
+  kn: "ನಿಮ್ಮ ಭೇಟಿ {when}. ಟೋಕನ್ ಭೇಟಿಯ ದಿನ ಬೆಳಿಗ್ಗೆ ಸಿಗುತ್ತದೆ, ಅದನ್ನು ವಾಟ್ಸಾಪ್‌ನಲ್ಲಿ ಕಳುಹಿಸುತ್ತೇವೆ."
+  hi: "आपकी विज़िट {when} है। टोकन विज़िट वाले दिन सुबह मिलता है, हम उसे WhatsApp पर भेज देंगे।"
+token_unavailable:
+  en: "I can't see the token queue right now. Please check again in a few minutes."
+  kn: "ಟೋಕನ್ ವಿವರ ಈಗ ಸಿಗುತ್ತಿಲ್ಲ. ಕೆಲವು ನಿಮಿಷಗಳ ನಂತರ ಮತ್ತೆ ಕೇಳಿ."
+  hi: "टोकन की जानकारी अभी नहीं मिल रही। कुछ मिनट बाद फिर पूछिए।"
+no_appointment:
+  en: "I don't see an upcoming appointment. Would you like me to book one?"
+  kn: "ಮುಂದಿನ ಯಾವುದೇ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಕಾಣುತ್ತಿಲ್ಲ. ಒಂದನ್ನು ಬುಕ್ ಮಾಡಲೇ?"
+  hi: "कोई आने वाला अपॉइंटमेंट नहीं दिख रहा। क्या मैं एक बुक कर दूँ?"
+info_unknown:
+  en: "I don't have that information in front of me. Someone from the front desk will call you back."
+  kn: "ಆ ಮಾಹಿತಿ ನನ್ನ ಬಳಿ ಇಲ್ಲ. ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ ಒಬ್ಬರು ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತಾರೆ."
+  hi: "यह जानकारी अभी मेरे पास नहीं है। फ्रंट डेस्क से कोई आपको कॉल करेगा।"
+callback_done:
+  en: "Someone from the front desk will call you within {within} minutes."
+  kn: "{within} ನಿಮಿಷಗಳೊಳಗೆ ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ ನಿಮಗೆ ಕರೆ ಬರುತ್ತದೆ."
+  hi: "फ्रंट डेस्क से {within} मिनट के अंदर आपको कॉल आएगा।"
+callback_failed:
+  en: "I couldn't log that just now. Please call the front desk directly."
+  kn: "ಈಗ ಅದನ್ನು ದಾಖಲಿಸಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ನೇರವಾಗಿ ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ಗೆ ಕರೆ ಮಾಡಿ."
+  hi: "अभी यह दर्ज नहीं हो पाया। कृपया सीधे फ्रंट डेस्क को कॉल कीजिए।"
+with_nurse:
+  en: "Our duty nurse has the details and will speak with you shortly. Bookings are on hold until then."
+  kn: "ನಮ್ಮ ಡ್ಯೂಟಿ ನರ್ಸ್ ಬಳಿ ಎಲ್ಲ ವಿವರಗಳಿವೆ, ಸ್ವಲ್ಪ ಹೊತ್ತಿನಲ್ಲಿ ಮಾತನಾಡುತ್ತಾರೆ. ಅಲ್ಲಿಯವರೆಗೆ ಬುಕಿಂಗ್ ತಡೆಹಿಡಿಯಲಾಗಿದೆ."
+  hi: "हमारी ड्यूटी नर्स के पास पूरी जानकारी है, वे थोड़ी देर में आपसे बात करेंगी। तब तक बुकिंग रुकी हुई है।"
+generic_error:
+  en: "Sorry, I couldn't finish that. I'll ask the front desk to call you back."
+  kn: "ಕ್ಷಮಿಸಿ, ಅದನ್ನು ಮುಗಿಸಲು ಆಗಲಿಲ್ಲ. ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ ನಿಮಗೆ ಕರೆ ಮಾಡಿಸುತ್ತೇನೆ."
+  hi: "माफ़ कीजिए, यह पूरा नहीं हो पाया। मैं फ्रंट डेस्क से आपको कॉल करवाती हूँ।"
+anything_else:
+  en: "Is there anything else I can help with?"
+  kn: "ಇನ್ನೇನಾದರೂ ಸಹಾಯ ಬೇಕೇ?"
+  hi: "और कुछ मदद चाहिए?"
+bye:
+  en: "You're welcome. Take care."
+  kn: "ಸರಿ, ಧನ್ಯವಾದ. ಆರೋಗ್ಯ ನೋಡಿಕೊಳ್ಳಿ."
+  hi: "ठीक है, धन्यवाद। अपना ख़याल रखिए।"
+not_understood:
+  en: "Sorry, I didn't follow. I can book or change an appointment, tell you your token, or share the OPD timings."
+  kn: "ಕ್ಷಮಿಸಿ, ಅರ್ಥವಾಗಲಿಲ್ಲ. ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಬುಕ್ ಮಾಡಲು ಅಥವಾ ಬದಲಾಯಿಸಲು, ಟೋಕನ್ ತಿಳಿಸಲು, ಅಥವಾ OPD ಸಮಯ ಹೇಳಲು ಸಹಾಯ ಮಾಡಬಲ್ಲೆ."
+  hi: "माफ़ कीजिए, समझ नहीं आया। मैं अपॉइंटमेंट बुक करने या बदलने, टोकन बताने, या OPD का समय बताने में मदद कर सकती हूँ।"

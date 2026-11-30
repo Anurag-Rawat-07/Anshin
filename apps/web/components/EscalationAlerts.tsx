@@ -85,12 +85,12 @@ export function EscalationAlerts() {
       {alerts.map((a) => (
         <div
           key={a.escalation_id + a.at}
-          className="rounded-lg border border-destructive/50 bg-card p-3 shadow-lg"
+          className="rounded-xl border border-destructive/30 bg-card p-3.5 shadow-lg"
         >
           <div className="flex items-center gap-2">
             <BellRing className="h-4 w-4 text-destructive" />
             <span className="text-sm font-semibold">
-              {a.target === "duty_nurse" ? "Sent to the duty nurse" : "Sent to the front desk"}
+              {a.target === "duty_nurse" ? "The duty nurse is needed" : "The front desk is needed"}
             </span>
             <UrgencyBadge urgency={a.urgency} />
             <button
@@ -103,12 +103,15 @@ export function EscalationAlerts() {
           </div>
           <p className="mt-1 line-clamp-3 text-sm">{a.summary}</p>
           <div className="mt-2 flex items-center gap-3 text-xs">
-            <Link href="/dashboard/nurse" className="font-medium text-primary underline">
-              Open nurse queue
+            <Link
+              href={`/dashboard/nurse#${a.escalation_id}`}
+              className="font-medium text-primary hover:underline"
+            >
+              Open the case
             </Link>
             {a.call_id && (
-              <Link href={`/dashboard/calls/${a.call_id}`} className="text-primary underline">
-                Open call
+              <Link href={`/dashboard/calls/${a.call_id}`} className="text-primary hover:underline">
+                See the call
               </Link>
             )}
             <button
@@ -116,7 +119,7 @@ export function EscalationAlerts() {
               onClick={() => setSoundOn((s) => !s)}
             >
               {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-              {soundOn ? (blocked ? "click the page to enable sound" : "sound on") : "muted"}
+              {soundOn ? (blocked ? "click anywhere to allow sound" : "sound on") : "muted"}
             </button>
           </div>
         </div>
