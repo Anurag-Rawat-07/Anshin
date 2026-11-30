@@ -1,4 +1,5 @@
-"""Anshin speech service: local STT (faster-whisper) and TTS (MMS-TTS / Indic Parler-TTS).
+"""Anshin speech service: local STT (faster-whisper) and TTS (SYSPIN female voices, MMS-TTS
+fallback, or Indic Parler-TTS).
 
 Contract (docs/CONTRACTS.md, "Speech service"):
   GET  /health -> {"status": "loading"|"ready", "models": {...}, ...}   (always 200, instant)
@@ -124,7 +125,7 @@ def _wav(samples: np.ndarray, sr: int) -> bytes:
 
 @app.post("/tts")
 async def tts(req: TTSRequest):
-    if req.language not in registry.mms and not registry.parler:
+    if not registry.can_speak(req.language):
         return _loading(f"TTS voice '{req.language}'")
     t0 = time.perf_counter()
     samples, sr, engine = await run_in_threadpool(

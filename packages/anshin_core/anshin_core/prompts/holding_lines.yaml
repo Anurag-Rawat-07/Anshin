@@ -47,3 +47,7 @@ language_menu:
   kn: "ಕನ್ನಡಕ್ಕೆ ಒಂದು ಒತ್ತಿ."
   hi: "हिंदी के लिए दो दबाइए।"
   en: "For English, press three."
+language_switched:
+  en: "Sure, let's continue in English."
+  kn: "ಸರಿ, ಕನ್ನಡದಲ್ಲಿ ಮುಂದುವರಿಸೋಣ."
+  hi: "ठीक है, हिंदी में बात करते हैं।"

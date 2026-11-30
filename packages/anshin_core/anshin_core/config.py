@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     openai_compatible_base_url: str = ""
     openai_compatible_api_key: str = ""
     llm_model: str = "gemini-3.5-flash-lite"
+    # No LLM key: answer from the rule-based demo script (llm/scripted.py) instead of
+    # "Key not set". Its proposals still go through the guards. false -> listen-only.
+    demo_script: bool = True
 
     # --- Speech (local services/speech: faster-whisper + MMS-TTS, no keys) ---
     speech_url: str = "http://speech:8001"
@@ -31,7 +34,7 @@ class Settings(BaseSettings):
     whisper_model_kn: str = "vasista22/whisper-kannada-small"  # Kannada fine-tune
     whisper_fallback_model: str = "tiny"  # "none" -> straight to keypad
     whisper_fallback_model_kn: str = "vasista22/whisper-kannada-tiny"
-    tts_engine: str = "mms"  # mms | indic_parler
+    tts_engine: str = "syspin"  # syspin (female voices) | mms | indic_parler
 
     # --- WhatsApp (real Meta Cloud API; simulator when empty) ---
     whatsapp_token: str = ""
@@ -117,7 +120,13 @@ def key_status(settings: Settings | None = None) -> dict[str, KeyStatus]:
             env=llm_env,
             feature="Agent replies and tool proposals",
             fallback=(
-                "Calls still connect: Anshin transcribes the caller and says its key is not set"
+                "The demo script answers instead: booking, moving a visit, tokens and OPD "
+                "timings, through the same checks as the real model"
+                if s.demo_script
+                else (
+                    "Calls still connect: Anshin transcribes the caller and says its key is "
+                    "not set"
+                )
             ),
         ),
         "WHATSAPP": KeyStatus(

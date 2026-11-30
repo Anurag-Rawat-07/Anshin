@@ -36,6 +36,7 @@ from .journey.states import Actor, Channel, JourneyState, Urgency
 from .keypad import keypad_accept_text, keypad_prompt, remember_offers
 from .llm import KeyNotSet, LLMError, LLMMessage, get_llm
 from .llm.base import LLMChunk, LLMProvider
+from .llm.scripted import ScriptedProvider
 from .models import Event, SafetySignal, ToolProposal, ToolResult, Turn
 from .prompts import load_holding_line
 from .prompts.builder import build_system_prompt
@@ -523,8 +524,8 @@ async def handle_turn(
 ) -> AsyncIterator[OrchestratorOutput]:
     """Process one caller turn and stream what to say.
 
-    With no LLM key this yields a single clear "Key not set" sentence instead of raising,
-    so text channels can show it and nothing crashes (safety still runs).
+    With no LLM key the demo script answers (``DEMO_SCRIPT``, default on); with it off,
+    a single clear "Key not set" sentence instead of raising (safety still runs).
     """
     s = settings or get_settings()
     ctx.turn_sources = []
@@ -549,6 +550,10 @@ async def handle_turn(
         if handed_off:
             return
     provider = llm or get_llm(s)
+    if (isinstance(provider, KeyNotSet) or not provider) and s.demo_script:
+        # No key: the demo script answers instead. It only proposes, like a model, so
+        # the guards, tools and filters below run exactly as they do with a real LLM.
+        provider = ScriptedProvider(ctx)
     if isinstance(provider, KeyNotSet) or not provider:
         status = key_status(s)["LLM"]
         yield OrchestratorOutput(
