@@ -2,25 +2,53 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Petrol palette. Neutrals lean slightly toward the brand's blue so they read as chosen;
+ * one deep petrol for Anshin itself (actions, links, the logo). Colour is otherwise kept
+ * for status only, and petrol stays clear of all three:
+ *   red = urgent / needs a person now, amber = waiting, green = done.
+ */
 :root {
-  --background: 210 25% 97%;
-  --foreground: 222 30% 14%;
+  --background: 200 14% 97%;
+  --foreground: 198 20% 13%;
   --card: 0 0% 100%;
-  --border: 214 22% 88%;
-  --muted: 212 25% 94%;
-  --muted-foreground: 215 14% 42%;
-  --primary: 174 72% 30%;
+  --border: 200 12% 89%;
+  --muted: 200 16% 94%;
+  --muted-foreground: 200 8% 40%;
+  --primary: 199 63% 29%;
   --primary-foreground: 0 0% 100%;
-  --accent: 174 50% 94%;
-  --destructive: 0 72% 46%;
-  --warning: 38 92% 50%;
-  --success: 152 60% 34%;
+  --accent: 197 35% 92%;
+  --destructive: 8 62% 47%;
+  --destructive-soft: 7 70% 95%;
+  --warning: 36 88% 46%;
+  --warning-soft: 40 90% 94%;
+  --warning-foreground: 35 79% 30%;
+  --success: 151 45% 34%;
+  --success-soft: 145 35% 93%;
 }
 
 body {
   @apply bg-background text-foreground antialiased;
+  font-feature-settings:
+    "cv11" 1,
+    "tnum" 0;
 }
 
 code {
   @apply rounded bg-muted px-1 py-0.5 font-mono text-[0.85em];
+}
+
+@layer utilities {
+  /* A new row or card fades in from a soft highlight, so live data is visibly live. */
+  .animate-arrive {
+    animation: arrive 2.4s ease-out;
+  }
+  @keyframes arrive {
+    0% {
+      background-color: hsl(var(--accent));
+    }
+    100% {
+      background-color: transparent;
+    }
+  }
 }

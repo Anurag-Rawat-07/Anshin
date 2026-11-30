@@ -4,23 +4,30 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Headphones } from "lucide-react";
+import { ArrowLeft, Headphones, Siren } from "lucide-react";
 import { JourneyStepper } from "@/components/JourneyStepper";
-import { LatencyBar, LatencyLegend } from "@/components/LatencyBar";
 import { MaskedField } from "@/components/MaskedField";
 import { ToolLog } from "@/components/ToolLog";
-import { UrgencyBadge } from "@/components/UrgencyBadge";
 import { VisitNotesForm } from "@/components/VisitNotesForm";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LIVEKIT_URL, api } from "@/lib/api";
+import { isSample, outcomeOf } from "@/lib/labels";
 import type { CallDetail, JourneyState, StaffJoinResponse } from "@/lib/types";
-import { LANG_LABEL, clock, cn, duration } from "@/lib/utils";
+import { LANG_LABEL, clock, cn, duration, lowerFirst } from "@/lib/utils";
 import { useLiveEvents } from "@/lib/ws";
 
 /** After the booking is confirmed, the doctor can write visit notes (A5.1). */
 const NOTES_STATES: JourneyState[] = ["REMIND_RESCHEDULE", "QUEUE_VISIT_DAY", "FOLLOW_UP"];
+const INDIC = /[ऀ-ॿಀ-೿]/;
+const TONE = {
+  success: "success",
+  warning: "warning",
+  danger: "destructive",
+  muted: "muted",
+} as const;
 
 const StaffCallRoom = dynamic(() => import("@/components/StaffCallRoom"), { ssr: false });
 
@@ -29,6 +36,7 @@ export default function CallDetailPage() {
   const [d, setD] = useState<CallDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [showEn, setShowEn] = useState(true);
+  const [en, setEn] = useState<Record<string, string | null>>({});
   const [joined, setJoined] = useState<StaffJoinResponse | null>(null);
   const [joinErr, setJoinErr] = useState<string | null>(null);
 
@@ -47,41 +55,90 @@ export default function CallDetailPage() {
     if (e.call_id === id && !e.replay) load();
   });
 
-  if (err) return <p className="text-sm text-destructive">Could not load call: {err}</p>;
-  if (!d) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  // Live calls have no stored translation: ask for the English of what is on screen.
+  useEffect(() => {
+    if (!showEn || !d) return;
+    const missing = d.transcript
+      .map((t) => t.text)
+      .filter((t) => INDIC.test(t) && !(t in en))
+      .filter((t) => !d.transcript.find((x) => x.text === t)?.translation_en);
+    if (missing.length === 0) return;
+    api
+      .translate(Array.from(new Set(missing)))
+      .then((r) =>
+        setEn((prev) => ({ ...prev, ...Object.fromEntries(r.items.map((i) => [i.text, i.en])) })),
+      )
+      .catch(() =>
+        setEn((prev) => ({ ...prev, ...Object.fromEntries(missing.map((t) => [t, null])) })),
+      );
+  }, [showEn, d, en]);
+
+  if (err)
+    return (
+      <p className="text-sm text-destructive">
+        Couldn&apos;t load this call. <Link href="/dashboard">Back to the front desk</Link>.
+      </p>
+    );
+  if (!d) return <p className="text-sm text-muted-foreground">Loading the call…</p>;
 
   const escalatedFrom = [...d.events]
     .reverse()
     .find((e) => e.type === "journey.state_changed" && e.payload.to === "ESCALATED")?.payload
     .from as JourneyState | undefined;
   const urgencyEvents = d.events.filter((e) => e.type === "urgency.changed");
+  const live = d.call.status === "live";
+  const out = outcomeOf(d.call.outcome);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <Link href="/dashboard" className="text-muted-foreground hover:text-foreground">
+        <Link
+          href="/dashboard"
+          className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+          aria-label="Back to the front desk"
+        >
           <ArrowLeft className="h-4 w-4" />
         </Link>
-        <h1 className="text-xl font-semibold">{d.patient?.name_masked ?? "Unknown caller"}</h1>
-        <UrgencyBadge urgency={d.journey?.urgency} />
-        <Badge variant="muted">{LANG_LABEL[d.call.lang] ?? d.call.lang}</Badge>
-        <Badge variant={d.call.status === "live" ? "destructive" : "outline"}>
-          {d.call.status === "live" ? "live" : (d.call.outcome ?? "ended")}
-        </Badge>
-        <span className="text-sm text-muted-foreground">
-          {clock(d.call.started_at)} · {duration(d.call.duration_s)}
-        </span>
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">
+            {d.patient?.name_masked ?? "Unknown caller"}
+            {isSample(d.call.id) && (
+              <span className="ml-2 align-middle text-xs font-normal text-muted-foreground">
+                Sample call
+              </span>
+            )}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {clock(d.call.started_at)} · {duration(d.call.duration_s)} ·{" "}
+            {LANG_LABEL[d.call.lang] ?? d.call.lang}
+            {d.call.caller_relation &&
+              d.call.caller_relation !== "self" &&
+              ` · called by ${d.call.caller_relation}`}
+          </p>
+        </div>
+        {live ? (
+          <Badge variant="success">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" /> On the line
+          </Badge>
+        ) : (
+          <Badge variant={TONE[out.tone]}>{out.label}</Badge>
+        )}
+        {d.journey?.urgency && d.journey.urgency !== "LOW" && (
+          <Badge variant={d.journey.urgency === "HIGH" ? "destructive" : "warning"}>
+            {d.journey.urgency === "HIGH" ? "Urgent" : "Needs care"}
+          </Badge>
+        )}
         <div className="ml-auto">
           <Button
-            variant="outline"
+            variant={d.escalation && live ? "destructive" : "outline"}
             size="sm"
-            disabled={d.call.status !== "live" || !d.escalation || !!joined}
+            disabled={!live || !d.escalation || !!joined}
             title={
-              d.call.status !== "live"
-                ? "Call has ended"
+              !live
+                ? "The call has ended"
                 : d.escalation
-                  ? "Join the call (Anshin goes silent)"
-                  : "Only escalated calls can be joined"
+                  ? "Join the call. Anshin stops talking."
+                  : "Only calls handed to a person can be joined"
             }
             onClick={async () => {
               if (!d.escalation) return;
@@ -93,7 +150,7 @@ export default function CallDetailPage() {
               }
             }}
           >
-            <Headphones className="h-4 w-4" /> Join call
+            <Headphones className="h-4 w-4" /> Join the call
           </Button>
         </div>
       </div>
@@ -106,13 +163,39 @@ export default function CallDetailPage() {
       )}
       {joinErr && <p className="text-sm text-destructive">{joinErr}</p>}
 
+      {d.escalation && (
+        <div className="flex items-start gap-3 rounded-xl border border-destructive/25 bg-destructive-soft px-4 py-3">
+          <Siren className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+          <div className="text-sm">
+            <p className="font-semibold text-destructive">
+              Handed to the {d.escalation.target === "duty_nurse" ? "duty nurse" : "front desk"}
+              {d.escalation.status === "closed"
+                ? " · resolved"
+                : d.escalation.status === "accepted"
+                  ? ` · ${d.escalation.accepted_by ?? "staff"} has it`
+                  : " · waiting"}
+            </p>
+            <p>{d.escalation.summary.reason ?? d.escalation.reason}</p>
+            {d.escalation.summary.what_was_happening && (
+              <p className="text-muted-foreground">
+                Anshin was {lowerFirst(d.escalation.summary.what_was_happening)}.
+              </p>
+            )}
+          </div>
+          <Link
+            href={`/dashboard/nurse#${d.escalation.id}`}
+            className="ml-auto shrink-0 text-sm font-medium text-primary hover:underline"
+          >
+            Open in nurse queue
+          </Link>
+        </div>
+      )}
+
       {d.journey && (
         <Card>
           <CardHeader>
-            <CardTitle>Journey</CardTitle>
-            <CardDescription>
-              {d.journey.summary} · version {d.journey.version}
-            </CardDescription>
+            <CardTitle>Where this patient is</CardTitle>
+            <CardDescription>{d.journey.summary}</CardDescription>
           </CardHeader>
           <CardContent>
             <JourneyStepper state={d.journey.state} previous={escalatedFrom} />
@@ -124,68 +207,55 @@ export default function CallDetailPage() {
         <VisitNotesForm journeyId={d.journey.id} onSaved={() => load()} />
       )}
 
-      {d.escalation && (
-        <Card className="border-destructive/40">
-          <CardHeader>
-            <CardTitle className="text-destructive">
-              Handed to {d.escalation.target.replace("_", " ")} · {d.escalation.status}
-            </CardTitle>
-            <CardDescription>{d.escalation.reason}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-1 text-sm">
-            <p>{d.escalation.summary.reason}</p>
-            <p className="text-muted-foreground">{d.escalation.summary.what_was_happening}</p>
-          </CardContent>
-        </Card>
-      )}
-
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader className="flex-row items-center justify-between">
-            <CardTitle>Transcript</CardTitle>
-            <label className="flex items-center gap-2 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={showEn}
-                onChange={(e) => setShowEn(e.target.checked)}
-              />
-              English translation
+            <CardTitle>Conversation</CardTitle>
+            <label className="inline-flex cursor-pointer select-none items-center gap-2 text-xs font-medium text-muted-foreground">
+              Show English
+              <Switch checked={showEn} onChange={setShowEn} size="sm" />
             </label>
           </CardHeader>
           <CardContent>
             <ol className="space-y-3">
-              {d.transcript.map((t) => (
-                <li key={t.seq} className={cn("flex", t.speaker === "agent" && "justify-end")}>
-                  <div
-                    className={cn(
-                      "max-w-[80%] rounded-lg px-3 py-2 text-sm",
-                      t.speaker === "caller" ? "bg-muted" : "bg-accent",
-                    )}
-                  >
-                    <p className="mb-0.5 text-[11px] text-muted-foreground">
-                      {t.speaker === "caller" ? "Caller" : "Anshin"} · {clock(t.ts)}
-                    </p>
-                    <p>
-                      {t.text}
-                      {t.interrupted && (
-                        <span className="ml-1 rounded bg-destructive/10 px-1 text-[11px] text-destructive">
-                          stopped mid-sentence
-                        </span>
+              {d.transcript.map((t) => {
+                const english = t.translation_en ?? en[t.text] ?? null;
+                return (
+                  <li key={t.seq} className={cn("flex", t.speaker === "agent" && "justify-end")}>
+                    <div
+                      className={cn(
+                        "max-w-[80%] rounded-2xl px-3.5 py-2 text-sm",
+                        t.speaker === "caller"
+                          ? "rounded-bl-md bg-muted"
+                          : "rounded-br-md bg-accent",
                       )}
-                    </p>
-                    {showEn && t.translation_en && t.translation_en !== t.text && (
-                      <p className="mt-1 text-xs italic text-muted-foreground">
-                        {t.translation_en}
+                    >
+                      <p className="mb-0.5 text-[11px] text-muted-foreground">
+                        {t.speaker === "caller" ? "Caller" : "Anshin"} · {clock(t.ts)}
                       </p>
-                    )}
-                    {t.sources.length > 0 && (
-                      <p className="mt-1 text-[11px] text-primary">
-                        source: {t.sources.join(", ")}
+                      <p>
+                        {t.text}
+                        {t.interrupted && (
+                          <span className="ml-1 rounded bg-destructive-soft px-1 text-[11px] text-destructive">
+                            cut off here
+                          </span>
+                        )}
                       </p>
-                    )}
-                  </div>
-                </li>
-              ))}
+                      {showEn && english && english !== t.text && (
+                        <p className="mt-1 text-xs italic text-muted-foreground">{english}</p>
+                      )}
+                      {t.sources.length > 0 && (
+                        <p className="mt-1 text-[11px] text-primary">
+                          from the approved document: {t.sources.join(", ")}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+              {d.transcript.length === 0 && (
+                <li className="text-sm text-muted-foreground">Nothing said yet.</li>
+              )}
             </ol>
           </CardContent>
         </Card>
@@ -198,9 +268,6 @@ export default function CallDetailPage() {
                 <CardDescription>
                   {d.patient.age} y · {d.patient.gender} · prefers{" "}
                   {LANG_LABEL[d.patient.preferred_lang]}
-                  {d.call.caller_relation &&
-                    d.call.caller_relation !== "self" &&
-                    ` · called by ${d.call.caller_relation}`}
                 </CardDescription>
               </CardHeader>
               <CardContent className="divide-y divide-border">
@@ -222,8 +289,8 @@ export default function CallDetailPage() {
           {urgencyEvents.length > 0 && (
             <Card>
               <CardHeader>
-                <CardTitle>Safety signals</CardTitle>
-                <CardDescription>Urgency only rises during a call.</CardDescription>
+                <CardTitle>Why it was flagged</CardTitle>
+                <CardDescription>Urgency can only go up during a call, never down.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-2 text-xs">
                 {urgencyEvents.map((e) => (
@@ -247,8 +314,10 @@ export default function CallDetailPage() {
           )}
           <Card>
             <CardHeader>
-              <CardTitle>Tool log</CardTitle>
-              <CardDescription>LLM proposes · code decides</CardDescription>
+              <CardTitle>What Anshin did</CardTitle>
+              <CardDescription>
+                Each step Anshin asked for, and whether our checks allowed it.
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <ToolLog tools={d.tools} />
@@ -256,26 +325,6 @@ export default function CallDetailPage() {
           </Card>
         </div>
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Stage timings per turn</CardTitle>
-          <LatencyLegend />
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {d.timings.map((t) => (
-            <div key={t.turn} className="flex items-center gap-3">
-              <span className="w-14 text-xs text-muted-foreground">Turn {t.turn}</span>
-              <div className="flex-1">
-                <LatencyBar t={t} />
-              </div>
-            </div>
-          ))}
-          {d.timings.length === 0 && (
-            <p className="text-sm text-muted-foreground">No timings recorded.</p>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }

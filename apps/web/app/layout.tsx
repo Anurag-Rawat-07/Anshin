@@ -19,7 +19,7 @@ const devanagari = Noto_Sans_Devanagari({
 });
 
 export const metadata: Metadata = {
-  title: "Anshin · AI receptionist",
+  title: "Anshin · Hospital front desk",
   description: "Multilingual (Kannada, Hindi, English) AI voice receptionist for hospitals.",
 };
 

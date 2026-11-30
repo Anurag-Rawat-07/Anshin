@@ -2,40 +2,42 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, PhoneCall, PhoneIncoming, Stethoscope, Timer } from "lucide-react";
-import { CallbackList } from "@/components/CallbackList";
-import { KeyNotSetBanner } from "@/components/KeyNotSetBanner";
-import { OutboxList } from "@/components/OutboxList";
-import { UrgencyBadge } from "@/components/UrgencyBadge";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { api } from "@/lib/api";
 import {
-  isEvent,
-  type CallbackTicket,
-  type CallSummary,
-  type EventType,
-  type LiveEvent,
-  type OutboxItem,
-  type Stats,
+  ArrowRight,
+  CheckCircle2,
+  MessageCircle,
+  Phone,
+  PhoneIncoming,
+  PhoneOutgoing,
+  Siren,
+} from "lucide-react";
+import { KeyNotSetBanner } from "@/components/KeyNotSetBanner";
+import { MaskedField } from "@/components/MaskedField";
+import { OutboxList } from "@/components/OutboxList";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { EmptyState, Section, Segmented } from "@/components/ui/card";
+import { api } from "@/lib/api";
+import { useArrivals, useNow } from "@/lib/hooks";
+import { isSample, outcomeOf, stateNow } from "@/lib/labels";
+import type {
+  CallbackTicket,
+  CallSummary,
+  Escalation,
+  EventType,
+  OutboxItem,
+  Stats,
 } from "@/lib/types";
-import { LANG_LABEL, clock, duration, stateLabel, timeAgo } from "@/lib/utils";
+import { LANG_LABEL, clock, cn, duration, elapsed, timeAgo, waited } from "@/lib/utils";
 import { useLiveEvents } from "@/lib/ws";
 
-const OUTCOME_VARIANT: Record<string, "success" | "destructive" | "warning" | "muted"> = {
-  booked: "success",
-  rescheduled: "success",
-  escalated: "destructive",
-  callback: "warning",
-};
-
-// Events after which stats, calls, callbacks and messages may have changed. A callback
-// ticket has no event of its own: it is opened inside a tool call or a turn, so the
-// turn's reply (voice or WhatsApp) is the signal.
+// Events after which the lists may have changed. A callback ticket has no event of its
+// own: it is opened inside a tool call or a turn, so the turn's reply is the signal.
 const RELOAD_ON = new Set<EventType>([
   "call.started",
   "call.ended",
   "escalation.created",
+  "journey.state_changed",
   "tool.result",
   "turn.reply",
   "whatsapp.message",
@@ -43,292 +45,421 @@ const RELOAD_ON = new Set<EventType>([
 ]);
 const RELOAD_DEBOUNCE_MS = 400;
 
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  hint,
-}: {
-  icon: typeof Activity;
-  label: string;
-  value: string | number;
-  hint?: string;
-}) {
+const TONE = {
+  success: "success",
+  warning: "warning",
+  danger: "destructive",
+  muted: "muted",
+} as const;
+
+/** The API masks names; "—" means the caller was never identified. */
+function who(masked: string | null | undefined): string {
+  return !masked || masked === "—" ? "Unknown caller" : masked;
+}
+
+function SampleTag({ id }: { id: string | null | undefined }) {
+  if (!isSample(id)) return null;
   return (
-    <Card>
-      <CardContent className="flex items-start gap-3 p-4">
-        <div className="rounded-md bg-accent p-2 text-primary">
-          <Icon className="h-4 w-4" />
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="text-2xl font-semibold tabular-nums">{value}</p>
-          {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
-        </div>
-      </CardContent>
-    </Card>
+    <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground">
+      Sample
+    </span>
   );
 }
 
-function eventLine(e: LiveEvent): string {
-  const p = e.payload as Record<string, any>;
-  switch (e.type) {
-    case "turn.transcript":
-      return `Caller: ${p.text}`;
-    case "turn.reply":
-      return `Anshin: ${p.text}${p.interrupted ? " [stopped]" : ""}`;
-    case "tool.proposed":
-      return `proposed ${p.tool}`;
-    case "tool.result":
-      return `${p.tool} ${p.ok ? "ok" : "failed"} (${p.ms} ms)${p.reason ? `: ${p.reason}` : ""}`;
-    case "journey.state_changed":
-      return `${p.from} → ${p.to}`;
-    case "urgency.changed":
-      return `urgency ${p.from} → ${p.to}: ${p.reason ?? ""}`;
-    case "escalation.created":
-      return `sent to ${p.target}: ${p.summary}`;
-    case "whatsapp.message":
-      return `WhatsApp ${p.direction}: ${p.body}`;
-    case "outbox.sent":
-      return `${p.channel} ${p.status}${p.fallback_of ? ` (fallback of ${p.fallback_of})` : ""}`;
-    default:
-      return e.type;
-  }
+function LiveIndicator({ connected, updatedAt }: { connected: boolean; updatedAt: number }) {
+  useNow(5000); // re-render so "updated … ago" stays true
+  return (
+    <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+      <span className="relative flex h-2 w-2">
+        {connected && (
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success/50" />
+        )}
+        <span
+          className={cn(
+            "relative inline-flex h-2 w-2 rounded-full",
+            connected ? "bg-success" : "bg-muted-foreground/50",
+          )}
+        />
+      </span>
+      {connected ? "Live" : "Reconnecting…"}
+      {updatedAt > 0 && <span>· updated {timeAgo(new Date(updatedAt).toISOString())}</span>}
+    </span>
+  );
+}
+
+function Summary({ stats, openCases }: { stats: Stats | null; openCases: number }) {
+  const items: { label: string; value: number | string; hint: string }[] = [
+    {
+      label: "Calls",
+      value: stats?.calls_today ?? "—",
+      hint: stats?.live_calls ? `${stats.live_calls} on the line now` : "none on the line",
+    },
+    {
+      label: "Booked or moved",
+      value: stats?.bookings_today ?? "—",
+      hint: "confirmed on WhatsApp",
+    },
+    {
+      label: "Sent to the nurse",
+      value: stats?.sent_to_nurse_today ?? "—",
+      // open or taken but not closed yet: the same cases as "Needs you now"
+      hint: openCases ? `${openCases} still open` : "all handled",
+    },
+    {
+      label: "Callbacks to make",
+      value: stats?.open_callbacks ?? "—",
+      hint: "promised to patients",
+    },
+  ];
+  return (
+    <div className="grid grid-cols-2 divide-border overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-4 sm:divide-x">
+      {items.map((i) => (
+        <div key={i.label} className="px-5 py-3.5">
+          <p className="text-[13px] text-muted-foreground">{i.label}</p>
+          <p className="mt-0.5 text-2xl font-semibold tabular-nums">{i.value}</p>
+          <p className="text-xs text-muted-foreground">{i.hint}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** One thing a person has to do: a nurse case or a callback. */
+function NeedsYou({
+  cases,
+  callbacks,
+  fresh,
+}: {
+  cases: Escalation[];
+  callbacks: CallbackTicket[];
+  fresh: Set<string>;
+}) {
+  const now = useNow(30000);
+  if (cases.length === 0 && callbacks.length === 0)
+    return (
+      <EmptyState icon={CheckCircle2} title="All clear">
+        No one is waiting for a person right now. When Anshin hands over a call or promises a
+        callback, it shows up here first.
+      </EmptyState>
+    );
+  return (
+    <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+      {cases.map((e) => {
+        const high = e.urgency === "HIGH";
+        return (
+          <li
+            key={e.id}
+            className={cn(
+              "flex items-start gap-3 px-4 py-3 sm:items-center",
+              fresh.has(e.id) && "animate-arrive",
+            )}
+          >
+            <span
+              className={cn(
+                "grid h-8 w-8 shrink-0 place-items-center rounded-full",
+                high
+                  ? "bg-destructive-soft text-destructive"
+                  : "bg-warning-soft text-warning-foreground",
+              )}
+            >
+              <Siren className="h-4 w-4" />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="min-w-0 flex-1 basis-64">
+                <p className="text-sm">
+                  <span className="font-semibold">
+                    {e.summary.patient_label ?? "Unknown caller"}
+                  </span>
+                  <SampleTag id={e.call_id} />
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · {e.target === "duty_nurse" ? "for the duty nurse" : "for the front desk"}
+                  </span>
+                </p>
+                <p className="truncate text-sm text-muted-foreground">
+                  {e.summary.reason ?? e.reason}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-3">
+                <span className="text-xs text-muted-foreground">
+                  {e.status === "accepted" && e.accepted_by
+                    ? `taken by ${e.accepted_by}`
+                    : `waiting ${waited(e.created_at, now)}`}
+                </span>
+                <Button asChild size="sm" variant={high ? "destructive" : "outline"}>
+                  <Link href={`/dashboard/nurse#${e.id}`}>
+                    Open case <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          </li>
+        );
+      })}
+      {callbacks.map((c) => {
+        const overdue = c.due_at != null && new Date(c.due_at).getTime() < now;
+        return (
+          <li
+            key={c.id}
+            className={cn(
+              "flex items-start gap-3 px-4 py-3 sm:items-center",
+              fresh.has(c.id) && "animate-arrive",
+            )}
+          >
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-warning-soft text-warning-foreground">
+              <PhoneOutgoing className="h-4 w-4" />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="min-w-0 flex-1 basis-64">
+                <p className="text-sm">
+                  <span className="font-semibold">
+                    Call back {c.patient_masked ?? "an unknown caller"}
+                  </span>
+                  <SampleTag id={c.call_id} />
+                  {c.lang && (
+                    <span className="text-muted-foreground"> · in {LANG_LABEL[c.lang]}</span>
+                  )}
+                </p>
+                <p className="truncate text-sm text-muted-foreground first-letter:uppercase">
+                  {c.reason}
+                </p>
+              </div>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+                <span
+                  className={cn(
+                    "text-xs",
+                    overdue ? "font-medium text-destructive" : "text-muted-foreground",
+                  )}
+                >
+                  {c.due_at
+                    ? overdue
+                      ? `overdue since ${clock(c.due_at)}`
+                      : `by ${clock(c.due_at)}`
+                    : ""}
+                </span>
+                {c.patient_id && c.phone_masked ? (
+                  <div>
+                    <MaskedField
+                      label="Phone"
+                      masked={c.phone_masked}
+                      patientId={c.patient_id}
+                      field="phone"
+                      compact
+                    />
+                  </div>
+                ) : (
+                  c.call_id && (
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/dashboard/calls/${c.call_id}`}>Open call</Link>
+                    </Button>
+                  )
+                )}
+              </div>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function OnTheLine({ calls, fresh }: { calls: CallSummary[]; fresh: Set<string> }) {
+  const now = useNow(1000);
+  if (calls.length === 0)
+    return (
+      <EmptyState icon={Phone} title="No one on the line">
+        Switch to the Patient view and{" "}
+        <Link href="/call" className="font-medium text-primary hover:underline">
+          call the hospital
+        </Link>
+        . The call appears here as it happens.
+      </EmptyState>
+    );
+  return (
+    <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+      {calls.map((c) => (
+        <li key={c.id} className={cn(fresh.has(c.id) && "animate-arrive")}>
+          <Link
+            href={`/dashboard/calls/${c.id}`}
+            className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-muted/50"
+          >
+            <span className="relative grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-primary">
+              <PhoneIncoming className="h-4 w-4" />
+              <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 animate-pulse rounded-full border-2 border-card bg-success" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">{who(c.patient_masked)}</p>
+              <p className="text-sm text-muted-foreground">
+                {stateNow(c.state)} · {LANG_LABEL[c.lang] ?? c.lang}
+              </p>
+            </div>
+            {c.urgency && c.urgency !== "LOW" && (
+              <Badge variant={c.urgency === "HIGH" ? "destructive" : "warning"}>
+                {c.urgency === "HIGH" ? "Urgent" : "Needs care"}
+              </Badge>
+            )}
+            <span className="font-mono text-sm tabular-nums text-muted-foreground">
+              {elapsed(c.started_at, now)}
+            </span>
+            <ArrowRight className="h-4 w-4 text-muted-foreground" />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TodayCalls({ calls, fresh }: { calls: CallSummary[]; fresh: Set<string> }) {
+  if (calls.length === 0)
+    return (
+      <EmptyState icon={Phone} title="No calls yet today">
+        Finished calls are listed here with what happened on each.
+      </EmptyState>
+    );
+  return (
+    <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+      {calls.map((c) => {
+        const out = outcomeOf(c.outcome);
+        const Channel = c.channel === "whatsapp" ? MessageCircle : Phone;
+        return (
+          <li key={c.id} className={cn(fresh.has(c.id) && "animate-arrive")}>
+            <Link
+              href={`/dashboard/calls/${c.id}`}
+              className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 px-4 py-2.5 text-sm transition-colors hover:bg-muted/50 sm:grid-cols-[4.5rem_minmax(0,1.3fr)_minmax(0,1fr)_6rem_3.5rem]"
+            >
+              <span className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">
+                {clock(c.started_at)}
+              </span>
+              <span className="min-w-0">
+                <span className="font-medium">{who(c.patient_masked)}</span>
+                {c.caller_relation && c.caller_relation !== "self" && (
+                  <span className="text-muted-foreground"> · called by {c.caller_relation}</span>
+                )}
+                <SampleTag id={c.id} />
+              </span>
+              <span className="justify-self-end sm:justify-self-start">
+                <Badge variant={TONE[out.tone]}>{out.label}</Badge>
+              </span>
+              <span className="hidden items-center gap-1.5 text-muted-foreground sm:flex">
+                <Channel className="h-3.5 w-3.5" />
+                {LANG_LABEL[c.lang] ?? c.lang}
+              </span>
+              <span className="hidden text-right font-mono text-xs tabular-nums text-muted-foreground sm:block">
+                {duration(c.duration_s)}
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [calls, setCalls] = useState<CallSummary[]>([]);
+  const [cases, setCases] = useState<Escalation[]>([]);
   const [callbacks, setCallbacks] = useState<CallbackTicket[]>([]);
   const [outbox, setOutbox] = useState<OutboxItem[]>([]);
+  const [updatedAt, setUpdatedAt] = useState(0);
+  const [tab, setTab] = useState<"calls" | "messages">("calls");
   const reloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(() => {
-    api
-      .stats()
-      .then(setStats)
-      .catch(() => {});
-    api
-      .calls()
-      .then(setCalls)
-      .catch(() => {});
-    api
-      .callbacks()
-      .then(setCallbacks)
-      .catch(() => {});
-    api
-      .outbox()
-      .then(setOutbox)
-      .catch(() => {});
+    Promise.allSettled([
+      api.stats().then(setStats),
+      api.calls().then(setCalls),
+      api.nurseQueue().then(setCases),
+      api.callbacks().then(setCallbacks),
+      api.outbox().then(setOutbox),
+    ]).then(() => setUpdatedAt(Date.now()));
   }, []);
   useEffect(load, [load]);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const t = setInterval(load, 30000); // relative times and due callbacks stay right
+    return () => {
+      clearInterval(t);
       if (reloadTimer.current) clearTimeout(reloadTimer.current);
-    },
-    [],
-  );
+    };
+  }, [load]);
 
-  const { events, connected } = useLiveEvents((e) => {
+  const { connected } = useLiveEvents((e) => {
     if (e.replay || !RELOAD_ON.has(e.type)) return;
     // A WhatsApp turn sends several events at once: reload once after the burst.
     if (reloadTimer.current) clearTimeout(reloadTimer.current);
     reloadTimer.current = setTimeout(load, RELOAD_DEBOUNCE_MS);
   });
 
+  const openCases = useMemo(
+    () =>
+      cases
+        .filter((e) => e.status !== "closed")
+        .sort((a, b) => Number(b.urgency === "HIGH") - Number(a.urgency === "HIGH")),
+    [cases],
+  );
+  const openCallbacks = useMemo(() => callbacks.filter((c) => c.status === "open"), [callbacks]);
   const live = useMemo(() => calls.filter((c) => c.status === "live"), [calls]);
-  const feed = useMemo(() => [...events].reverse().slice(0, 40), [events]);
+  const ended = useMemo(() => calls.filter((c) => c.status !== "live"), [calls]);
+  const fresh = useArrivals([
+    ...calls.map((c) => c.id),
+    ...cases.map((e) => e.id),
+    ...callbacks.map((c) => c.id),
+    ...outbox.map((o) => o.id),
+  ]);
+
+  const today = new Date().toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "Asia/Kolkata",
+  });
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-2">
+    <div className="space-y-7">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Today at the front desk</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Front desk</h1>
           <p className="text-sm text-muted-foreground">
-            Every call and WhatsApp conversation Anshin handles, live.
+            {today} · every call and WhatsApp chat Anshin handled in the last 24 hours
           </p>
         </div>
-        <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-          <span
-            className={`h-2 w-2 rounded-full ${connected ? "bg-success" : "bg-muted-foreground"}`}
-          />
-          {connected ? "Live updates on" : "Connecting to live updates…"}
-        </span>
+        <LiveIndicator connected={connected} updatedAt={updatedAt} />
       </div>
 
       <KeyNotSetBanner keys={["LLM"]} />
+      <Summary stats={stats} openCases={openCases.length} />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard
-          icon={PhoneCall}
-          label="Calls (last 24 h)"
-          value={stats?.calls_today ?? "—"}
-          hint={`${stats?.live_calls ?? 0} live now`}
-        />
-        <StatCard
-          icon={Activity}
-          label="Bookings"
-          value={stats?.bookings_today ?? "—"}
-          hint={`${stats?.open_callbacks ?? 0} callbacks open`}
-        />
-        <StatCard
-          icon={Stethoscope}
-          label="Sent to nurse"
-          value={stats?.sent_to_nurse_today ?? "—"}
-          hint={`${stats?.open_escalations ?? 0} waiting`}
-        />
-        <StatCard
-          icon={Timer}
-          label="Turn latency p95"
-          value={stats?.p95_turn_ms != null ? `${(stats.p95_turn_ms / 1000).toFixed(2)} s` : "—"}
-          hint={`budget ${(stats?.budget_ms ?? 1500) / 1000} s · p50 ${stats?.p50_turn_ms ?? "—"} ms`}
-        />
-      </div>
+      <Section title="Needs you now" count={openCases.length + openCallbacks.length || undefined}>
+        <NeedsYou cases={openCases} callbacks={openCallbacks} fresh={fresh} />
+      </Section>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <PhoneIncoming className="h-4 w-4 text-primary" /> Live calls
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {live.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No live calls. Start one from{" "}
-                  <Link className="text-primary underline" href="/call">
-                    Call the hospital
-                  </Link>
-                  .
-                </p>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {live.map((c) => (
-                    <li key={c.id} className="flex items-center gap-3 py-2 text-sm">
-                      <span className="h-2 w-2 animate-pulse rounded-full bg-destructive" />
-                      <Link
-                        href={`/dashboard/calls/${c.id}`}
-                        className="font-medium hover:underline"
-                      >
-                        {c.patient_masked}
-                      </Link>
-                      <span className="text-muted-foreground">{stateLabel(c.state)}</span>
-                      <span className="ml-auto">
-                        <UrgencyBadge urgency={c.urgency} />
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
+      <Section title="On the line" count={live.length || undefined}>
+        <OnTheLine calls={live} fresh={fresh} />
+      </Section>
 
-          <div className="grid gap-6 md:grid-cols-2">
-            <CallbackList items={callbacks} />
-            <OutboxList items={outbox} />
-          </div>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Recent calls</CardTitle>
-            </CardHeader>
-            <CardContent className="overflow-x-auto p-0">
-              <table className="w-full text-sm">
-                <thead className="text-left text-xs text-muted-foreground">
-                  <tr className="border-b border-border">
-                    <th className="px-4 py-2 font-medium">Time</th>
-                    <th className="px-4 py-2 font-medium">Patient</th>
-                    <th className="px-4 py-2 font-medium">Language</th>
-                    <th className="px-4 py-2 font-medium">Journey state</th>
-                    <th className="px-4 py-2 font-medium">Urgency</th>
-                    <th className="px-4 py-2 font-medium">Outcome</th>
-                    <th className="px-4 py-2 text-right font-medium">Length</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {calls.map((c) => (
-                    <tr
-                      key={c.id}
-                      className="border-b border-border last:border-0 hover:bg-muted/50"
-                    >
-                      <td className="whitespace-nowrap px-4 py-2">
-                        <Link href={`/dashboard/calls/${c.id}`} className="block">
-                          {clock(c.started_at)}
-                          <span className="block text-[11px] text-muted-foreground">
-                            {timeAgo(c.started_at)}
-                          </span>
-                        </Link>
-                      </td>
-                      <td className="px-4 py-2">
-                        <Link
-                          href={`/dashboard/calls/${c.id}`}
-                          className="font-medium hover:underline"
-                        >
-                          {c.patient_masked}
-                        </Link>
-                        {c.caller_relation && c.caller_relation !== "self" && (
-                          <span className="block text-[11px] text-muted-foreground">
-                            called by {c.caller_relation}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-2">{LANG_LABEL[c.lang] ?? c.lang}</td>
-                      <td className="px-4 py-2">{stateLabel(c.state)}</td>
-                      <td className="px-4 py-2">
-                        <UrgencyBadge urgency={c.urgency} />
-                      </td>
-                      <td className="px-4 py-2">
-                        {c.outcome ? (
-                          <Badge variant={OUTCOME_VARIANT[c.outcome] ?? "muted"}>{c.outcome}</Badge>
-                        ) : (
-                          <Badge variant="destructive">live</Badge>
-                        )}
-                      </td>
-                      <td className="px-4 py-2 text-right font-mono tabular-nums">
-                        {duration(c.duration_s)}
-                      </td>
-                    </tr>
-                  ))}
-                  {calls.length === 0 && (
-                    <tr>
-                      <td colSpan={7} className="px-4 py-6 text-center text-muted-foreground">
-                        No calls yet.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </CardContent>
-          </Card>
-        </div>
-
-        <Card className="lg:row-span-2">
-          <CardHeader>
-            <CardTitle>Live event feed</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ol className="max-h-[560px] space-y-2 overflow-y-auto pr-1 text-xs">
-              {feed.map((e, i) => (
-                <li
-                  key={`${e.journey_id}-${e.seq}-${i}`}
-                  className="rounded-md border border-border p-2"
-                >
-                  <div className="mb-0.5 flex items-center gap-2 text-[11px] text-muted-foreground">
-                    <span className="font-mono">{e.type}</span>
-                    {isEvent(e, "outbox.sent") && e.payload.fallback_of && (
-                      <Badge variant="warning">SMS fallback</Badge>
-                    )}
-                    <span className="ml-auto">{clock(e.ts)}</span>
-                  </div>
-                  <p className="line-clamp-3">{eventLine(e)}</p>
-                </li>
-              ))}
-              {feed.length === 0 && <li className="text-muted-foreground">Waiting for events…</li>}
-            </ol>
-          </CardContent>
-        </Card>
-      </div>
+      <Section
+        title="Today"
+        action={
+          <Segmented
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "calls", label: `Calls · ${ended.length}` },
+              { value: "messages", label: `Messages sent · ${outbox.length}` },
+            ]}
+          />
+        }
+      >
+        {tab === "calls" ? (
+          <TodayCalls calls={ended} fresh={fresh} />
+        ) : (
+          <OutboxList items={outbox} fresh={fresh} />
+        )}
+        <p className="text-xs text-muted-foreground">
+          Rows marked <span className="rounded bg-muted px-1 py-0.5">Sample</span> are seeded so the
+          demo is never empty. Everything else happened in this session.
+        </p>
+      </Section>
     </div>
   );
 }

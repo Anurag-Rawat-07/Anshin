@@ -1,10 +1,11 @@
 import { Check } from "lucide-react";
-import { cn, stateLabel } from "@/lib/utils";
+import { STATE_STEP } from "@/lib/labels";
+import { cn } from "@/lib/utils";
 import { HAPPY_PATH, type JourneyState } from "@/lib/types";
 
 /**
- * The 7 happy-path states; ESCALATED is shown as a red banner over the step where the
- * journey left the path (``previous`` = last non-escalated state, if known).
+ * The 7 steps of a patient's journey. When a person has taken over (ESCALATED), the step
+ * where it left the path is marked and a note says bookings are on hold.
  */
 export function JourneyStepper({
   state,
@@ -23,13 +24,15 @@ export function JourneyStepper({
           const done = i < idx;
           const active = i === idx;
           return (
-            <li key={s} className="flex items-center">
+            <li key={s} className="flex items-center" title={s}>
               <div
                 className={cn(
-                  "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs",
-                  done && "border-primary/30 bg-primary/10 text-primary",
+                  "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
+                  done && "border-transparent bg-accent text-primary",
                   active && !escalated && "border-primary bg-primary text-primary-foreground",
-                  active && escalated && "border-destructive bg-destructive/10 text-destructive",
+                  active &&
+                    escalated &&
+                    "border-destructive/40 bg-destructive-soft text-destructive",
                   !done && !active && "border-border text-muted-foreground",
                 )}
               >
@@ -38,7 +41,7 @@ export function JourneyStepper({
                 ) : (
                   <span className="tabular-nums">{i + 1}</span>
                 )}
-                {stateLabel(s)}
+                {STATE_STEP[s]}
               </div>
               {i < HAPPY_PATH.length - 1 && <span className="mx-1 h-px w-3 bg-border" />}
             </li>
@@ -46,8 +49,8 @@ export function JourneyStepper({
         })}
       </ol>
       {escalated && (
-        <p className="mt-2 rounded-md bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive">
-          ESCALATED: bookings paused, handed to a person. Only staff can resume this journey.
+        <p className="mt-3 rounded-lg bg-destructive-soft px-3 py-2 text-xs font-medium text-destructive">
+          A person has taken over. Bookings are on hold until staff close the case.
         </p>
       )}
     </div>

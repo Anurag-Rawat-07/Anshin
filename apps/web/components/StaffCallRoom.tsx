@@ -22,7 +22,7 @@ function InRoom({ onLeave }: { onLeave: () => void }) {
   const callerSpeaking = speaking.some((p) => p.identity === caller?.identity);
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/25 bg-accent px-4 py-3 text-sm">
       <span
         className={`h-2.5 w-2.5 rounded-full ${callerSpeaking ? "animate-pulse bg-destructive" : "bg-success"}`}
       />
@@ -31,9 +31,9 @@ function InRoom({ onLeave }: { onLeave: () => void }) {
           ? "Connecting…"
           : caller
             ? callerSpeaking
-              ? "Caller is speaking"
-              : "On the call with the caller · Anshin is silent"
-            : "The caller has left the call"}
+              ? "The caller is speaking"
+              : "You're on the call. Anshin has gone quiet."
+            : "The caller has hung up"}
       </span>
       <div className="ml-auto flex gap-2">
         <Button
@@ -44,7 +44,7 @@ function InRoom({ onLeave }: { onLeave: () => void }) {
           {isMicrophoneEnabled ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
         </Button>
         <Button size="sm" variant="destructive" onClick={onLeave}>
-          <PhoneOff className="h-4 w-4" /> Leave
+          <PhoneOff className="h-4 w-4" /> Leave the call
         </Button>
       </div>
       <RoomAudioRenderer />

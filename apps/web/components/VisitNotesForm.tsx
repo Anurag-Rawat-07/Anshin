@@ -5,7 +5,9 @@ import { Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { fieldClass } from "@/components/ui/input";
 import { api } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import type { Medicine, MedicineTime, VisitNotesResponse } from "@/lib/types";
 
 const TIMES: MedicineTime[] = ["morning", "afternoon", "night"];
@@ -74,21 +76,24 @@ export function VisitNotesForm({
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <input
-          className="w-full rounded-md border bg-background px-2 py-1"
+          className={cn(fieldClass, "w-full")}
           placeholder="Doctor (e.g. Dr. Ananya Rao)"
           value={doctor}
           onChange={(e) => setDoctor(e.target.value)}
         />
         {meds.map((m, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-2 rounded-md border p-2">
+          <div
+            key={i}
+            className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-2.5"
+          >
             <input
-              className="min-w-40 flex-1 rounded-md border bg-background px-2 py-1"
+              className={cn(fieldClass, "min-w-40 flex-1")}
               placeholder="Medicine"
               value={m.name}
               onChange={(e) => edit(i, { name: e.target.value })}
             />
             <input
-              className="min-w-40 flex-1 rounded-md border bg-background px-2 py-1"
+              className={cn(fieldClass, "min-w-40 flex-1")}
               placeholder="Instructions (e.g. after breakfast)"
               value={m.instructions}
               onChange={(e) => edit(i, { instructions: e.target.value })}
@@ -97,6 +102,7 @@ export function VisitNotesForm({
               <label key={t} className="flex items-center gap-1">
                 <input
                   type="checkbox"
+                  className="h-4 w-4 accent-[hsl(var(--primary))]"
                   checked={m.times.includes(t)}
                   onChange={() => toggle(i, t)}
                 />
@@ -108,7 +114,7 @@ export function VisitNotesForm({
                 type="number"
                 min={1}
                 max={90}
-                className="w-16 rounded-md border bg-background px-2 py-1"
+                className={cn(fieldClass, "w-16")}
                 value={m.days}
                 onChange={(e) => edit(i, { days: Number(e.target.value) })}
               />
@@ -127,7 +133,7 @@ export function VisitNotesForm({
           </div>
         ))}
         <textarea
-          className="w-full rounded-md border bg-background px-2 py-1"
+          className={cn(fieldClass, "h-auto w-full py-2")}
           placeholder="Note for the record (not sent)"
           rows={2}
           value={note}

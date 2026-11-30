@@ -23,7 +23,7 @@ const PERSONAS: {
     name: "Lakshmi",
     lang: "kn",
     script: "ಕ",
-    note: "Visit day · nurse case",
+    note: "With the nurse",
     hue: "bg-ios-orange",
   },
   {
@@ -31,7 +31,7 @@ const PERSONAS: {
     name: "Farhan",
     lang: "hi",
     script: "ह",
-    note: "Can reschedule",
+    note: "Can change his visit",
     hue: "bg-ios-blue",
   },
   {
@@ -39,7 +39,7 @@ const PERSONAS: {
     name: "Mohan",
     lang: "kn",
     script: "ಕ",
-    note: "Medicines",
+    note: "On medicines",
     hue: "bg-ios-indigo",
   },
   {
@@ -47,49 +47,57 @@ const PERSONAS: {
     name: "Asha",
     lang: "en",
     script: "EN",
-    note: "No visit booked",
+    note: "Nothing booked",
     hue: "bg-ios-teal",
   },
 ];
 
 const TRY: { text: string; href?: string; link?: string }[] = [
   {
-    text: "Farhan → Reschedule → pick a time. The confirmation lands in WhatsApp.",
+    text: "Open Farhan, tap Change time and pick a new slot. The confirmation turns up in his WhatsApp.",
     href: "/whatsapp",
     link: "WhatsApp",
   },
   {
-    text: "Turn on “WhatsApp messages are not delivered” in Dev and reschedule again: the same update arrives by SMS.",
+    text: "In Dev, switch on “WhatsApp messages are not delivered”, then change it again. The same update arrives by SMS.",
     href: "/dev",
     link: "Dev",
   },
   {
-    text: "Turn on “FHIR booking fails every time” and reschedule twice: no confirmation, a callback ticket instead.",
+    text: "Switch on “booking fails” and try twice. Nothing is confirmed; the front desk gets a callback to make instead.",
   },
   {
-    text: "Call me back: the ticket shows on the dashboard at once.",
+    text: "Tap Call me back. The request shows on the front desk straight away.",
     href: "/dashboard",
-    link: "Dashboard",
+    link: "Front desk",
   },
   {
-    text: "Lakshmi: changes are paused while the nurse handles her chest-pain call. Only staff can resume.",
+    text: "Lakshmi's changes are on hold while the nurse handles her chest-pain call. Only staff can lift that.",
+    href: "/dashboard/nurse",
+    link: "Nurse queue",
   },
 ];
 
 function TryIt({ className }: { className?: string }) {
   return (
-    <section className={cn("rounded-2xl border border-border bg-card p-4", className)}>
-      <h2 className="text-sm font-semibold">Try it (no API key needed)</h2>
-      <ol className="mt-2 space-y-2 text-sm text-muted-foreground">
+    <section className={cn("rounded-xl border border-border bg-card", className)}>
+      <div className="border-b border-border px-4 py-3">
+        <h2 className="text-[15px] font-semibold">Things to try</h2>
+        <p className="mt-0.5 text-xs text-muted-foreground">No API key needed for any of these.</p>
+      </div>
+      <ol className="space-y-3 px-4 py-4 text-sm text-muted-foreground">
         {TRY.map((s, i) => (
-          <li key={i} className="flex gap-2">
+          <li key={i} className="flex gap-3">
             <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-semibold text-foreground">
               {i + 1}
             </span>
             <span>
               {s.text}{" "}
               {s.href && (
-                <Link href={s.href} className="inline-flex items-center font-medium text-primary">
+                <Link
+                  href={s.href}
+                  className="inline-flex items-center font-medium text-primary hover:underline"
+                >
                   {s.link}
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
@@ -120,56 +128,63 @@ export default function PatientPage() {
   };
 
   return (
-    <main className="mx-auto flex max-w-6xl flex-col items-center gap-5 px-4 py-4 sm:py-8 lg:flex-row lg:items-start lg:justify-center lg:gap-12">
-      <aside className="w-full max-w-[393px] space-y-4 lg:w-[300px] lg:pt-4">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Demo · open the app as
-          </p>
-          <div className="mt-2 grid grid-cols-4 gap-2 lg:grid-cols-1">
-            {PERSONAS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => choose(p)}
-                aria-pressed={pid === p.id}
-                className={cn(
-                  "flex flex-col items-center gap-1 rounded-xl border p-2 text-center transition-colors lg:flex-row lg:gap-3 lg:text-left",
-                  pid === p.id
-                    ? "border-primary bg-accent"
-                    : "border-border bg-card hover:bg-muted",
-                )}
-              >
-                <span
-                  className={cn(
-                    "grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-semibold text-white",
-                    p.hue,
-                  )}
-                >
-                  {p.name[0]}
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium">
-                    {p.name} <span className="text-muted-foreground">{p.script}</span>
-                  </span>
-                  <span className="hidden text-xs text-muted-foreground lg:block">{p.note}</span>
-                </span>
-              </button>
-            ))}
+    // Same layout as Call and WhatsApp: who is signed in | the phone | things to try.
+    <main className="mx-auto max-w-7xl px-4 py-6">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_393px] lg:gap-10 xl:grid-cols-[320px_393px_minmax(0,1fr)]">
+        <aside className="min-w-0 space-y-5">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Patient app</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              What a patient sees on their phone: today&apos;s token, the next visit, medicines and
+              a way to reach us. Every tap goes through the same checks as a call.
+            </p>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            No login in the demo: picking a patient stands for signing in. Every tap still goes
-            through the engine&apos;s guards.
-          </p>
+          <div className="space-y-3 rounded-xl border border-border bg-card p-4">
+            <div>
+              <p className="mb-1.5 text-xs font-medium text-muted-foreground">Signed in as</p>
+              <div className="grid gap-1">
+                {PERSONAS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => choose(p)}
+                    aria-pressed={pid === p.id}
+                    className={cn(
+                      "flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors",
+                      pid === p.id ? "bg-accent" : "hover:bg-muted",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-semibold text-white",
+                        p.hue,
+                      )}
+                    >
+                      {p.name[0]}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="font-medium">{p.name}</span>{" "}
+                      <span className="text-muted-foreground">· {p.note}</span>
+                    </span>
+                    <span className="ml-auto text-xs text-muted-foreground">{p.script}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="border-t border-border pt-3 text-xs text-muted-foreground">
+              Picking a patient stands in for signing in. There is no OTP in the demo.
+            </p>
+          </div>
+        </aside>
+
+        <div className="flex flex-col items-center lg:row-span-2 xl:row-span-1">
+          <PhoneFrame>
+            <PatientApp patientId={pid} />
+          </PhoneFrame>
         </div>
-        <TryIt className="hidden lg:block" />
-      </aside>
 
-      <PhoneFrame>
-        <PatientApp patientId={pid} />
-      </PhoneFrame>
-
-      <TryIt className="hidden w-full max-w-[393px] sm:block lg:hidden" />
+        <TryIt className="min-w-0" />
+      </div>
     </main>
   );
 }
