@@ -17,8 +17,8 @@ self-hosted LiveKit server and its UDP ports.
 - `services/agent/` (worker connection; nothing else should need to change).
 - Shared, your lines only: `anshin_core/config.py`, `.env.example` (LiveKit comments: Cloud URL,
   dev defaults kept for local), `docs/CONTRACTS.md` + `apps/web/lib/types.ts` + `models.py` if
-  the token response changes, `docs/DECISIONS.md` (one row; mark row 1), `docs/ARCHITECTURE.md`
-  (LiveKit parts).
+  the token response changes, `docs/DECISIONS.md` (one row; mark row 1), `docs/ARCHITECTURE.md` and the
+  README's Architecture section (LiveKit parts).
 - Role B's files, with their review (say so in the PR description):
   `services/api/app/routers/livekit_token.py`, `services/api/app/routers/escalations.py` (the
   staff join response), `services/api/app/routers/status.py` (LiveKit health),

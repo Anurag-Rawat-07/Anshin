@@ -184,7 +184,8 @@ do about it.
 - **N7. `docs/CONTRACTS.md` and `docs/FUTURE_SCOPE.md` exist** (the prompt said they were
   missing). `FUTURE_SCOPE.md` no longer lists the one-server AWS deployment, LiveKit Cloud or
   WhatsApp templates as future work. The old docs (`docs/PLAN.md`, `HANDOFF.md`,
-  `OWNERSHIP.md`, `DEMO_SCRIPT.md`) are removed; git history keeps them.
+  `OWNERSHIP.md`, `DEMO_SCRIPT.md`) are removed; git history keeps them. `docs/ARCHITECTURE.md`
+  and the README's Architecture section hold the same text: change both together.
 - **N8. Real phone numbers.** Seeded patients have fake numbers. For real WhatsApp, demo patients
   (Ravi the son, Lakshmi the mother) must map to real team phones at seed time from
   `DEMO_PHONE_MAP` in `.env` (B-04), never committed.
@@ -194,6 +195,6 @@ do about it.
 - **N10. Cost of live captions.** The agent re-transcribes the growing buffer about every second
   for captions. On Sarvam each of those is a paid request. A-01 turns partials off (or slows
   them) for Sarvam.
-- **N11. Old task tooling.** The old phase plan (`docs/PLAN.md`) is complete and removed (it
-  stays in git history). `/next-task a|b|c` and `/task <ID>` now use this file and `tasks/`.
-  `/verify` runs the checks, including a boot with no `.env` (no service may crash without keys).
+- **N11. Old task tooling.** The old phase plan (`docs/PLAN.md`) and the old slash commands are
+  removed (git history keeps them). Start a task with the sentence in section 9.
+  `.claude/settings.json` stays: it stops AI sessions from reading `.env` and from force-pushing.

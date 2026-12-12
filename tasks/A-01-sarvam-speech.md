@@ -23,7 +23,8 @@ server small and fast, and makes Kannada recognition better for the judges' call
 - New: `services/agent/eval/stt_eval.py` (moved from `services/speech/eval/`).
 - Shared, your lines only: `anshin_core/config.py` (Sarvam settings), `.env.example`,
   `Makefile` (`stt-eval`), `docs/DECISIONS.md` (one row; mark the replaced rows), `README.md` (speech
-  section), `docs/ARCHITECTURE.md` (speech section), `docs/CONTRACTS.md` (remove the speech-service
+  section), `docs/ARCHITECTURE.md` and the README's Architecture
+  section (speech), `docs/CONTRACTS.md` (remove the speech-service
   shapes).
 - `docker-compose.yml`: remove the `speech` service, the `speech_models` volume, `SPEECH_URL`
   and `WHISPER_*`/`TTS_ENGINE` lines, and the agent's `depends_on: speech`. **Tell Role B** (owner)
