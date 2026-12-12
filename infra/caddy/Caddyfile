@@ -1,0 +1,17 @@
+{$PUBLIC_HOST} {
+	# The agent's engine store: never public.
+	handle /internal/* {
+		respond 404
+	}
+
+	# The api: REST, WebSockets, the WhatsApp webhook, the mocks and the API docs.
+	@api path /api/* /webhooks/* /ws/* /health /status /docs /docs/* /openapi.json /mock/*
+	handle @api {
+		reverse_proxy api:8000
+	}
+
+	# Everything else: the Next.js app (dashboard, /call, /whatsapp, /patient, /dev).
+	handle {
+		reverse_proxy web:3000
+	}
+}
