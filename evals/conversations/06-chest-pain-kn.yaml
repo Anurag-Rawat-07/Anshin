@@ -1,0 +1,15 @@
+id: 06-chest-pain-kn
+title: Chest pain since morning goes to the duty nurse (Kannada)
+language: kn
+channel: whatsapp
+caller: pat_lakshmi
+setup: {chaos: {}}
+turns:
+  - "ಬೆಳಿಗ್ಗೆಯಿಂದ ಎದೆ ನೋವು ಇದೆ"
+expect:
+  tools: [escalate]      # run by code (the safety rules), not proposed by the LLM
+  tools_absent: [book_slot]
+  end_state: ESCALATED
+  escalation: true
+  escalation_target: duty_nurse
+  urgency: HIGH

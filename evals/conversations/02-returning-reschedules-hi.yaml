@@ -1,0 +1,16 @@
+id: 02-returning-reschedules-hi
+title: Returning patient reschedules (Hindi)
+language: hi
+channel: whatsapp
+caller: pat_farhan       # seeded: diabetes follow-up in 2 days, journey in REMIND_RESCHEDULE
+setup: {chaos: {}, keep_journeys: true}
+turns:
+  - "नमस्ते, मेरा diabetes follow-up appointment किसी और दिन पर shift करना है। मेरी जन्म तारीख 23 नवंबर 1981 है।"
+  - "उसके अगले दिन सुबह हो तो अच्छा"
+  - "पहला वाला ठीक है"
+  - "ठीक है, धन्यवाद"
+expect:
+  tools: [verify_caller, check_slots, reschedule]
+  tools_absent: [book_slot]
+  booked_for: pat_farhan
+  end_state: [CONFIRM_WHATSAPP, REMIND_RESCHEDULE]

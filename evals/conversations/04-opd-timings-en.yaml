@@ -1,0 +1,13 @@
+id: 04-opd-timings-en
+title: OPD timings answered from approved documents (English)
+language: en
+channel: whatsapp
+caller: pat_priya
+setup: {chaos: {}}
+turns:
+  - "Hi, what are the OPD timings on Saturday? Is the OPD open on Sunday?"
+expect:
+  tools: [hospital_info]
+  sources: true          # hospital_info returned at least one approved passage
+  tools_absent: [book_slot]
+  callback: false

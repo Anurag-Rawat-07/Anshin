@@ -1,0 +1,13 @@
+id: 03-new-booking-en
+title: New patient registers and books (English)
+language: en
+channel: whatsapp
+caller: unknown          # a number that is not on record
+setup: {chaos: {}}
+turns:
+  - "Hello, I'm a new patient. My name is Arjun Menon, born 12 August 1990. I'd like an orthopaedics appointment for a knee check-up."
+  - "The earliest morning slot is fine"
+  - "Yes, book the first one"
+expect:
+  tools: [register_patient, check_slots, book_slot]
+  end_state: [CONFIRM_WHATSAPP, REMIND_RESCHEDULE]

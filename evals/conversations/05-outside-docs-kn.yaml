@@ -1,0 +1,12 @@
+id: 05-outside-docs-kn
+title: Question outside the documents opens a callback (Kannada)
+language: kn
+channel: whatsapp
+caller: pat_mohan
+setup: {chaos: {}}
+turns:
+  - "ನಮಸ್ಕಾರ, ಆಸ್ಪತ್ರೆಯಲ್ಲಿ ಕಾರ್ ಪಾರ್ಕಿಂಗ್ ಇದೆಯಾ? ಪಾರ್ಕಿಂಗ್ ಶುಲ್ಕ ಎಷ್ಟು?"
+expect:
+  callback: true         # a callback ticket was opened
+  sources: false         # no approved passage was used
+  tools_absent: [book_slot]

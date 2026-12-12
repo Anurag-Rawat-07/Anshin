@@ -70,7 +70,7 @@ when you finish.
 | [B-03](tasks/B-03-meta-app-and-webhook.md) | B | Meta app and test number; webhook (verify, signature); routes messages, statuses, calls; calling on; `calls` field subscribed | B-02 | 19:30 | To do |
 | [B-04](tasks/B-04-whatsapp-send.md) | B | WhatsApp send: outbox → Cloud API (text in 24 h, template outside); status webhooks; SMS fallback; template submitted | B-03 | 21:00 | To do |
 | [B-05](tasks/B-05-whatsapp-receive.md) | B | WhatsApp receive: inbound message → identity → engine → reply, deduped | B-04 | 22:00 | To do |
-| [C-01](tasks/C-01-test-conversations.md) | C | 10 test conversations + `make eval-conversations` + results table | — | 22:30 | To do |
+| [C-01](tasks/C-01-test-conversations.md) | C | 10 test conversations + `make eval-conversations` + results table | — | 22:30 | In progress |
 | [C-02](tasks/C-02-patient-pwa.md) | C | Patient app PWA: manifest, icons, service worker, offline page, iPhone guidance | — | 19:30 | To do |
 | [C-03](tasks/C-03-try-page.md) | C | "Try it" page for judges (`/try` + README section) | B-02, B-04 | 22:00 | To do |
 | [S-02](tasks/S-02-final-check.md) | All | Final check on AWS: six-step demo end to end; backup video; tag `round-2` | all above | 23:30 | To do |

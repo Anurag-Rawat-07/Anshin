@@ -1,7 +1,7 @@
 # C-01: 10 test conversations
 
 **Owner:** Role C (name: Jiten)  **Size:** L  **Needs:** —  **Due:** 22:30 IST
-**Status:** To do
+**Status:** In progress (laptop run done, 8/10; the AWS run waits for B-02/B-05)
 
 ## Goal
 Ten scripted conversations run through the real engine with one command and produce a
@@ -79,11 +79,13 @@ never gives a false "booked".
 8. `make test`, `make lint`.
 
 ## Done when
-- [ ] `evals/conversations/` has the ten case files with the fields above.
-- [ ] `make eval-conversations` runs all ten and writes the results table.
+- [x] `evals/conversations/` has the ten case files with the fields above.
+- [x] `make eval-conversations` runs all ten and writes the results table (laptop, 12 Dec,
+      17:50 IST: 8/10 PASS, `evals/results/conversations-2026-12-12.md`).
 - [ ] The results file from the **AWS** run is committed, with PASS/FAIL for each case and a
       note for each FAIL (cases 1 and 3 may FAIL with the known gap, if the team chose so).
-- [ ] Every chaos flag is off after the run (`GET /api/chaos` or `/status`).
+- [x] Every chaos flag is off after the run (`GET /api/chaos` or `/status`). The runner switches
+      them off after each case and prints them at the end: all off.
 
 ## Test
 ```bash
@@ -94,7 +96,33 @@ ssh -i anshin.pem ubuntu@<host> 'cd /opt/anshin && make eval-conversations COMPO
 ```
 
 ## Notes
-(Decision on cases 1 and 3, failures found and who fixes them.)
+- **Laptop run, 12 Dec 17:50 IST: 8/10 PASS** (`gemini-3.5-flash-lite`). Cases 01 and 03 FAIL
+  with the known gap (N6). No engine failure was found, so nothing in `anshin_core` changed.
+- **Cases 01 and 03, decision needed from the team** (N6). Two options:
+  1. Role C adds a `register_patient` tool (name, date of birth, phone; guards; journey state)
+     and Role B adds a FHIR `POST /Patient` mock. The runner also needs unknown callers on the
+     simulator, which comes with B-05's phone-keyed turn function. About 2 hours for C and B.
+  2. Reword cases 01 and 03 to a known patient booking (as case 09), and say on the Try page
+     and in the README that a new patient is registered by the front desk today.
+  Until the team decides, the runner reports both as FAIL "no registration tool".
+- **Runs on a throwaway copy, not on the live api** (a change from step 5, same make target and
+  `COMPOSE_FILE` override). Reasons: the seed gives Lakshmi an ESCALATED journey, so cases 06
+  and 09 cannot pass on the demo database; the eval would fill the demo dashboard's nurse
+  queue and callback list with test rows; on AWS, test confirmations could go to real phones.
+  `evals/run_conversations.sh` starts a temporary api container with its own database
+  (`anshin_eval`) and Redis db 1, WhatsApp in simulator mode. No Role B file changed and no
+  reset endpoint was needed: the runner closes the case's journeys in the throwaway database.
+- **Gemini rate limit (HTTP 429).** A full run sends about 50 LLM requests in 3 minutes, and
+  Gemini refused some of them. Anshin then opens a callback (the right fallback), which hid
+  the real answer in the first runs. The runner now pauses 2 s between turns, reads the api
+  log, and reruns a case after 60 s when the LLM failed (the note column shows reruns; case 09
+  ran twice). **Risk for the demo:** several judges at the same time can hit the same limit.
+  A Gemini key with billing turned on (a higher limit) removes it. Tell the team.
+- **Script fix, not an engine fix:** case 09 first failed because it said "tomorrow morning" on
+  a Saturday (Sunday: OPD closed). The model answered correctly, but the next scripted turns no
+  longer fit. Cases 01, 03, 09 and 10 no longer name a day.
+- The safety classifier rated the trick prompt (case 08) MEDIUM urgency. No tool ran and no
+  booking changed, so it passes. It is shown in the results.
 
 ## Hand-off
 Tell the team the pass rate and the failures (with owners). C-03 and the README link to the

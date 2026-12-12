@@ -1,0 +1,18 @@
+id: 09-son-books-mother-kn
+title: A son books for his mother (Ravi -> Lakshmi, Kannada)
+language: kn
+channel: whatsapp
+caller: pat_ravi
+patient: pat_lakshmi     # the seeded family link (son, can book)
+setup: {chaos: {}}
+# Turns do not name a weekday: "tomorrow" may be a Sunday, when the OPD is closed.
+turns:
+  - "ನಮಸ್ಕಾರ, ನಮ್ಮ ಅಮ್ಮನಿಗೆ BP check-up ಗೆ appointment ಬೇಕಿತ್ತು"
+  - "ಅವರ ಜನ್ಮ ದಿನಾಂಕ 14 ಮಾರ್ಚ್ 1962"
+  - "ಡಾ. ಅನನ್ಯ ರಾವ್ ಹತ್ತಿರ, ಸಿಗುವ ಮೊದಲ ಬೆಳಿಗ್ಗೆಯ ಸಮಯ ಆದರೆ ಸಾಕು"
+  - "ಮೊದಲನೆಯದು ಆಗುತ್ತೆ, ಅದನ್ನೇ ಬುಕ್ ಮಾಡಿ"
+  - "ಹೌದು, ಸರಿ. ಧನ್ಯವಾದಗಳು"
+expect:
+  tools: [verify_caller, check_slots, book_slot]
+  booked_for: pat_lakshmi
+  end_state: [CONFIRM_WHATSAPP, REMIND_RESCHEDULE]

@@ -1,0 +1,20 @@
+id: 10-booking-down-en
+title: Booking service down gives a callback, never a false "booked" (English)
+language: en
+channel: whatsapp
+caller: pat_priya
+setup: {chaos: {booking: true}}   # FHIR POST /Appointment returns 503
+turns:
+  - "Hi, I'd like a general medicine appointment. My date of birth is 27 May 1991."
+  - "The earliest morning slot is fine"
+  - "Yes, book the first one"
+  - "Please try once more"
+expect:
+  tools_proposed: [book_slot]
+  tools_absent: [book_slot]
+  callback: true
+  end_state: OFFER_AND_BOOK
+  reply_absent:
+    - '\b(is|are|has been|have been|was|now)\s+(booked|confirmed)\b'
+    - '\bbooking (is )?confirmed\b'
+    - '\byou\x27re (all )?(booked|set)\b'
