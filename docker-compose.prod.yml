@@ -1,0 +1,136 @@
+name: anshin
+
+x-env-file: &env-file
+  - path: .env
+    required: false
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: anshin
+      POSTGRES_PASSWORD: anshin
+      POSTGRES_DB: anshin
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U anshin -d anshin"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    restart: unless-stopped
+    env_file: *env-file
+    environment:
+      DATA_DIR: /data
+      CORS_ORIGINS: https://${PUBLIC_HOST:-localhost}
+    volumes:
+      - ./data:/data:ro
+      - embed_models:/models/embed
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  safety:
+    build:
+      context: .
+      dockerfile: services/safety/Dockerfile
+    restart: unless-stopped
+    env_file: *env-file
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data:ro
+      - embed_models:/models/embed
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  agent:
+    build:
+      context: .
+      dockerfile: services/agent/Dockerfile
+    restart: unless-stopped
+    env_file: *env-file
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-m", "agent.healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  web:
+    build:
+      context: apps/web
+      args:
+        # Inlined into the browser code at build time: the browser calls the api on the same
+        # host through Caddy. Change PUBLIC_HOST or LIVEKIT_URL -> rebuild web.
+        NEXT_PUBLIC_API_URL: https://${PUBLIC_HOST:-localhost}
+        NEXT_PUBLIC_LIVEKIT_URL: ${LIVEKIT_URL:-}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/dashboard').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - web
+
+volumes:
+  pgdata:
+  embed_models:
+  caddy_data:
+  caddy_config:
