@@ -1,7 +1,7 @@
 # A-01: Sarvam speech-to-text and text-to-speech
 
 **Owner:** Role A (name: Monalisha)  **Size:** M  **Needs:** S-01  **Due:** 17:30 IST
-**Status:** To do
+**Status:** In review (laptop checks pass; a real-microphone browser call in kn/hi/en and the AWS check after B-02 are still open)
 
 ## Goal
 Calls hear and speak through Sarvam (Saaras STT, Bulbul TTS) instead of local Whisper and
@@ -90,10 +90,20 @@ recognition better for the judges' calls.
       `speech_models` volume in any compose file (done 12 Dec).
 - [ ] A browser call (laptop, then the AWS link once B-02 is up) hears Kannada, Hindi and
       English and answers with Sarvam voices; the dashboard latency page shows the turns.
-- [ ] With `SARVAM_API_KEY` empty the stack still starts and the UI shows "Key not set: SARVAM".
-- [ ] A forced STT failure (`/dev` → `stt` toggle) still goes to the keypad, then a callback.
-- [ ] `make stt-eval` prints Sarvam CER/WER and seconds per clip; the results file is committed.
-- [ ] `make test` and `make lint` pass.
+      *Partly checked 12 Dec: a scripted LiveKit call (`make call-smoke`, Kannada clips) was heard
+      exactly and answered with Sarvam audio, and its turns are in `/api/dashboard/latency`.
+      Still open: a real-microphone browser call in kn, hi and en, and the AWS link (B-02).*
+- [x] With `SARVAM_API_KEY` empty the stack still starts and the UI shows "Key not set: SARVAM".
+      *(12 Dec: all services healthy; `/status` `keys.SARVAM.set=false`, speech `down`; the agent
+      joins a call and sends "Key not set: SARVAM". The web banner reads `keys.SARVAM`; not looked
+      at in a browser.)*
+- [x] A forced STT failure (`/dev` → `stt` toggle) still goes to the keypad, then a callback.
+      *(12 Dec: `make call-smoke CHAOS=stt` → "stt failed (stt exceeded 4000 ms) -> keypad" and the
+      keypad prompt. The "2 = next offer, then a callback" step is engine code this task did not
+      change; `test_keypad_2_moves_to_the_next_slot_then_a_callback` passes.)*
+- [x] `make stt-eval` prints Sarvam CER/WER and seconds per clip; the results file is committed.
+- [x] `make test` and `make lint` pass. *(154 tests; ruff + black, eslint, prettier, typecheck.
+      On Windows Git Bash run `make test` with `MSYS_NO_PATHCONV=1`.)*
 
 ## Test
 ```bash
@@ -104,7 +114,25 @@ docker compose logs agent | grep -i -E "sarvam|stt|tts"
 Then open http://localhost:3000/call, pick Kannada, say "ನಮ್ಮ ಅಮ್ಮನಿಗೆ BP check-up ಬೇಕು".
 
 ## Notes
-(Write docs differences, chosen speakers and measured timings here.)
+Done 12 Dec by Jiten (Role C) for Role A, at the user's request.
+
+- **Docs differences** (checked 12 Dec): the 30 s STT limit is guidance ("under 30 seconds"),
+  not a stated hard limit; we still keep the last 30 s. The docs no longer say which speakers
+  are female. `bulbul:v3` has 37 speakers (default `shubh`); `bulbul:v4-flash` uses
+  `<name>_<lang>_<style>` personas. TTS sample rates: 8000–48000; the default is 22050, we send
+  16000 (the agent plays 16 kHz).
+- **Speaker:** `ishita` for all three languages (`SARVAM_TTS_SPEAKER`), not chosen by
+  listening yet. Samples of ishita, kavya, priya, roopa and shreya in kn/hi/en were made for
+  the team to compare; set the chosen one in `.env` and in this note.
+- **Fallback:** no second STT model (`get_fallback_stt` returns `None`): timeout or error →
+  keypad → callback. `SARVAM_STT_TIMEOUT_MS` = 4000.
+- **Captions:** partials are off (`STT_PARTIAL_INTERVAL_MS=0`); final captions still show.
+- **Timings:** STT 0.2–0.45 s per clip; TTS 0.8–1.2 s per sentence; live turn 1.7–1.9 s with
+  the demo script (was 3.2–7.4 s on Whisper). Details: `evals/results/stt-sarvam-2026-12-12.md`.
+- **Also fixed:** the speaker waited forever when a TTS request failed (the producer died and
+  never ended the queue). It now skips that sentence and logs it.
+- **Gemini key:** during the test the Gemini key in `.env` was refused ("Invalid Auth key"),
+  so the live booking test used the demo script.
 
 ## Hand-off
 Tell Role B: add `SPEECH_PROVIDER` and `SARVAM_API_KEY` to the

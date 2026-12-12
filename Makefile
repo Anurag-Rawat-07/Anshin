@@ -49,9 +49,9 @@ outbox-smoke:  ## J4.2: WhatsApp toggle off/on -> one SMS fallback, no duplicate
 llm-smoke:     ## A0.1: stream one reply + one tool call, or print "Key not set: LLM" (stack up)
 	docker compose exec -T api python -m anshin_core.llm
 
-stt-eval:      ## STT CER/WER + avg time per clip on data/eval_audio/{kn,hi,en} (needs task A-01: Sarvam)
-	@# Compare models: make stt-eval MODELS="small vasista22/whisper-kannada-small" LANGS=kn VERBOSE=1
-	docker compose exec -T -e MODELS="$(MODELS)" -e LANGS="$(LANGS)" -e VERBOSE="$(VERBOSE)" \
+stt-eval:      ## Sarvam STT CER/WER + seconds per clip on data/eval_audio/{kn,hi,en} (stack up, SARVAM_API_KEY)
+	@# Compare: make stt-eval MODELS="saaras:v4 saaras:v3" MODES="transcribe codemix" LANGS=kn VERBOSE=1
+	docker compose exec -T -e MODELS="$(MODELS)" -e MODES="$(MODES)" -e LANGS="$(LANGS)" -e VERBOSE="$(VERBOSE)" \
 		api python - < services/agent/eval/stt_eval.py
 
 replay:        ## J0.2 dev: replay the seeded demo events over /ws/dashboard (SPEED=4)

@@ -1,29 +1,33 @@
-"""STT eval: CER/WER and time per clip on data/eval_audio/<lang>/*.wav vs <name>.txt.
+"""STT eval on Sarvam: CER/WER and seconds per clip on data/eval_audio/<lang>/*.wav.
 
-Runs inside the api container (it has httpx, anshin_core and /data) against the live speech
-service, exactly as the agent calls it: fixed language per directory, model routed by
-language. Use ``make stt-eval``. Environment knobs:
-  MODELS="primary small vasista22/whisper-kannada-tiny"  compare models (default: primary)
-  LANGS="kn"                                              limit languages (default: kn hi en)
-  VERBOSE=1                                               print every hypothesis
+Runs inside the api container (it has anshin_core, SARVAM_API_KEY and /data) and calls
+``SarvamSTT`` exactly as the agent does: one request per clip, the language fixed per
+directory. Use ``make stt-eval``. Environment knobs:
+  MODELS="saaras:v4 saaras:v3"     compare models (default: SARVAM_STT_MODEL)
+  MODES="transcribe codemix"       compare modes (default: SARVAM_STT_MODE)
+  LANGS="kn"                       limit languages (default: kn hi en)
+  VERBOSE=1                        print every hypothesis
 
 Text is normalised before scoring (NFC, lowercase, punctuation removed, spaces collapsed).
 "Keyword" counts clips whose reference triggers a HIGH safety keyword (e.g. ಎದೆ ನೋವು), and
-how many hypotheses trigger it too, using the engine's real KeywordRules.
+how many hypotheses trigger it too, using the engine's real KeywordRules. Every clip is a
+paid Sarvam request (15 clips, about 1 minute of audio in all).
 """
 
 from __future__ import annotations
 
+import asyncio
 import os
 import sys
 import time
 import unicodedata
+import wave
 from pathlib import Path
 
-import httpx
+from anshin_core.config import get_settings
+from anshin_core.speech import SarvamSTT, speech_status
 
 ROOT = Path(os.getenv("EVAL_DIR", "/data/eval_audio"))
-MODELS = os.getenv("MODELS", "").split() or ["primary"]
 LANGS = os.getenv("LANGS", "").split() or ["kn", "hi", "en"]
 VERBOSE = os.getenv("VERBOSE") == "1"
 
@@ -57,87 +61,93 @@ def high(text: str) -> set[str]:
     return {s.detail for s in RULES.match(text) if s.urgency.value == "HIGH"}
 
 
-def main() -> int:
-    client = httpx.Client(base_url=os.getenv("SPEECH_URL", "http://speech:8001"), timeout=300)
-    health = client.get("/health").json()
-    if health.get("status") != "ready":
-        print(
-            f"speech service is {health.get('status')!r}; wait for 'ready' (models: "
-            f"{health.get('models')})"
-        )
+def p95(values: list[float]) -> float:
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, round(0.95 * (len(ordered) - 1)))]
+
+
+def read_wav(path: Path) -> tuple[bytes, int]:
+    with wave.open(str(path)) as w:
+        return w.readframes(w.getnframes()), w.getframerate()
+
+
+async def main() -> int:
+    s = get_settings()
+    status = await speech_status(s)
+    if status["status"] != "ready":
+        print("Key not set: SARVAM. Add SARVAM_API_KEY to .env, then `docker compose up -d`.")
         return 1
+    models = os.getenv("MODELS", "").split() or [s.sarvam_stt_model]
+    modes = os.getenv("MODES", "").split() or [s.sarvam_stt_mode]
     rows = []
-    for model in MODELS:
-        for lang in LANGS:
-            clips = sorted((ROOT / lang).glob("*.wav"))
-            if not clips:
-                continue
-            # warm-up (not scored) so the first clip doesn't pay for cold caches
-            r = client.post(
-                "/stt",
-                files={"audio": clips[0].open("rb")},
-                data={"language": lang, "model": model},
+    for model in models:
+        for mode in modes:
+            stt = SarvamSTT(
+                settings=s.model_copy(update={"sarvam_stt_model": model, "sarvam_stt_mode": mode})
             )
-            if r.status_code != 200:
-                print(f"{model} [{lang}]: HTTP {r.status_code} {r.text[:200]}")
-                continue
-            ce = cn = we = wn = ms = audio = kw_ref = kw_hit = 0
-            used = r.json().get("model")
-            for wav in clips:
-                ref = norm(wav.with_suffix(".txt").read_text(encoding="utf-8"))
-                t0 = time.perf_counter()
-                body = client.post(
-                    "/stt", files={"audio": wav.open("rb")}, data={"language": lang, "model": model}
-                ).json()
-                wall = int((time.perf_counter() - t0) * 1000)
-                hyp = norm(body["text"])
-                c, w = edits(list(ref), list(hyp)), edits(ref.split(), hyp.split())
-                ce, cn, we, wn = ce + c, cn + len(ref), we + w, wn + len(ref.split())
-                ms, audio = ms + wall, audio + body["audio_ms"]
-                need = high(ref)
-                got = need & high(hyp) if need else set()
-                kw_ref += bool(need)
-                kw_hit += bool(need) and got == need
-                if VERBOSE or need:
-                    flag = (
-                        ""
-                        if not need
-                        else (
-                            "  KEYWORD OK"
-                            if got == need
-                            else f"  KEYWORD MISSED {sorted(need - got)}"
+            for lang in LANGS:
+                clips = sorted((ROOT / lang).glob("*.wav"))
+                if not clips:
+                    continue
+                ce = cn = we = wn = kw_ref = kw_hit = failed = 0
+                secs: list[float] = []
+                for wav in clips:
+                    ref = norm(wav.with_suffix(".txt").read_text(encoding="utf-8"))
+                    pcm, rate = read_wav(wav)
+                    t0 = time.perf_counter()
+                    try:
+                        t = await stt.transcribe(pcm, sample_rate=rate, lang=lang)
+                    except Exception as exc:  # noqa: BLE001 - count it, keep going
+                        print(f"  {model} {mode} {lang}/{wav.stem}: FAILED {exc!r}")
+                        failed += 1
+                        continue
+                    secs.append(time.perf_counter() - t0)
+                    hyp = norm(t.text)
+                    c, w = edits(list(ref), list(hyp)), edits(ref.split(), hyp.split())
+                    ce, cn, we, wn = ce + c, cn + len(ref), we + w, wn + len(ref.split())
+                    need = high(ref)
+                    got = need & high(hyp) if need else set()
+                    kw_ref += bool(need)
+                    kw_hit += bool(need) and got == need
+                    if VERBOSE or need:
+                        flag = (
+                            ""
+                            if not need
+                            else (
+                                "  KEYWORD OK"
+                                if got == need
+                                else f"  KEYWORD MISSED {sorted(need - got)}"
+                            )
                         )
+                        print(
+                            f"  {model} {mode} {lang}/{wav.stem:<24}"
+                            f" CER {c / max(len(ref), 1):6.1%} {secs[-1]:5.2f} s{flag}"
+                            f"\n      ref: {ref}\n      hyp: {hyp}"
+                        )
+                rows.append(
+                    (
+                        model,
+                        mode,
+                        lang,
+                        f"{len(secs)}/{len(clips)}",
+                        ce / max(cn, 1),
+                        we / max(wn, 1),
+                        sum(secs) / max(len(secs), 1),
+                        p95(secs) if secs else 0.0,
+                        f"{kw_hit}/{kw_ref}" if kw_ref else "-",
                     )
-                    print(
-                        f"  {used:<34} {lang}/{wav.stem:<26} CER {c / max(len(ref), 1):6.1%} "
-                        f"{wall:>6} ms{flag}\n      ref: {ref}\n      hyp: {hyp}"
-                    )
-            rows.append(
-                (
-                    used,
-                    lang,
-                    len(clips),
-                    ce / max(cn, 1),
-                    we / max(wn, 1),
-                    ms / len(clips),
-                    audio / len(clips),
-                    ms / max(audio, 1),
-                    f"{kw_hit}/{kw_ref}" if kw_ref else "-",
                 )
-            )
+            await stt.aclose()
     print()
-    head = ("model", "lang", "clips", "CER", "WER", "avg ms", "avg audio", "RTF", "keyword")
-    print(
-        f"{head[0]:<34} {head[1]:<4} {head[2]:>5} {head[3]:>7} {head[4]:>7} {head[5]:>8} "
-        f"{head[6]:>9} {head[7]:>5} {head[8]:>8}"
-    )
-    for m, lang, n, cer, wer, avg, aud, rtf, kw in rows:
+    print("| model | mode | lang | clips ok | CER | WER | mean s | p95 s | keyword hits |")
+    print("|---|---|---|---|---|---|---|---|---|")
+    for model, mode, lang, n, cer, wer, mean, p, kw in rows:
         print(
-            f"{m:<34} {lang:<4} {n:>5} {cer:>7.1%} {wer:>7.1%} {avg:>8.0f} {aud:>9.0f} "
-            f"{rtf:>5.2f} {kw:>8}"
+            f"| {model} | {mode} | {lang} | {n} | {cer:.1%} | {wer:.1%} | {mean:.2f} | {p:.2f}"
+            f" | {kw} |"
         )
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(asyncio.run(main()))

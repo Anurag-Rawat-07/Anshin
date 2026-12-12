@@ -2,7 +2,7 @@
 
 | Service           | Detected by             | What Anshin does                         |
 |-------------------|-------------------------|------------------------------------------|
-| Speech to text    | no transcript in 800 ms | fallback STT provider, then keypad       |
+| Speech to text    | no transcript in 4 s    | fallback STT if set (none), then keypad  |
 | LLM               | no first token in 1.2 s | holding line, keep waiting (to 6 s)      |
 | LLM               | error, or nothing by 6 s| one retry, then callback                 |
 | Booking (FHIR)    | fails twice in a row    | keep details, callback, NEVER confirm    |

@@ -83,7 +83,7 @@ function System() {
   const { status } = useStatus();
   return (
     <div className="space-y-5">
-      <KeyNotSetBanner keys={["LLM", "WHATSAPP"]} />
+      <KeyNotSetBanner keys={["LLM", "WHATSAPP", "SARVAM"]} />
       <div className="grid gap-5 md:grid-cols-2">
         <Card>
           <CardHeader>

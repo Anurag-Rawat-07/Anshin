@@ -4,13 +4,14 @@ import { Loader2, MicOff } from "lucide-react";
 import { useStatus } from "./StatusProvider";
 
 /**
- * Shown until speech reports "ready". The local speech service was removed; task A-01
- * adds Sarvam, so until then the status is "down".
+ * Shown while speech is not "ready". With no SARVAM_API_KEY, KeyNotSetBanner already says
+ * "Key not set: SARVAM", so this banner stays hidden then.
  */
 export function VoiceLoadingBanner() {
   const { status } = useStatus();
   const speech = status?.services.speech;
   if (!speech || speech.status === "ready") return null;
+  if (status?.keys.SARVAM && !status.keys.SARVAM.set) return null;
   const down = speech.status === "down";
   const models = Object.entries(speech.models ?? {});
   return (
@@ -24,11 +25,11 @@ export function VoiceLoadingBanner() {
         <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-primary" />
       )}
       <div>
-        <p className="font-medium">{down ? "Speech is not set up yet" : "Voice models loading…"}</p>
+        <p className="font-medium">{down ? "Speech is down" : "Voice loading…"}</p>
         <p className="text-muted-foreground">
           {down
-            ? "Calls connect, but Anshin can't hear or speak until Sarvam speech is added (task A-01 in plan.md)."
-            : "The first start downloads the speech models, which takes a few minutes. Calls work as soon as this note goes away."}
+            ? "Calls connect, but Anshin can't hear or speak. Check the agent log (docker compose logs agent)."
+            : "Calls work as soon as this note goes away."}
         </p>
         {!down && models.length > 0 && (
           <ul className="mt-1 font-mono text-[11px] text-muted-foreground">

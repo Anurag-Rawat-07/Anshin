@@ -20,7 +20,7 @@ Anshin is a multilingual (Kannada, Hindi, English) AI voice receptionist for Ind
 
 ## Stack notes
 
-- Speech is **Sarvam** (Saaras speech-to-text, Bulbul text-to-speech) behind the interfaces in `packages/anshin_core/anshin_core/speech/`: one STT request per utterance and one TTS request per sentence, so the output filter checks every sentence before it is spoken (no speech-to-speech model). The caller's language is fixed once per call. The local speech service (faster-whisper + SYSPIN) was removed on 12 Dec 2026, and the git tag `whisper-local` keeps it. Until task A-01 lands, calls connect but have no speech. Check accuracy changes with `make stt-eval`.
+- Speech is **Sarvam** (Saaras speech-to-text, Bulbul text-to-speech) behind the interfaces in `packages/anshin_core/anshin_core/speech/`: one STT request per utterance and one TTS request per sentence, so the output filter checks every sentence before it is spoken (no speech-to-speech model). The caller's language is fixed once per call. A voice call needs `SARVAM_API_KEY`; without it calls connect but have no speech. The old local speech service (faster-whisper + SYSPIN) is kept at the git tag `whisper-local`. Check accuracy changes with `make stt-eval`.
 - Keys: Gemini for the LLM (OpenAI-compatible endpoint by default; `LLM_PROVIDER=openai_compatible` for others), Sarvam for speech, LiveKit Cloud for calls, Meta's WhatsApp Cloud API for messages and calls. How to get each one: the keys table in `plan.md`.
 - Python 3.11, FastAPI, Pydantic v2, SQLAlchemy 2 async + Alembic, httpx. Next.js 14 App Router + TypeScript + Tailwind + shadcn/ui.
 - Don't add a dependency outside the agreed stack without a row in `docs/DECISIONS.md` that gives the reason.

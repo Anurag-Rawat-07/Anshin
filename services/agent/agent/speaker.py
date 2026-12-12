@@ -1,4 +1,4 @@
-"""Speak sentences through local TTS into the LiveKit room, one sentence at a time.
+"""Speak sentences through TTS (Sarvam Bulbul) into the LiveKit room, one at a time.
 
 The next sentence is synthesised while the current one plays, so the first audio goes out
 as soon as sentence 1 is ready. ``stop()`` cancels playback mid-sentence (barge-in).
@@ -12,14 +12,13 @@ import logging
 from collections.abc import AsyncIterable, Callable
 
 import numpy as np
-from anshin_core.speech import LocalTTS
-from anshin_core.speech.tts_base import AudioChunk, VoiceStyle
+from anshin_core.speech.tts_base import AudioChunk, TTSProvider, VoiceStyle
 from livekit import rtc
 
 from .barge_in import SpokenText
 
 log = logging.getLogger("anshin.speaker")
-OUT_SR = 16000  # MMS-TTS native rate; other engines are resampled to this
+OUT_SR = 16000  # SARVAM_TTS_SAMPLE_RATE default; other rates are resampled to this
 
 
 FRAME_MS = 40  # small frames: barge-in stops within one frame, and "heard" is accurate
@@ -38,7 +37,7 @@ def _frames(chunk: AudioChunk) -> list[rtc.AudioFrame]:
 
 
 class Speaker:
-    def __init__(self, room: rtc.Room, tts: LocalTTS) -> None:
+    def __init__(self, room: rtc.Room, tts: TTSProvider) -> None:
         self.room = room
         self.tts = tts
         self.source = rtc.AudioSource(OUT_SR, 1)
@@ -103,14 +102,22 @@ class Speaker:
         async def produce() -> None:
             items = sentences if isinstance(sentences, list) else None
             source = _aiter(items) if items is not None else sentences
-            async for i, sentence in _enumerate(source):
-                chunks = self._cache.get((lang, style, sentence.strip())) or [
-                    c
-                    async for c in self.tts.synthesize(
-                        sentence, lang=lang, style=style, sentence_index=i
-                    )
-                ]
-                await queue.put((sentence, chunks))
+            try:
+                async for i, sentence in _enumerate(source):
+                    try:
+                        chunks = self._cache.get((lang, style, sentence.strip())) or [
+                            c
+                            async for c in self.tts.synthesize(
+                                sentence, lang=lang, style=style, sentence_index=i
+                            )
+                        ]
+                    except Exception as exc:  # noqa: BLE001 - skip it, never hang the call
+                        log.warning("tts failed, sentence %d not spoken: %r", i, exc)
+                        continue
+                    await queue.put((sentence, chunks))
+            except Exception as exc:  # noqa: BLE001 - the reply stream broke
+                log.warning("reply stream failed: %r", exc)
+            # always end the queue (a cancel is a BaseException and skips this on purpose)
             await queue.put(None)
 
         producer = asyncio.create_task(produce())

@@ -1,11 +1,12 @@
 """Streaming voice pipeline for one call. OWNER: Role A.
 
     caller audio -> LiveKit Silero VAD (turn-taking, barge-in)
-      -> while speaking: re-transcribe the growing buffer every ~1 s (live captions)
-      -> end of turn: local Whisper /stt (measured baseline + STT_TIMEOUT_MS)
-           -> on timeout: WHISPER_FALLBACK_MODEL -> keypad
+      -> while speaking (only if STT_PARTIAL_INTERVAL_MS > 0): re-transcribe the growing
+         buffer for live captions (each one is a paid Sarvam request, so off by default)
+      -> end of turn: Sarvam Saaras STT, one request (SARVAM_STT_TIMEOUT_MS)
+           -> on timeout or error: keypad, then callback
       -> safety (keywords + classifier) -> orchestrator.handle_turn (LLM proposes,
-         state machine decides) -> output filter -> local /tts, sentence by sentence
+         state machine decides) -> output filter -> Sarvam Bulbul TTS, sentence by sentence
 
 Stage timings are recorded per turn (end_of_turn, transcript, safety, llm_first_sentence,
 filter_first_audio) and published as ``stage.timing``.
@@ -45,7 +46,7 @@ from anshin_core.resilience import chaos
 from anshin_core.resilience.fallbacks import FallbackAction, on_stt_timeout
 from anshin_core.resilience.timeouts import StageTimeout
 from anshin_core.safety.output_filter import filter_sentence
-from anshin_core.speech import LocalTTS, SpeechLoading, WhisperSTT, speech_status
+from anshin_core.speech import SpeechNotReady, get_stt, get_tts, speech_status
 from anshin_core.speech.fallback_stt import get_fallback_stt
 from anshin_core.speech.stt_base import Transcript
 from anshin_core.store_http import HttpEngineStore, encode
@@ -83,9 +84,9 @@ class CallPipeline:
         self.vad = vad
         self.s = get_settings()
         self.redis = aioredis.from_url(self.s.redis_url, decode_responses=True)
-        self.stt = WhisperSTT(settings=self.s)
-        self.stt_fallback = get_fallback_stt(self.s)
-        self.tts = LocalTTS(settings=self.s)
+        self.stt = get_stt(self.s)
+        self.stt_fallback = get_fallback_stt(self.s)  # None for Sarvam: STT fails -> keypad
+        self.tts = get_tts(self.s)
         self.speaker = Speaker(self.room, self.tts)
         self.lang = "kn"  # hint until locked
         self.lang_locked = False
@@ -194,7 +195,8 @@ class CallPipeline:
         log.info("caller %s", "known" if caller.known else "unknown number")
 
     async def _wait_for_voice(self) -> None:
-        """Never crash while the speech service loads: tell the browser and keep polling."""
+        """Never crash while speech is down (no SARVAM_API_KEY): tell the browser and keep
+        polling, so the call starts talking as soon as speech is ready."""
         while True:
             status = (await speech_status()).get("status")
             self.voice_ready = status == "ready"
@@ -212,9 +214,14 @@ class CallPipeline:
                 "llm": key_status(self.s)["LLM"].set,
                 "lang": self.lang if self.lang_locked else None,
                 "lang_locked": self.lang_locked,
-                "message": None if self.voice_ready else "Voice models loading…",
+                "message": None if self.voice_ready else self._voice_message(),
             },
         )
+
+    def _voice_message(self) -> str:
+        if not key_status(self.s)["SARVAM"].set:
+            return "Key not set: SARVAM. Anshin cannot hear or speak on this call."
+        return "Voice loading…"
 
     # ---------------------------------------------------------------- language
     async def _language_menu(self) -> None:
@@ -304,8 +311,11 @@ class CallPipeline:
             feeder.cancel()
 
     async def _partials(self) -> None:
-        """Live captions: re-transcribe the growing utterance about every second."""
+        """Live captions: re-transcribe the growing utterance every STT_PARTIAL_INTERVAL_MS.
+        0 (the default) turns them off: on Sarvam each partial is a paid request."""
         interval = self.s.stt_partial_interval_ms / 1000
+        if interval <= 0:
+            return
         while self._in_speech:
             await asyncio.sleep(interval)
             # Before the language is locked, partials would need detection + a model per
@@ -314,11 +324,8 @@ class CallPipeline:
                 continue
             if len(self._buffer) < IN_SR * 2 * MIN_PARTIAL_AUDIO_S:
                 continue
-            # Partials use the fast fallback model: the speech service locks per model,
-            # so a partial on the primary model would delay the final transcript (A2.4).
-            stt = self.stt_fallback or self.stt
             try:
-                t = await stt.transcribe(bytes(self._buffer), lang=self._hint(), final=False)
+                t = await self.stt.transcribe(bytes(self._buffer), lang=self._hint(), final=False)
             except Exception as exc:  # noqa: BLE001 - captions are best effort
                 log.warning("partial transcript failed: %r", exc)
                 continue
@@ -372,7 +379,7 @@ class CallPipeline:
         return self.lang if self.lang_locked else "auto"
 
     async def _transcribe_final(self, pcm: bytes) -> Transcript | None:
-        """Primary Whisper -> fallback Whisper -> keypad (failure table row 1)."""
+        """STT -> (fallback STT, if one is configured) -> keypad (failure table row 1)."""
         providers = [self.stt, self.stt_fallback]
         tried_fallback = False
         for i, provider in enumerate(providers):
@@ -384,7 +391,7 @@ class CallPipeline:
             else:
                 try:
                     return await provider.transcribe(pcm, lang=self._hint(), final=True)
-                except SpeechLoading:
+                except SpeechNotReady:
                     self.voice_ready = False
                     self._tasks.append(asyncio.create_task(self._wait_for_voice()))
                     return None
