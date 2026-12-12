@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 
@@ -10,6 +11,7 @@ from anshin_core.config import key_status
 from anshin_core.resilience.chaos import all_flags
 from anshin_core.speech.health import speech_status
 from fastapi import APIRouter
+from livekit import api as lk
 from sqlalchemy import text
 
 from .. import rag
@@ -43,6 +45,26 @@ async def _check_http(url: str) -> str:
         return "down"
 
 
+async def _check_livekit() -> str:
+    """LiveKit Cloud (``wss://``): ask the server API for the room list with our key, which
+    proves the URL, the key and the secret together. The local dev server has no such key
+    check worth making, so it keeps the plain HTTP GET."""
+    url = settings.livekit_url
+    http_url = url.replace("ws://", "http://").replace("wss://", "https://")
+    if not url.startswith("wss://"):
+        return await _check_http(http_url)
+    if not (settings.livekit_api_key and settings.livekit_api_secret):
+        return "down"
+    try:
+        async with lk.LiveKitAPI(
+            http_url, settings.livekit_api_key, settings.livekit_api_secret
+        ) as client:
+            await asyncio.wait_for(client.room.list_rooms(lk.ListRoomsRequest()), timeout=3)
+        return "ok"
+    except Exception:  # noqa: BLE001
+        return "down"
+
+
 async def _agent() -> dict:
     try:
         raw = await get_redis().get("anshin:agent:heartbeat")
@@ -66,7 +88,6 @@ async def status() -> dict:
         flags = await all_flags(get_redis())
     except Exception:  # noqa: BLE001
         redis_ok = "down"
-    livekit_http = settings.livekit_url.replace("ws://", "http://").replace("wss://", "https://")
     return {
         "keys": {k: v.model_dump() for k, v in key_status(settings).items()},
         "services": {
@@ -74,7 +95,7 @@ async def status() -> dict:
             "postgres": await _check_db(),
             "redis": redis_ok,
             "safety": await _check_http(f"{settings.safety_url}/health"),
-            "livekit": await _check_http(livekit_http),
+            "livekit": await _check_livekit(),
             "speech": await speech_status(),
             "agent": await _agent(),
             "rag": dict(rag.STATE),

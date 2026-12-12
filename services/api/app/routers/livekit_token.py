@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import secrets
 
-from anshin_core.config import key_status
+from anshin_core.config import key_status, livekit_client_url
 from anshin_core.identity.hashing import hash_identity
 from anshin_core.speech.health import speech_status
 from fastapi import APIRouter
@@ -69,8 +69,9 @@ async def token(req: TokenRequest) -> dict:
         "token": jwt,
         "room": room,
         "identity": identity,
-        # Browser connects to the host-published port, not the docker hostname.
-        "url": None,
+        # LiveKit Cloud: the wss:// URL. Local dev server: None, and the browser uses its
+        # own NEXT_PUBLIC_LIVEKIT_URL (the host-published port, not the docker hostname).
+        "url": livekit_client_url(settings),
         # Voice works with no keys (local speech); only replies need the LLM key.
         "voice": speech.get("status", "down"),
         "agent_ready": speech.get("status") == "ready",

@@ -2,6 +2,8 @@
 
 > This describes the build as of 12 December 2026. Speech is already Sarvam (task A-01). [`plan.md`](../plan.md) changes three more parts: LiveKit to LiveKit Cloud (A-02), WhatsApp to Meta's Cloud API with calls through our bridge (B-03 to B-05, A-03), and hosting to one AWS server (B-01, B-02). Each task updates its section here when it lands.
 >
+> **LiveKit Cloud (A-02):** when `LIVEKIT_URL` is a `wss://` Cloud URL, the browser, the staff call room and the agent all use that one project; the api passes the URL to the browser in the token response. The local dev container stays for laptops without Cloud keys.
+>
 > The README's "Architecture" section is the same text for judges. Change both together.
 
 ## The three rules

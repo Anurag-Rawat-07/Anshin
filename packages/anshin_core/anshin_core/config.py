@@ -156,3 +156,17 @@ def key_status(settings: Settings | None = None) -> dict[str, KeyStatus]:
 def missing_keys(settings: Settings | None = None) -> list[str]:
     """Names (LLM, WHATSAPP, SARVAM) of keys that are not set."""
     return [k for k, v in key_status(settings).items() if not v.set]
+
+
+def livekit_client_url(settings: Settings | None = None) -> str | None:
+    """The LiveKit URL a *browser* should connect to (task A-02).
+
+    A LiveKit Cloud URL (``wss://<project>.livekit.cloud``) works from anywhere, so the api
+    hands it to the web app and the web build needs no rebuild when the project changes.
+    The local dev server's ``ws://livekit:7880`` is a Docker hostname a browser cannot
+    resolve, so it returns ``None`` and the web app falls back to its own
+    ``NEXT_PUBLIC_LIVEKIT_URL`` (``ws://localhost:7880``).
+    """
+    s = settings or get_settings()
+    url = s.livekit_url.strip()
+    return url if url.startswith("wss://") else None
