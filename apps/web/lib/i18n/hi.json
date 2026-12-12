@@ -89,5 +89,13 @@
   "afternoon": "दोपहर",
   "evening": "शाम",
   "night": "रात",
-  "no_medicines": "अभी कोई दवा नहीं जोड़ी गई।"
+  "no_medicines": "अभी कोई दवा नहीं जोड़ी गई।",
+  "pwa.offline_title": "आप ऑफ़लाइन हैं",
+  "pwa.offline_body": "इंटरनेट वापस आने पर आपका टोकन और विज़िट की जानकारी फिर से दिखेगी।",
+  "pwa.offline_urgent": "किसी भी ज़रूरी बात के लिए अस्पताल को कॉल करें।",
+  "pwa.install_title": "Anshin ऐप पाएँ",
+  "pwa.install_body": "इसे होम स्क्रीन पर जोड़ें। यह ऐप की तरह खुलेगा।",
+  "pwa.install_button": "इंस्टॉल करें",
+  "pwa.ios_steps": "“Share” दबाएँ, फिर “Add to Home Screen” चुनें।",
+  "pwa.dismiss": "अभी नहीं"
 }
