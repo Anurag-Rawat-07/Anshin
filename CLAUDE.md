@@ -20,7 +20,7 @@ Anshin is a multilingual (Kannada, Hindi, English) AI voice receptionist for Ind
 
 ## Stack notes
 
-- Speech is **Sarvam** (Saaras speech-to-text, Bulbul text-to-speech) behind the interfaces in `packages/anshin_core/anshin_core/speech/`: one STT request per utterance and one TTS request per sentence, so the output filter checks every sentence before it is spoken (no speech-to-speech model). The caller's language is fixed once per call. Until task A-01 lands, the local `services/speech` (faster-whisper + SYSPIN) is still in the stack; the git tag `whisper-local` keeps it. Check accuracy changes with `make stt-eval`.
+- Speech is **Sarvam** (Saaras speech-to-text, Bulbul text-to-speech) behind the interfaces in `packages/anshin_core/anshin_core/speech/`: one STT request per utterance and one TTS request per sentence, so the output filter checks every sentence before it is spoken (no speech-to-speech model). The caller's language is fixed once per call. The local speech service (faster-whisper + SYSPIN) was removed on 12 Dec 2026, and the git tag `whisper-local` keeps it. Until task A-01 lands, calls connect but have no speech. Check accuracy changes with `make stt-eval`.
 - Keys: Gemini for the LLM (OpenAI-compatible endpoint by default; `LLM_PROVIDER=openai_compatible` for others), Sarvam for speech, LiveKit Cloud for calls, Meta's WhatsApp Cloud API for messages and calls. How to get each one: the keys table in `plan.md`.
 - Python 3.11, FastAPI, Pydantic v2, SQLAlchemy 2 async + Alembic, httpx. Next.js 14 App Router + TypeScript + Tailwind + shadcn/ui.
 - Don't add a dependency outside the agreed stack without a row in `docs/DECISIONS.md` that gives the reason.
@@ -36,14 +36,14 @@ Anshin is a multilingual (Kannada, Hindi, English) AI voice receptionist for Ind
 docker compose up --build          # the one command (foreground)
 make up                            # build + start detached (prints URLs)
 make down                          # stop, keep the DB volume
-make clean                         # stop and drop volumes (fresh seed; speech models re-download)
+make clean                         # stop and drop volumes (fresh seed; the embedding model re-downloads)
 make logs                          # follow all logs   |  docker compose logs -f <service>
 make ps                            # service status     |  docker compose ps
 make seed                          # re-run the idempotent seed in the api container
 make test                          # anshin_core pytest in a clean python:3.11 container
 make lint                          # ruff + black --check (Docker), then eslint + prettier --check (apps/web)
 make format                        # ruff --fix + black, then prettier --write
-make stt-eval                      # STT CER/WER + time per clip (stack up); MODELS="..." LANGS=kn VERBOSE=1
+make stt-eval                      # STT CER/WER + time per clip; needs task A-01 (Sarvam)
 make llm-smoke                     # A0.1: stream a reply + one tool call, or "Key not set: LLM" (stack up)
 make mock-smoke                    # J1.1: curl every /mock endpoint (FHIR, ABHA, queue, billing, SMS, paging) + /docs check
 make migrate-check                 # J1.2: Alembic upgrade/check/downgrade/upgrade on a throwaway DB
@@ -57,7 +57,7 @@ cd apps/web && npm run lint && npm run typecheck && npm run build
 
 Added by `plan.md` tasks (they exist only after that task is done): `make eval-conversations` (C-01), `docker compose -f docker-compose.prod.yml …` and `bash infra/deploy.sh` on the server (B-02), `make stt-eval` on Sarvam (A-01).
 
-Useful URLs: http://localhost:3000 (dashboard), http://localhost:8000/docs (API + mocks), http://localhost:8000/status (keys, service health incl. speech `loading`/`ready`). Deployed: `https://<host>` (see `infra/AWS.md`).
+Useful URLs: http://localhost:3000 (dashboard), http://localhost:8000/docs (API + mocks), http://localhost:8000/status (keys, service health). Deployed: `https://<host>` (see `infra/AWS.md`).
 
 New Alembic migration (writes the file into the repo as your user):
 ```bash
@@ -70,7 +70,7 @@ docker compose run --rm --no-deps --user "$(id -u):$(id -g)" \
 
 | Role | Name | Folders |
 |---|---|---|
-| **A** Voice and calls | Monalisha | `packages/anshin_core/anshin_core/speech/`, `services/agent/`, `services/wa_call_bridge/` (new), `services/safety/`, `services/speech/` (until A-01 removes it), `data/eval_audio/`, `data/safety/` |
+| **A** Voice and calls | Monalisha | `packages/anshin_core/anshin_core/speech/`, `services/agent/`, `services/wa_call_bridge/` (new), `services/safety/`, `data/eval_audio/`, `data/safety/` |
 | **B** Platform and channels | Anurag | `services/api/` (routers, mocks, outbox, db, ws, scripts), `docker-compose*.yml`, `infra/`, `data/seed/`, `apps/web/` except the patient app and PWA files |
 | **C** Agent brain, tests and PWA | Jiten | `packages/anshin_core/` outside `speech/` (prompts, tools, journey, identity, safety logic, RAG, LLM, orchestrator, tests), `data/approved_docs/`, `evals/` (new), `apps/web/app/patient/`, `apps/web/components/patient/`, `apps/web/lib/patient.ts`, the PWA files (manifest, icons, service worker, offline page), `apps/web/app/try/` (new) |
 | **Shared** | all | `docs/CONTRACTS.md` + `anshin_core/models.py` + `apps/web/lib/types.ts` (change together, in one commit that the owners review), `anshin_core/config.py` and `.env.example` (each role adds only its own settings), `Makefile`, `docs/DECISIONS.md`, `README.md`, `CLAUDE.md`, `plan.md` (Status column only) |
@@ -81,7 +81,7 @@ docker compose run --rm --no-deps --user "$(id -u):$(id -g)" \
 
 ## Contracts
 
-- `docs/CONTRACTS.md` is the source of truth for REST endpoints, WebSocket events, speech service shapes and LiveKit data topics.
+- `docs/CONTRACTS.md` is the source of truth for REST endpoints, WebSocket events, speech shapes and LiveKit data topics.
 - If you change an endpoint or a WebSocket event, update `docs/CONTRACTS.md`, `packages/anshin_core/anshin_core/models.py` and `apps/web/lib/types.ts` **in the same commit**. Before a contract PR, compare the three files for drift.
 
 ## How to work: plan.md and tasks/

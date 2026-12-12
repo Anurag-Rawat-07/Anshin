@@ -57,8 +57,8 @@ async def _agent() -> dict:
 
 @router.get("/status")
 async def status() -> dict:
-    """Key status (set / not set), service health incl. speech readiness (loading/ready,
-    separate from keys: speech is local and needs none), agent mode and failure toggles."""
+    """Key status (set / not set), service health incl. speech readiness (``down`` until
+    task A-01 adds Sarvam), agent mode and failure toggles."""
     redis_ok = "ok"
     flags: dict[str, bool] = {}
     try:

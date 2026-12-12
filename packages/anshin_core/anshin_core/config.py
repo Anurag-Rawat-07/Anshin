@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     # "Key not set". Its proposals still go through the guards. false -> listen-only.
     demo_script: bool = True
 
-    # --- Speech (local services/speech: faster-whisper + MMS-TTS, no keys) ---
+    # --- Speech: the local service was removed (tag whisper-local); task A-01 adds Sarvam ---
     speech_url: str = "http://speech:8001"
     whisper_model: str = "small"  # hi/en + first-utterance language detection
     whisper_model_kn: str = "vasista22/whisper-kannada-small"  # Kannada fine-tune

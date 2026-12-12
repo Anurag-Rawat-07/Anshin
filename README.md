@@ -40,15 +40,15 @@ Then open **http://localhost:3000**. The dashboard loads with seeded demo journe
 | ws://localhost:8000/ws/dashboard | Live events |
 | ws://localhost:7880 | LiveKit (dev mode, key `devkey` / `secret`) |
 
-Ports used: `3000` web, `8000` api, `7880` + `7881/tcp` + `50000-50100/udp` LiveKit. The speech, safety, Postgres and Redis services are internal only.
+Ports used: `3000` web, `8000` api, `7880` + `7881/tcp` + `50000-50100/udp` LiveKit. The safety, Postgres and Redis services are internal only.
 
-### Voice runs locally (no keys)
+### Voice
 
-Speech to text (faster-whisper) and text to speech (female SYSPIN voices) run on CPU in the `speech` container, so a browser call works with **no API keys**. Kannada uses a Kannada fine-tuned Whisper (`vasista22/whisper-kannada-small`); Hindi and English use stock Whisper `small`. The first start downloads the models (~3 GB, converting the Kannada ones to int8) into the `speech_models` Docker volume, which takes a few minutes. Until then `/call` shows **"Voice models loading…"** and `/status` reports `services.speech.status = "loading"`. Later starts are fast. Only the LLM needs a key: without it, Anshin still hears the caller (captions + safety check) and says that its key isn't set.
+The local speech service (faster-whisper + SYSPIN) was removed on 12 December 2026; the git tag `whisper-local` keeps it. Task A-01 in [`plan.md`](plan.md) adds Sarvam speech (a `SARVAM_API_KEY`). Until then, a browser call connects but Anshin cannot hear or speak; the WhatsApp simulator, the dashboard and the patient app work as before.
 
 ### Behaviour when a key is missing
 
-The app starts and shows its main screen **without any secret keys**. Speech is local and never needs one. Features that need a key show a **"Key not set: NAME"** banner, and the header shows whether the LLM is connected or the demo script is answering. No service exits because a key is missing:
+The app starts and shows its main screen **without any secret keys**. Features that need a key show a **"Key not set: NAME"** banner, and the header shows whether the LLM is connected or the demo script is answering. No service exits because a key is missing:
 
 | Key | Without it |
 |---|---|
@@ -65,8 +65,6 @@ docker compose up -d        # recreates the containers whose env changed
 
 To switch the LLM to Groq or OpenAI, change config only: set `LLM_PROVIDER=openai_compatible`, `OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_API_KEY` and `LLM_MODEL`.
 
-Speech is tuned with `WHISPER_MODEL` (Hindi/English, default `small`), `WHISPER_MODEL_KN` (Kannada, default `vasista22/whisper-kannada-small`; `vasista22/whisper-kannada-tiny` is ~4x faster), the fallbacks `WHISPER_FALLBACK_MODEL` / `WHISPER_FALLBACK_MODEL_KN`, and `TTS_ENGINE` (`mms`, or `indic_parler` built with `docker compose build --build-arg INSTALL_PARLER=true speech`).
-
 ### Make targets
 
 ```
@@ -77,7 +75,7 @@ make logs    # follow logs
 make seed    # re-run the idempotent seed
 make test    # anshin_core unit tests in a clean Python 3.11 container
 make lint    # ruff + black --check, eslint + prettier --check
-make stt-eval  # speech-to-text CER/WER + time per clip on data/eval_audio (stack must be up)
+make stt-eval  # speech-to-text CER/WER + time per clip on data/eval_audio (needs task A-01)
 ```
 
 ## Architecture
@@ -117,7 +115,7 @@ flowchart LR
   end
   T --> M[(mock FHIR / ABHA / queue / SMS / paging)]
   S --> SF[safety service<br/>e5 classifier, emotion2vec flagged]
-  AG --> SP[speech service<br/>faster-whisper + MMS-TTS, CPU]
+  AG --> SP[Sarvam speech API<br/>Saaras STT + Bulbul TTS, task A-01]
   CORE --> PG[(Postgres + pgvector)]
   CORE --> RD[(Redis: live call state,<br/>chaos flags, events)]
   RD -->|pub/sub anshin:events| API
@@ -131,17 +129,17 @@ Every channel calls the same `orchestrator.handle_turn(ctx, turn)`. A journey be
 sequenceDiagram
   participant C as Caller
   participant LK as LiveKit room (VAD, turn-taking, barge-in)
-  participant STT as Whisper STT (local, services/speech)
+  participant STT as STT (Sarvam Saaras, task A-01)
   participant SAF as Safety (keywords + e5 classifier)
   participant LLM as LLM agent
   participant SM as State machine + tool guards
   participant F as Output filter
-  participant TTS as MMS-TTS (local, services/speech)
+  participant TTS as TTS (Sarvam Bulbul, task A-01)
   C->>LK: speech (kn/hi/en, code-mixed)
   LK->>STT: audio frames
   Note over LK: end_of_turn mark (VAD silence)
   LK-->>STT: while speaking: growing buffer every ~1 s (live captions)
-  STT-->>SAF: final transcript (≤ measured Whisper time + 800 ms)
+  STT-->>SAF: final transcript (within the STT timeout)
   par alongside every turn
     SAF-->>SM: urgency (only rises)
   and
@@ -157,28 +155,22 @@ sequenceDiagram
 
 #### Latency budget
 
-The deck's target is **~1.1 s**, with a hard ceiling of **1.5 s** on 95% of turns, measured from the end of the caller's speech to the first audio of the reply. Speech runs locally on CPU (see below), so real turns will be slower than that. The dashboard shows the measured numbers next to the budget rather than hiding the gap. Levers: `WHISPER_MODEL=base`, shorter reply sentences, more CPU cores. `tracing/StageTimer` records five stages per turn and publishes a `stage.timing` event: `end_of_turn → transcript → safety → llm_first_sentence → filter_first_audio`. The dashboard plots them at `/dashboard/latency`.
+The deck's target is **~1.1 s**, with a hard ceiling of **1.5 s** on 95% of turns, measured from the end of the caller's speech to the first audio of the reply. Real turns can be slower than that; the dashboard shows the measured numbers next to the budget rather than hiding the gap. Levers: shorter reply sentences and the speed of the speech provider (task A-01 measures Sarvam). `tracing/StageTimer` records five stages per turn and publishes a `stage.timing` event: `end_of_turn → transcript → safety → llm_first_sentence → filter_first_audio`. The dashboard plots them at `/dashboard/latency`.
 
 - **Barge-in** stops speech immediately. Only the words that were actually spoken are kept (`turn.reply.interrupted = true`).
 - **A tool slower than 700 ms** triggers a holding line ("Checking the doctor's timings").
 
-#### Local speech service (`services/speech`)
+#### Speech (Sarvam, task A-01)
 
-No API keys. Everything runs in Docker on CPU:
+The local speech service (faster-whisper speech-to-text and SYSPIN text-to-speech on CPU) was removed on 12 December 2026; the git tag `whisper-local` keeps it. Task A-01 adds Sarvam behind the same `STTProvider` / `TTSProvider` interfaces in `anshin_core/speech/`: Saaras speech-to-text, one request per utterance, and Bulbul text-to-speech, one request per sentence, so the output filter still checks every sentence before it is spoken. Until A-01 lands, the old clients (`whisper_stt.py`, `local_tts.py`) have no server: a call connects, but Anshin cannot hear or speak.
 
-| Endpoint | Engine | Notes |
-|---|---|---|
-| `POST /stt` | faster-whisper, int8, routed by language: `kn` → `WHISPER_MODEL_KN` (Kannada fine-tune `vasista22/whisper-kannada-small`, converted to CTranslate2 on first start), `hi`/`en` → `WHISPER_MODEL` (stock `small`) | `language` = `kn`/`hi`/`en`, or `auto` (detect among kn/hi/en with stock `small`, then route); `model=fallback` uses `WHISPER_FALLBACK_MODEL_KN` / `WHISPER_FALLBACK_MODEL` |
-| `POST /tts` | SYSPIN female VITS voices (`SYSPIN/tts_vits_coquiai_{Kannada,Hindi,English}Female`, TorchScript, 22.05 kHz); MMS-TTS (`facebook/mms-tts-*`, male) fills in for a voice that can't load | Text is prepared first (`speech/tts_text.py`): numbers and times as words, Latin words in the voice's script. `speaking_rate` < 1 gives the calmer MEDIUM-urgency voice. `TTS_ENGINE=mms` or `indic_parler` switch engines |
-| `GET /health` | | answers instantly: `loading` until the models are in the `speech_models` volume, then `ready` |
+LiveKit's Silero VAD decides where a turn ends, and the agent sends that utterance to speech-to-text. Each reply sentence goes to text-to-speech as soon as the output filter passes it, and the next sentence is synthesised while the current one plays.
 
-Clients: `anshin_core/speech/whisper_stt.py` and `local_tts.py`, behind the `STTProvider` / `TTSProvider` interfaces. Whisper works per utterance. LiveKit's Silero VAD decides where a turn ends; the agent sends that utterance to `/stt`, and re-sends the growing buffer about every second for live captions (data topic `captions`). Each reply sentence goes to `/tts` as soon as the output filter passes it, and the next sentence is synthesised while the current one plays.
+**The caller's language is chosen once per call.** After the greeting, Anshin offers a keypad menu ("1 ಕನ್ನಡ, 2 हिंदी, 3 English", each spoken in its own language). A key press, or else the language detected on the first utterance, locks it; from then on speech-to-text gets that fixed language every turn (never re-detected), and prompts and TTS use it. It is kept on the journey (`JourneySnapshot.lang`, `journey.lang`) and in Redis for the live call.
 
-**The caller's language is chosen once per call.** After the greeting, Anshin offers a keypad menu ("1 ಕನ್ನಡ, 2 हिंदी, 3 English", each spoken in its own language). A key press, or else the language detected on the first utterance, locks it; from then on `/stt` gets that fixed language every turn (never re-detected), and prompts and TTS use it. It is kept on the journey (`JourneySnapshot.lang`, `journey.lang`) and in Redis for the live call.
+After task A-01, accuracy and speed are measured with `make stt-eval` on `data/eval_audio/{kn,hi,en}` (CER/WER, time per clip, and whether safety keywords still fire).
 
-Accuracy and speed are measured with `make stt-eval` on `data/eval_audio/{kn,hi,en}` (CER/WER, time per clip, and whether safety keywords still fire).
-
-The agent never crashes on a missing key or loading models. It always joins the room; it tells the browser "Voice models loading…" (data topic `agent_status`) until the speech service is ready; and without an LLM key it still transcribes the caller and runs the safety check, then says that its key isn't set.
+The agent never crashes on a missing key or loading models. It always joins the room; it tells the browser "Voice models loading…" (data topic `agent_status`) until speech is ready; and without an LLM key it still transcribes the caller and runs the safety check, then says that its key isn't set.
 
 ### The LLM talks, the state machine decides
 
@@ -246,7 +238,7 @@ Every row has `hospital_id`. Redis holds live call state, OTPs, chaos flags and 
 
 | Service | Detected by | What Anshin does | Demo toggle |
 |---|---|---|---|
-| Speech to text | No transcript within the measured Whisper time + 800 ms (`STT_TIMEOUT_MS`) | Retry with `WHISPER_FALLBACK_MODEL` (`tiny`), then offer keypad ("Press 1 if Friday at 11 works") | `stt` |
+| Speech to text | No transcript within the STT timeout (task A-01 sets it for Sarvam) | Offer the keypad ("Press 1 if Friday at 11 works"), then a callback | `stt` |
 | LLM | No first token within 1.2 s → holding line, keep waiting; error or nothing by 6 s | Short holding line, one retry, then create a callback | `llm` |
 | Booking (FHIR) | Fails twice in a row | Keep details, create callback, **never confirm** ("The front desk will call you back within the hour") | `booking` |
 | WhatsApp | Message not delivered | Send the same update by SMS (mock) | `whatsapp` |
@@ -257,19 +249,14 @@ The decisions live in `resilience/fallbacks.py` as pure functions and are unit-t
 ## Repository layout
 
 ```
-docker-compose.yml   one command: postgres, redis, livekit, api, safety, speech, agent, web
+docker-compose.yml   one command: postgres, redis, livekit, api, safety, agent, web
 packages/anshin_core shared Python engine (state machine, tools, safety, adapters)   Role C (speech/: Role A)
 services/api         FastAPI gateway: dashboard APIs, channels, WS hub, mocks       Role B
 services/agent       LiveKit Agents worker: the streaming voice pipeline             Role A
 services/safety      e5 classifier / emotion2vec (flagged) safety service           Role A
-services/speech      local STT (faster-whisper) + TTS (SYSPIN), CPU                  Role A (removed by task A-01)
 apps/web             Next.js 14 dashboard, call page, WhatsApp sim, patient view      Role B (patient app, PWA: Role C)
 data/                seed data, approved hospital docs, safety keywords (read-only)
 docs/                architecture, contracts, decisions, future scope
 plan.md, tasks/      the Round 2 plan and one file per task
 screenshots/         README screenshots
 ```
-
-## Credits
-
-Anshin's voice in Kannada, Hindi and English uses the female VITS voices from the [SYSPIN project](https://huggingface.co/SYSPIN) (SPIRE Lab, IISc Bengaluru), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). They are used unchanged; `services/speech/speech/syspin.py` runs them with a speaking-rate control.

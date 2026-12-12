@@ -23,7 +23,7 @@ The shared engine, installed into the api, agent and safety images. Every channe
 - **Spoken or sent facts need a RAG source** (approved docs in pgvector). With no source, say "I don't know, a person will call you" and open a ticket. `safety/output_filter.py` blocks diagnoses and doses.
 - **Outgoing messages go through the outbox** (`events/outbox.py`), keyed by an idempotency key. Never call WhatsApp or SMS directly from a tool.
 - Chaos flags (`resilience/chaos.py`, Redis `anshin:chaos:<flag>`) must be honoured where the matching failure is simulated.
-- Speech goes only through the `STTProvider` / `TTSProvider` interfaces in `speech/` (Role A). Today they are `speech/whisper_stt.py` and `speech/local_tts.py` (local service); task A-01 replaces them with Sarvam. Keep the interfaces.
+- Speech goes only through the `STTProvider` / `TTSProvider` interfaces in `speech/` (Role A). Today they are `speech/whisper_stt.py` and `speech/local_tts.py`, which call the removed local speech service; task A-01 replaces them with Sarvam. Keep the interfaces.
 
 ## Wiring
 

@@ -25,6 +25,6 @@ These are deliberately **not built** in the prototype. They are listed so nobody
 - **React Native patient app**. Now: phone-width mobile web view at `/patient`.
 
 ## Also later
-- Fine-tuned IndicBERT safety head and labelled kn/hi/en dataset; emotion2vec on by default after evaluation.
+- A larger labelled kn/hi/en dataset for the e5 safety classifier; emotion2vec on by default after evaluation.
 - Real ABDM sandbox auth (gateway session tokens).
 - Warm transfer: Anshin briefs the nurse by voice before the handover. Now: the nurse reads the summary card and joins the live room.

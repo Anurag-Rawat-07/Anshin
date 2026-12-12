@@ -5,8 +5,9 @@
 
 ## Goal
 Calls hear and speak through Sarvam (Saaras STT, Bulbul TTS) instead of local Whisper and
-SYSPIN, and the local speech service and its 3 GB of models leave the stack. This makes the AWS
-server small and fast, and makes Kannada recognition better for the judges' calls.
+SYSPIN. The local speech service and its 3 GB of models were already removed on 12 Dec, so calls
+have no speech until this task lands. Sarvam keeps the AWS server small and makes Kannada
+recognition better for the judges' calls.
 
 ## Keys and accounts needed
 - `SARVAM_API_KEY`: dashboard.sarvam.ai → sign up → **API Keys** → create → copy. Put it in
@@ -18,17 +19,13 @@ server small and fast, and makes Kannada recognition better for the judges' call
   `__init__.py`, `health.py`, `fallback_stt.py`).
 - `packages/anshin_core/tests/test_speech.py` (speech tests).
 - `services/agent/` (choose the provider; captions setting).
-- `services/speech/` (delete it).
 - `data/eval_audio/README.md`.
-- New: `services/agent/eval/stt_eval.py` (moved from `services/speech/eval/`).
+- `services/agent/eval/stt_eval.py` (already moved there; it still calls the removed service).
 - Shared, your lines only: `anshin_core/config.py` (Sarvam settings), `.env.example`,
   `Makefile` (`stt-eval`), `docs/DECISIONS.md` (one row; mark the replaced rows), `README.md` (speech
   section), `docs/ARCHITECTURE.md` and the README's Architecture
   section (speech), `docs/CONTRACTS.md` (remove the speech-service
   shapes).
-- `docker-compose.yml`: remove the `speech` service, the `speech_models` volume, `SPEECH_URL`
-  and `WHISPER_*`/`TTS_ENGINE` lines, and the agent's `depends_on: speech`. **Tell Role B** (owner)
-  in the PR description.
 - New: `evals/results/stt-sarvam-2026-12-12.md` (results only; tell Role C).
 
 ## Files you must not touch
@@ -37,7 +34,7 @@ server small and fast, and makes Kannada recognition better for the judges' call
 - `packages/anshin_core/` outside `speech/` except the config lines above.
 
 ## Steps
-1. **Tag first.** On an up-to-date `main`: `git tag whisper-local && git push origin whisper-local`.
+1. **Tag: done.** `whisper-local` was pushed on 12 Dec (the last commit with the local service).
 2. **Read the docs** before you write the calls (checked 12 Dec, confirm again):
    - STT: `POST https://api.sarvam.ai/speech-to-text`, header `api-subscription-key`,
      `multipart/form-data`: `file`, `model` (`saaras:v4` is now the default; `saaras:v3` is
@@ -74,10 +71,10 @@ server small and fast, and makes Kannada recognition better for the judges' call
 7. **Readiness.** `speech_status()` returns `ready` when `SARVAM_API_KEY` is set and `down` with
    "Key not set: SARVAM" when not. Add `SARVAM` to `key_status` in `config.py` so `/status` and
    the UI banner show it. The agent must not crash without the key.
-8. **Remove the speech service**: delete `services/speech/`, its compose service and volume,
-   and `SPEECH_URL`, `WHISPER_*`, `TTS_ENGINE` from `.env.example` and the compose env. Keep
-   `embed_models` (safety + RAG).
-9. **`make stt-eval` on Sarvam.** Move `stt_eval.py` to `services/agent/eval/`, call
+8. **Removal: done** on 12 Dec (service, volume, env vars, compose entries). When Sarvam is in,
+   remove what still points at `SPEECH_URL` (`config.py`, `speech/health.py`,
+   `whisper_stt.py`, `local_tts.py`, `fallback_stt.py`, `services/agent/scripts/call_smoke.py`).
+9. **`make stt-eval` on Sarvam.** `stt_eval.py` is already in `services/agent/eval/`; make it call
    `SarvamSTT` directly (fixed language per folder, like the agent), and keep CER/WER, keyword
    hits and seconds per clip. Point the `Makefile` target at the new path.
 10. Run it on `data/eval_audio/` and write the table (per language: clips, CER, WER, keyword
@@ -88,9 +85,9 @@ server small and fast, and makes Kannada recognition better for the judges' call
 12. `make test` and `make lint`.
 
 ## Done when
-- [ ] Tag `whisper-local` exists on GitHub.
-- [ ] `docker compose config -q` passes, and there is no `speech` service and no
-      `speech_models` volume in any compose file.
+- [x] Tag `whisper-local` exists on GitHub (done 12 Dec).
+- [x] `docker compose config -q` passes, and there is no `speech` service and no
+      `speech_models` volume in any compose file (done 12 Dec).
 - [ ] A browser call (laptop, then the AWS link once B-02 is up) hears Kannada, Hindi and
       English and answers with Sarvam voices; the dashboard latency page shows the turns.
 - [ ] With `SARVAM_API_KEY` empty the stack still starts and the UI shows "Key not set: SARVAM".
@@ -110,6 +107,6 @@ Then open http://localhost:3000/call, pick Kannada, say "ನಮ್ಮ ಅಮ್�
 (Write docs differences, chosen speakers and measured timings here.)
 
 ## Hand-off
-Tell Role B: the speech service is gone; add `SPEECH_PROVIDER` and `SARVAM_API_KEY` to the
+Tell Role B: add `SPEECH_PROVIDER` and `SARVAM_API_KEY` to the
 server `.env` and `docker-compose.prod.yml`, then redeploy. Tell Role C: the STT results file is
 in `evals/results/`.

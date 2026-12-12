@@ -37,7 +37,7 @@ flowchart LR
   end
   T --> M[(mock FHIR / ABHA / queue / SMS / paging)]
   S --> SF[safety service<br/>e5 classifier, emotion2vec flagged]
-  AG --> SP[speech service<br/>faster-whisper + MMS-TTS, CPU]
+  AG --> SP[Sarvam speech API<br/>Saaras STT + Bulbul TTS, task A-01]
   CORE --> PG[(Postgres + pgvector)]
   CORE --> RD[(Redis: live call state,<br/>chaos flags, events)]
   RD -->|pub/sub anshin:events| API
@@ -51,17 +51,17 @@ Every channel calls the same `orchestrator.handle_turn(ctx, turn)`. A journey be
 sequenceDiagram
   participant C as Caller
   participant LK as LiveKit room (VAD, turn-taking, barge-in)
-  participant STT as Whisper STT (local, services/speech)
+  participant STT as STT (Sarvam Saaras, task A-01)
   participant SAF as Safety (keywords + e5 classifier)
   participant LLM as LLM agent
   participant SM as State machine + tool guards
   participant F as Output filter
-  participant TTS as MMS-TTS (local, services/speech)
+  participant TTS as TTS (Sarvam Bulbul, task A-01)
   C->>LK: speech (kn/hi/en, code-mixed)
   LK->>STT: audio frames
   Note over LK: end_of_turn mark (VAD silence)
   LK-->>STT: while speaking: growing buffer every ~1 s (live captions)
-  STT-->>SAF: final transcript (≤ measured Whisper time + 800 ms)
+  STT-->>SAF: final transcript (within the STT timeout)
   par alongside every turn
     SAF-->>SM: urgency (only rises)
   and
@@ -77,28 +77,22 @@ sequenceDiagram
 
 ### Latency budget
 
-The deck's target is **~1.1 s**, with a hard ceiling of **1.5 s** on 95% of turns, measured from the end of the caller's speech to the first audio of the reply. Speech runs locally on CPU (see below), so real turns will be slower than that. The dashboard shows the measured numbers next to the budget rather than hiding the gap. Levers: `WHISPER_MODEL=base`, shorter reply sentences, more CPU cores. `tracing/StageTimer` records five stages per turn and publishes a `stage.timing` event: `end_of_turn → transcript → safety → llm_first_sentence → filter_first_audio`. The dashboard plots them at `/dashboard/latency`.
+The deck's target is **~1.1 s**, with a hard ceiling of **1.5 s** on 95% of turns, measured from the end of the caller's speech to the first audio of the reply. Real turns can be slower than that; the dashboard shows the measured numbers next to the budget rather than hiding the gap. Levers: shorter reply sentences and the speed of the speech provider (task A-01 measures Sarvam). `tracing/StageTimer` records five stages per turn and publishes a `stage.timing` event: `end_of_turn → transcript → safety → llm_first_sentence → filter_first_audio`. The dashboard plots them at `/dashboard/latency`.
 
 - **Barge-in** stops speech immediately. Only the words that were actually spoken are kept (`turn.reply.interrupted = true`).
 - **A tool slower than 700 ms** triggers a holding line ("Checking the doctor's timings").
 
-### Local speech service (`services/speech`)
+### Speech (Sarvam, task A-01)
 
-No API keys. Everything runs in Docker on CPU:
+The local speech service (faster-whisper speech-to-text and SYSPIN text-to-speech on CPU) was removed on 12 December 2026; the git tag `whisper-local` keeps it. Task A-01 adds Sarvam behind the same `STTProvider` / `TTSProvider` interfaces in `anshin_core/speech/`: Saaras speech-to-text, one request per utterance, and Bulbul text-to-speech, one request per sentence, so the output filter still checks every sentence before it is spoken. Until A-01 lands, the old clients (`whisper_stt.py`, `local_tts.py`) have no server: a call connects, but Anshin cannot hear or speak.
 
-| Endpoint | Engine | Notes |
-|---|---|---|
-| `POST /stt` | faster-whisper, int8, routed by language: `kn` → `WHISPER_MODEL_KN` (Kannada fine-tune `vasista22/whisper-kannada-small`, converted to CTranslate2 on first start), `hi`/`en` → `WHISPER_MODEL` (stock `small`) | `language` = `kn`/`hi`/`en`, or `auto` (detect among kn/hi/en with stock `small`, then route); `model=fallback` uses `WHISPER_FALLBACK_MODEL_KN` / `WHISPER_FALLBACK_MODEL` |
-| `POST /tts` | SYSPIN female VITS voices (`SYSPIN/tts_vits_coquiai_{Kannada,Hindi,English}Female`, TorchScript, 22.05 kHz); MMS-TTS (`facebook/mms-tts-*`, male) fills in for a voice that can't load | Text is prepared first (`speech/tts_text.py`): numbers and times as words, Latin words in the voice's script. `speaking_rate` < 1 gives the calmer MEDIUM-urgency voice. `TTS_ENGINE=mms` or `indic_parler` switch engines |
-| `GET /health` | | answers instantly: `loading` until the models are in the `speech_models` volume, then `ready` |
+LiveKit's Silero VAD decides where a turn ends, and the agent sends that utterance to speech-to-text. Each reply sentence goes to text-to-speech as soon as the output filter passes it, and the next sentence is synthesised while the current one plays.
 
-Clients: `anshin_core/speech/whisper_stt.py` and `local_tts.py`, behind the `STTProvider` / `TTSProvider` interfaces. Whisper works per utterance. LiveKit's Silero VAD decides where a turn ends; the agent sends that utterance to `/stt`, and re-sends the growing buffer about every second for live captions (data topic `captions`). Each reply sentence goes to `/tts` as soon as the output filter passes it, and the next sentence is synthesised while the current one plays.
+**The caller's language is chosen once per call.** After the greeting, Anshin offers a keypad menu ("1 ಕನ್ನಡ, 2 हिंदी, 3 English", each spoken in its own language). A key press, or else the language detected on the first utterance, locks it; from then on speech-to-text gets that fixed language every turn (never re-detected), and prompts and TTS use it. It is kept on the journey (`JourneySnapshot.lang`, `journey.lang`) and in Redis for the live call.
 
-**The caller's language is chosen once per call.** After the greeting, Anshin offers a keypad menu ("1 ಕನ್ನಡ, 2 हिंदी, 3 English", each spoken in its own language). A key press, or else the language detected on the first utterance, locks it; from then on `/stt` gets that fixed language every turn (never re-detected), and prompts and TTS use it. It is kept on the journey (`JourneySnapshot.lang`, `journey.lang`) and in Redis for the live call.
+After task A-01, accuracy and speed are measured with `make stt-eval` on `data/eval_audio/{kn,hi,en}` (CER/WER, time per clip, and whether safety keywords still fire).
 
-Accuracy and speed are measured with `make stt-eval` on `data/eval_audio/{kn,hi,en}` (CER/WER, time per clip, and whether safety keywords still fire).
-
-The agent never crashes on a missing key or loading models. It always joins the room; it tells the browser "Voice models loading…" (data topic `agent_status`) until the speech service is ready; and without an LLM key it still transcribes the caller and runs the safety check, then says that its key isn't set.
+The agent never crashes on a missing key or loading models. It always joins the room; it tells the browser "Voice models loading…" (data topic `agent_status`) until speech is ready; and without an LLM key it still transcribes the caller and runs the safety check, then says that its key isn't set.
 
 ## The LLM talks, the state machine decides
 
@@ -166,7 +160,7 @@ Every row has `hospital_id`. Redis holds live call state, OTPs, chaos flags and 
 
 | Service | Detected by | What Anshin does | Demo toggle |
 |---|---|---|---|
-| Speech to text | No transcript within the measured Whisper time + 800 ms (`STT_TIMEOUT_MS`) | Retry with `WHISPER_FALLBACK_MODEL` (`tiny`), then offer keypad ("Press 1 if Friday at 11 works") | `stt` |
+| Speech to text | No transcript within the STT timeout (task A-01 sets it for Sarvam) | Offer the keypad ("Press 1 if Friday at 11 works"), then a callback | `stt` |
 | LLM | No first token within 1.2 s → holding line, keep waiting; error or nothing by 6 s (DECISIONS #27) | Short holding line, one retry, then create a callback | `llm` |
 | Booking (FHIR) | Fails twice in a row | Keep details, create callback, **never confirm** ("The front desk will call you back within the hour") | `booking` |
 | WhatsApp | Message not delivered | Send the same update by SMS (mock) | `whatsapp` |

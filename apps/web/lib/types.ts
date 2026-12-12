@@ -36,15 +36,10 @@ export interface KeyStatus {
 
 export type ServiceHealth = "ok" | "down" | "unknown";
 
-/** Local speech service readiness (separate from keys: speech needs none). */
+/** Speech readiness: "down" until task A-01 adds Sarvam (the local service was removed). */
 export interface SpeechStatus {
   status: "loading" | "ready" | "down";
   models: Record<string, string>;
-  whisper_model?: string;
-  whisper_model_kn?: string;
-  whisper_fallback_model_kn?: string | null;
-  whisper_fallback_model?: string | null;
-  tts_engine?: string;
 }
 
 export interface StatusResponse {

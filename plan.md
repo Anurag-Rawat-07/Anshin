@@ -48,7 +48,7 @@ Shared files change in one commit that the owners review.
 
 | Role | Name | Owns |
 |---|---|---|
-| **A** Voice and calls | Monalisha | `packages/anshin_core/anshin_core/speech/`, `services/agent/`, `services/wa_call_bridge/` (new), `services/safety/`, `services/speech/` (until A-01 removes it), `data/eval_audio/`, `data/safety/` |
+| **A** Voice and calls | Monalisha | `packages/anshin_core/anshin_core/speech/`, `services/agent/`, `services/wa_call_bridge/` (new), `services/safety/`, `data/eval_audio/`, `data/safety/` |
 | **B** Platform and channels | Anurag | `services/api/` (routers, mocks, outbox, db, ws, scripts), `docker-compose*.yml`, `infra/`, `data/seed/`, `apps/web/` except the patient app and PWA files |
 | **C** Agent brain, tests and PWA | Jiten | `packages/anshin_core/` outside `speech/` (prompts, tools, journey, identity, safety logic, RAG, LLM, orchestrator, tests), `data/approved_docs/`, `evals/` (new), `apps/web/app/patient/`, `apps/web/components/patient/`, `apps/web/lib/patient.ts`, the PWA files (manifest, icons, service worker, offline page), `apps/web/app/try/` (new) |
 | **Shared** | all | `docs/CONTRACTS.md` + `anshin_core/models.py` + `apps/web/lib/types.ts` (change together), `anshin_core/config.py` and `.env.example` (each role adds only its own settings), `Makefile`, `docs/DECISIONS.md`, `README.md`, `CLAUDE.md`, `plan.md` (Status column only) |
@@ -61,7 +61,7 @@ when you finish.
 | ID | Owner | Task | Needs | Due (IST) | Status |
 |---|---|---|---|---|---|
 | [S-01](tasks/S-01-accounts-and-keys.md) | All | Accounts and keys; agree the 5 WhatsApp test numbers | — | 15:30 | To do |
-| [A-01](tasks/A-01-sarvam-speech.md) | A | Sarvam STT + TTS behind the speech interfaces; tag `whisper-local`; remove the speech service; Sarvam in `make stt-eval` | S-01 | 17:30 | To do |
+| [A-01](tasks/A-01-sarvam-speech.md) | A | Sarvam STT + TTS behind the speech interfaces; Sarvam in `make stt-eval` (the tag and the removal of the local service were done on 12 Dec) | S-01 | 17:30 | To do |
 | [A-02](tasks/A-02-livekit-cloud.md) | A | LiveKit Cloud for the agent, token endpoint and web call page; drop the LiveKit container | S-01 | 18:30 | To do |
 | [A-03](tasks/A-03-whatsapp-call-bridge.md) | A | WhatsApp call bridge: connect webhook → pre_accept + accept → audio both ways via a LiveKit room → terminate | A-02, B-03, B-02 | 21:30 | To do |
 | [A-04](tasks/A-04-test-calls.md) | A | 10 test calls on the AWS link (5 browser, 5 WhatsApp); results table | A-01, A-03, B-02 | 22:30 | To do |
@@ -198,3 +198,7 @@ do about it.
 - **N11. Old task tooling.** The old phase plan (`docs/PLAN.md`) and the old slash commands are
   removed (git history keeps them). Start a task with the sentence in section 9.
   `.claude/settings.json` stays: it stops AI sessions from reading `.env` and from force-pushing.
+- **N12. Done early (12 Dec, asked for by the team).** The git tag `whisper-local` is pushed. The
+  local speech service, its `speech_models` volume and env vars, the unused IndicBERT code
+  and `vercel.json` are removed. Calls have no speech until A-01 lands. The Vercel project
+  is still connected to the GitHub repo; its owner disconnects it in the Vercel dashboard.
