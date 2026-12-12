@@ -4,8 +4,8 @@ import { Loader2, MicOff } from "lucide-react";
 import { useStatus } from "./StatusProvider";
 
 /**
- * Local speech models (Whisper + MMS-TTS) download on first start. Until the speech
- * service reports "ready", show this instead of an error. Speech needs no API key.
+ * Shown until speech reports "ready". The local speech service was removed; task A-01
+ * adds Sarvam, so until then the status is "down".
  */
 export function VoiceLoadingBanner() {
   const { status } = useStatus();
@@ -24,12 +24,10 @@ export function VoiceLoadingBanner() {
         <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-primary" />
       )}
       <div>
-        <p className="font-medium">
-          {down ? "The voice service isn't up yet" : "Voice models loading…"}
-        </p>
+        <p className="font-medium">{down ? "Speech is not set up yet" : "Voice models loading…"}</p>
         <p className="text-muted-foreground">
           {down
-            ? "The speech container is still starting. Calls connect, but Anshin can't hear or speak until it's up."
+            ? "Calls connect, but Anshin can't hear or speak until Sarvam speech is added (task A-01 in plan.md)."
             : "The first start downloads the speech models, which takes a few minutes. Calls work as soon as this note goes away."}
         </p>
         {!down && models.length > 0 && (

@@ -1,8 +1,8 @@
 """LiveKit Agents worker. OWNER: Role A.
 
-Speech is local (services/speech), so the worker always registers with LiveKit
-(ws://livekit:7880, devkey/secret) and joins every caller room. It never exits because of
-a missing key or a loading model:
+The worker always registers with LiveKit (ws://livekit:7880, devkey/secret) and joins every
+caller room (speech: Sarvam from task A-01; the local speech service was removed). It never
+exits because of a missing key or a loading model:
 
 * LLM key missing -> mode ``demo_script``: the rule-based demo script answers instead of a
   model, through the same guards and tools (``DEMO_SCRIPT=false`` -> mode ``listen_only``:

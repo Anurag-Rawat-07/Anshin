@@ -1,4 +1,4 @@
-"""Speech-to-text interface. Implementation: local faster-whisper (services/speech).
+"""Speech-to-text interface. Implementation: Sarvam from task A-01 (local Whisper was removed).
 
 Whisper is utterance-based: LiveKit VAD cuts the caller's speech into turns, and each turn
 (or a growing partial buffer for live captions) is transcribed in one request.

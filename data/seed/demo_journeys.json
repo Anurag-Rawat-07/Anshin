@@ -621,7 +621,7 @@
       {
        "source": "classifier",
        "urgency": "HIGH",
-       "detail": "indicbert p=0.93",
+       "detail": "e5 p=0.93",
        "lang": "kn"
       }
      ]

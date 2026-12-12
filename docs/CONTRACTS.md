@@ -18,10 +18,7 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
     "WHATSAPP": {"name": "WHATSAPP", "set": false, "env": ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"], "feature": "...", "fallback": "..."}
   },
   "services": {"api": "ok", "postgres": "ok", "redis": "ok", "safety": "ok", "livekit": "ok",
-               "speech": {"status": "loading", "models": {"whisper:small": "ready", "tts:SYSPIN/tts_vits_coquiai_KannadaFemale": "loading"},
-                          "whisper_model": "small", "whisper_model_kn": "vasista22/whisper-kannada-small",
-                          "whisper_fallback_model": "tiny", "whisper_fallback_model_kn": "vasista22/whisper-kannada-tiny",
-                          "tts_engine": "syspin"},
+               "speech": {"status": "down", "models": {}},
                "agent": {"status": "demo_script", "mode": "demo_script", "missing_keys": ["LLM"], "ts": 1764340000.0},
                "rag": {"status": "ready", "chunks": 24}},
   "chaos": {"stt": false, "llm": false, "booking": false, "whatsapp": false, "safety_classifier": false},
@@ -129,19 +126,11 @@ Enums:
 - `Channel`: `voice`, `whatsapp`, `app`, `dashboard`, `sms`
 - `Actor`: `caller`, `agent`, `system`, `staff`
 
-`services.rag.status` is `loading` until the local embedding model (multilingual-e5-small, no key) has downloaded and the approved documents are in pgvector, then `ready` (`down` if that failed; answers then say a person will call back). `services.speech.status` is separate from `keys`: speech is local and needs no key. `"down"` means the speech container is unreachable. `services.agent.mode` is `ready` (LLM key set), `demo_script` (no LLM key, `DEMO_SCRIPT=true`: the rule-based demo script answers, through the same guards and tools), `listen_only` (no LLM key and `DEMO_SCRIPT=false`: captions and safety only), or `error`. `llm.demo_script` is true when replies on every channel come from the demo script (no key, `DEMO_SCRIPT=true`).
+`services.rag.status` is `loading` until the local embedding model (multilingual-e5-small, no key) has downloaded and the approved documents are in pgvector, then `ready` (`down` if that failed; answers then say a person will call back). `services.speech.status` is `down` until task A-01 adds Sarvam (the local speech container was removed on 2026-12-12); A-01 defines the new values. `services.agent.mode` is `ready` (LLM key set), `demo_script` (no LLM key, `DEMO_SCRIPT=true`: the rule-based demo script answers, through the same guards and tools), `listen_only` (no LLM key and `DEMO_SCRIPT=false`: captions and safety only), or `error`. `llm.demo_script` is true when replies on every channel come from the demo script (no key, `DEMO_SCRIPT=true`).
 
-## Speech service (internal, `SPEECH_URL=http://speech:8001`)
+## Speech
 
-| Method | Path | Request | Response |
-|---|---|---|---|
-| GET | `/health` | | always 200, instant: `{"status": "loading"\|"ready", "models": {"whisper:small": "ready", ...}, "whisper_model", "whisper_model_kn", "whisper_fallback_model", "whisper_fallback_model_kn", "tts_engine", "uptime_s"}` |
-| POST | `/stt` | multipart: `audio` (file: WAV/any ffmpeg format, or raw PCM16 mono when `sample_rate` is set), `language` = `kn`\|`hi`\|`en`\|`auto`, `model` = `primary`\|`fallback`\|*a loaded model id* (eval/debug), optional `sample_rate` | `{"text": "ಎದೆ ನೋವು ಇದೆ", "language": "kn", "language_probability": 0.94, "detected": false, "model": "vasista22/whisper-kannada-small", "audio_ms": 1820, "duration_ms": 640, "script_fixed": false, "repetition_trimmed": false}`; `duration_ms` = processing time |
-| POST | `/tts` | JSON `{"text": "...", "language": "kn"\|"hi"\|"en", "speaking_rate": 1.0}` (0.5–1.5; 0.85 = calm voice) | `audio/wav` (16-bit mono), headers `X-Sample-Rate`, `X-Engine` (`mms`\|`indic_parler`), `X-Duration-Ms`, `X-Audio-Ms` |
-
-Routing: `kn` → `WHISPER_MODEL_KN` (Kannada fine-tune), `hi`/`en` → `WHISPER_MODEL`; `model=fallback` → `WHISPER_FALLBACK_MODEL_KN` / `WHISPER_FALLBACK_MODEL`. `language=auto` detects with the stock model, then routes (`"detected": true`). The agent uses `auto` only for a call's first utterance, then sends the fixed language.
-
-While models load, `/stt` and `/tts` return **503** `{"status": "loading", "detail": "..."}`. Clients: `anshin_core.speech.WhisperSTT` (raises `SpeechLoading`, or `StageTimeout` after measured Whisper time + `STT_TIMEOUT_MS`) and `anshin_core.speech.LocalTTS`.
+The internal speech service (`/stt`, `/tts`, `/health` on `speech:8001`) was removed on 2026-12-12; the git tag `whisper-local` keeps its shapes. Task A-01 adds Sarvam behind `anshin_core.speech.STTProvider` / `TTSProvider` and writes its shapes here.
 
 ## Agent ↔ browser (LiveKit)
 
