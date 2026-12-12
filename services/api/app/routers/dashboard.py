@@ -1,4 +1,4 @@
-"""Dashboard read APIs (see docs/CONTRACTS.md). OWNER: Jiten."""
+"""Dashboard read APIs (see docs/CONTRACTS.md). OWNER: Role B."""
 
 from __future__ import annotations
 

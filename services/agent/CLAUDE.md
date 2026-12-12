@@ -1,4 +1,4 @@
-# services/agent (owner: anurag)
+# services/agent (Role A)
 
 The LiveKit Agents worker: one `CallPipeline` (`agent/pipeline.py`) per caller room.
 

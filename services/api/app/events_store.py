@@ -83,7 +83,7 @@ async def persist_event(session: AsyncSession, event: Event) -> Event:
 
     Concurrency note: (journey_id, seq) is unique, so two writers racing on the same
     journey make one fail; callers retry. Good enough for the demo.
-    TODO(jiten): retry on IntegrityError.
+    TODO(role-b): retry on IntegrityError.
     """
     if not event.journey_id or event.type == "system.heartbeat":
         return event

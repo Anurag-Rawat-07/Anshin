@@ -1,4 +1,4 @@
-# services/api (owner: jiten; engine wiring with anurag)
+# services/api (Role B; the engine calls in `routers/whatsapp_sim.py` are reviewed with Role C)
 
 The FastAPI gateway: dashboard APIs, channel endpoints, the `/ws/dashboard` hub, `/status`, and mock hospital systems under `/mock/*`.
 

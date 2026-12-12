@@ -1,7 +1,7 @@
 """Simulated WhatsApp inbox (used when WHATSAPP_TOKEN is not set).
 
 Patient messages go through the *same* engine as voice (anshin_core.orchestrator),
-so WhatsApp picks up exactly where the call stopped. OWNER: Jiten (UI/API) + Anurag (engine).
+so WhatsApp picks up exactly where the call stopped. OWNER: Role B (HTTP) + Role C (engine).
 """
 
 from __future__ import annotations

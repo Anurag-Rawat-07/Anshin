@@ -1,4 +1,4 @@
-"""Streaming voice pipeline for one call. OWNER: Anurag.
+"""Streaming voice pipeline for one call. OWNER: Role A.
 
     caller audio -> LiveKit Silero VAD (turn-taking, barge-in)
       -> while speaking: re-transcribe the growing buffer every ~1 s (live captions)

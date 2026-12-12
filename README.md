@@ -2,6 +2,8 @@
 
 **Anshin** is a multilingual (Kannada, Hindi, English) AI voice receptionist for Indian hospitals and clinics. Patients call in (in this demo, from the browser over WebRTC) or message on WhatsApp (in this demo, a simulated inbox). Anshin checks who they are, registers and books them, and confirms on WhatsApp. Anything clinical goes to a duty nurse. Hospital staff can watch every call live on a dashboard.
 
+> **Round 2 work is in progress (December 2026).** [`plan.md`](plan.md) lists what changes next: Sarvam speech, LiveKit Cloud, Meta's WhatsApp Cloud API (messages and calls), the patient app as a PWA, and an AWS deployment. Until each task lands, this README describes the current build.
+
 Three rules run through the whole system:
 
 1. **The LLM only proposes.** It suggests replies and tool calls.
@@ -79,6 +81,8 @@ make stt-eval  # speech-to-text CER/WER + time per clip on data/eval_audio (stac
 ```
 
 ## Architecture
+
+> Same text as [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Change both together. [`plan.md`](plan.md) lists the parts that Round 2 changes.
 
 ### The three rules
 
@@ -254,17 +258,18 @@ The decisions live in `resilience/fallbacks.py` as pure functions and are unit-t
 
 ```
 docker-compose.yml   one command: postgres, redis, livekit, api, safety, speech, agent, web
-packages/anshin_core shared Python engine (state machine, tools, safety, adapters)   Anurag
-services/api         FastAPI gateway: dashboard APIs, channels, WS hub, mocks       Jiten (+ Anurag wiring)
-services/agent       LiveKit Agents worker: the streaming voice pipeline             Anurag
-services/safety      e5 classifier / emotion2vec (flagged) safety service           Anurag
-services/speech      local STT (faster-whisper) + TTS (SYSPIN), CPU, no keys         Anurag
-apps/web             Next.js 14 dashboard, call page, WhatsApp sim, patient view      Jiten
+packages/anshin_core shared Python engine (state machine, tools, safety, adapters)   Role C (speech/: Role A)
+services/api         FastAPI gateway: dashboard APIs, channels, WS hub, mocks       Role B
+services/agent       LiveKit Agents worker: the streaming voice pipeline             Role A
+services/safety      e5 classifier / emotion2vec (flagged) safety service           Role A
+services/speech      local STT (faster-whisper) + TTS (SYSPIN), CPU                  Role A (removed by task A-01)
+apps/web             Next.js 14 dashboard, call page, WhatsApp sim, patient view      Role B (patient app, PWA: Role C)
 data/                seed data, approved hospital docs, safety keywords (read-only)
+docs/                architecture, contracts, decisions, future scope
+plan.md, tasks/      the Round 2 plan and one file per task
 screenshots/         README screenshots
 ```
 
 ## Credits
 
 Anshin's voice in Kannada, Hindi and English uses the female VITS voices from the [SYSPIN project](https://huggingface.co/SYSPIN) (SPIRE Lab, IISc Bengaluru), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). They are used unchanged; `services/speech/speech/syspin.py` runs them with a speaking-rate control.
-

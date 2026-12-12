@@ -15,7 +15,7 @@ async def verify(
     token: str = Query("", alias="hub.verify_token"),
     challenge: str = Query("", alias="hub.challenge"),
 ) -> Response:
-    """Meta's subscription handshake. TODO(jiten): add WHATSAPP_VERIFY_TOKEN setting."""
+    """Meta's subscription handshake. TODO(role-b): add WHATSAPP_VERIFY_TOKEN setting."""
     if mode == "subscribe" and settings.whatsapp_token and token:
         return Response(challenge, media_type="text/plain")
     return Response("Key not set: WHATSAPP_TOKEN", status_code=403)
@@ -23,10 +23,10 @@ async def verify(
 
 @router.post("", status_code=202)
 async def receive(request: Request) -> dict:
-    """TODO(jiten): parse entry[].changes[].value.messages[], resolve the sender via
+    """TODO(role-b): parse entry[].changes[].value.messages[], resolve the sender via
     identity.resolver (kind=whatsapp), then reuse the same flow as whatsapp_sim.send.
     """
     if not settings.whatsapp_token:
         return {"accepted": False, "reason": "Key not set: WHATSAPP_TOKEN (simulator in use)"}
     await request.json()
-    return {"accepted": True, "todo": "TODO(jiten)"}
+    return {"accepted": True, "todo": "TODO(role-b)"}

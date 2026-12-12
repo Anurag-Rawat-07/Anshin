@@ -1,4 +1,4 @@
-"""LiveKit Agents worker. OWNER: Anurag.
+"""LiveKit Agents worker. OWNER: Role A.
 
 Speech is local (services/speech), so the worker always registers with LiveKit
 (ws://livekit:7880, devkey/secret) and joins every caller room. It never exits because of

@@ -1,6 +1,6 @@
 # Anshin
 
-Anshin is a multilingual (Kannada, Hindi, English) AI voice receptionist for Indian hospitals. Patients call (in the demo: a browser WebRTC call through LiveKit) or message on WhatsApp (in the demo: a simulated inbox). Anshin verifies them, registers and books them, confirms on WhatsApp, and escalates anything clinical to a duty nurse. Staff watch every call live on a dashboard. This repo is a hackathon prototype built by two developers (anurag, jiten) and will be public.
+Anshin is a multilingual (Kannada, Hindi, English) AI voice receptionist for Indian hospitals. Patients call (a browser WebRTC call through LiveKit, or a WhatsApp voice call through our own bridge) or message on WhatsApp (Meta's Cloud API; a simulated inbox for local development when no token is set). Anshin verifies them, registers and books them, confirms on WhatsApp, and escalates anything clinical to a duty nurse. Staff watch every call live on a dashboard. This repo is a hackathon prototype for CodeRed'26 (Cassette Labs PS 01), built by three people in roles A, B and C, and it is public. The current plan is **`plan.md`**, with one file per task in **`tasks/`**.
 
 ## The three rules (never break them)
 
@@ -8,25 +8,27 @@ Anshin is a multilingual (Kannada, Hindi, English) AI voice receptionist for Ind
 2. **Code decides.** The journey state machine and the tool guards approve or refuse every proposal, and a refusal's reason goes back to the LLM.
 3. **People confirm.** The duty nurse or front desk takes over anything clinical or uncertain. Only staff can leave `ESCALATED`.
 
-## Hard requirements (checked by the judges)
+## Hard requirements
 
-- `docker compose up --build` from the repo root works with **no `.env` file**.
-- The web app is served at **http://localhost:3000** and shows the real dashboard.
-- The stack boots with **no API keys**. A missing key shows "Key not set: NAME" in the UI. No service may crash or exit because of a missing key.
-- Every env var has a safe default in code. When you add an env var, update `.env.example` (placeholder + comment) **in the same commit**.
-- Never commit `.env` or real keys. Never read `.env`.
+- `docker compose up --build` from the repo root works for local development, and the web app is served at **http://localhost:3000** with the real dashboard.
+- The deployed build runs on one AWS EC2 server behind Caddy HTTPS (`docker-compose.prod.yml`, steps in `infra/AWS.md`).
+- Hosted APIs with keys are allowed. Keys live only in `.env` (git-ignored) and on the server. `.env.example` lists names with empty values.
+- A missing key shows "Key not set: NAME" in the UI. No service may crash or exit because of a missing key.
+- Every env var has a safe default in code. When you add an env var, update `.env.example` (name + comment, secrets empty) **in the same commit**.
+- Never commit `.env`, real keys or real phone numbers. Never read `.env`.
+- When a task needs a key or an account: stop, tell the user which key, the exact steps to get it, and where it goes (`.env` locally and on the server; the name only in `.env.example`). Then wait.
 
 ## Stack notes
 
-- Speech is **local**: faster-whisper STT + MMS-TTS in `services/speech` (CPU, models in the `speech_models` volume). Kannada STT uses the Kannada fine-tune `WHISPER_MODEL_KN`; the caller's language is fixed once per call. Check accuracy changes with `make stt-eval`. **Don't add Sarvam or any paid or hosted speech API.**
-- Only the LLM needs a key (Gemini through its OpenAI-compatible endpoint by default; `LLM_PROVIDER=openai_compatible` for others).
+- Speech is **Sarvam** (Saaras speech-to-text, Bulbul text-to-speech) behind the interfaces in `packages/anshin_core/anshin_core/speech/`: one STT request per utterance and one TTS request per sentence, so the output filter checks every sentence before it is spoken (no speech-to-speech model). The caller's language is fixed once per call. Until task A-01 lands, the local `services/speech` (faster-whisper + SYSPIN) is still in the stack; the git tag `whisper-local` keeps it. Check accuracy changes with `make stt-eval`.
+- Keys: Gemini for the LLM (OpenAI-compatible endpoint by default; `LLM_PROVIDER=openai_compatible` for others), Sarvam for speech, LiveKit Cloud for calls, Meta's WhatsApp Cloud API for messages and calls. How to get each one: the keys table in `plan.md`.
 - Python 3.11, FastAPI, Pydantic v2, SQLAlchemy 2 async + Alembic, httpx. Next.js 14 App Router + TypeScript + Tailwind + shadcn/ui.
 - Don't add a dependency outside the agreed stack without a row in `docs/DECISIONS.md` that gives the reason.
 
 ## Scope fence
 
-- Build only up to the "When a service fails, the call keeps going" page of the technical deck.
-- Everything in `docs/FUTURE_SCOPE.md` is out of scope (Cerbos, RLS, KMS, MFA, hash-chained audit, SIP telephony, AWS, Langfuse/OTel, React Native, the 50-caller test console...). **Don't build it, even if it seems useful.** Mention it instead.
+- Build what `plan.md` and `tasks/` list. `plan.md` moves these into scope: one AWS EC2 server (Docker Compose + Caddy; not ECS/EKS/RDS), LiveKit Cloud, Meta's WhatsApp Cloud API (messages, templates, calls through our bridge), Sarvam speech, and the patient app as a PWA.
+- Everything else in `docs/FUTURE_SCOPE.md` stays out of scope (Cerbos, RLS, KMS, MFA, hash-chained audit, SIP/Exotel telephony, Langfuse/OTel, React Native, the 50-caller test console...). **Don't build it, even if it seems useful.** Mention it instead.
 
 ## Commands that exist
 
@@ -53,7 +55,9 @@ docker compose exec api python -m app.db.seed
 cd apps/web && npm run lint && npm run typecheck && npm run build
 ```
 
-Useful URLs: http://localhost:3000 (dashboard), http://localhost:8000/docs (API + mocks), http://localhost:8000/status (keys, service health incl. speech `loading`/`ready`).
+Added by `plan.md` tasks (they exist only after that task is done): `make eval-conversations` (C-01), `docker compose -f docker-compose.prod.yml …` and `bash infra/deploy.sh` on the server (B-02), `make stt-eval` on Sarvam (A-01).
+
+Useful URLs: http://localhost:3000 (dashboard), http://localhost:8000/docs (API + mocks), http://localhost:8000/status (keys, service health incl. speech `loading`/`ready`). Deployed: `https://<host>` (see `infra/AWS.md`).
 
 New Alembic migration (writes the file into the repo as your user):
 ```bash
@@ -64,35 +68,39 @@ docker compose run --rm --no-deps --user "$(id -u):$(id -g)" \
 
 ## Ownership
 
-| Folder | Owner |
-|---|---|
-| `packages/anshin_core/`, `services/agent/`, `services/safety/`, `services/speech/`, `data/approved_docs/`, `data/safety/` | **anurag** |
-| `apps/web/`, `services/api/app/routers/`, `services/api/app/mocks/`, `services/api/app/db/`, `services/api/app/ws/`, `data/seed/` | **jiten** |
-| `docs/CONTRACTS.md`, `docker-compose.yml`, `Makefile`, `infra/` | both |
+| Role | Name | Folders |
+|---|---|---|
+| **A** Voice and calls | Monalisha | `packages/anshin_core/anshin_core/speech/`, `services/agent/`, `services/wa_call_bridge/` (new), `services/safety/`, `services/speech/` (until A-01 removes it), `data/eval_audio/`, `data/safety/` |
+| **B** Platform and channels | Anurag | `services/api/` (routers, mocks, outbox, db, ws, scripts), `docker-compose*.yml`, `infra/`, `data/seed/`, `apps/web/` except the patient app and PWA files |
+| **C** Agent brain, tests and PWA | Jiten | `packages/anshin_core/` outside `speech/` (prompts, tools, journey, identity, safety logic, RAG, LLM, orchestrator, tests), `data/approved_docs/`, `evals/` (new), `apps/web/app/patient/`, `apps/web/components/patient/`, `apps/web/lib/patient.ts`, the PWA files (manifest, icons, service worker, offline page), `apps/web/app/try/` (new) |
+| **Shared** | all | `docs/CONTRACTS.md` + `anshin_core/models.py` + `apps/web/lib/types.ts` (change together, in one commit that the owners review), `anshin_core/config.py` and `.env.example` (each role adds only its own settings), `Makefile`, `docs/DECISIONS.md`, `README.md`, `CLAUDE.md`, `plan.md` (Status column only) |
 
-- Don't edit the other owner's folders without saying so in the PR description (file + reason).
-- Branches: `anurag/<feature>`, `jiten/<feature>`. Small PRs into `main`.
-- `TODO(anurag)` / `TODO(jiten)` mark stubs. Fill your own; don't silently take the other person's.
+- Start every session by saying your role. Edit only your role's folders; ask the owner before you touch theirs, and name the file and the reason in the PR description.
+- Branches: `role-<a|b|c>/<task-id>` (for example `role-b/b-03`). Small PRs into `main`. `git pull --rebase` before you start and before you push. Never `git add .`; stage your own files.
+- Stubs are marked `TODO(role-a)`, `TODO(role-b)` or `TODO(role-c)`, by the role that owns the folder. Fill your own; don't silently take another role's.
 
 ## Contracts
 
 - `docs/CONTRACTS.md` is the source of truth for REST endpoints, WebSocket events, speech service shapes and LiveKit data topics.
-- If you change an endpoint or a WebSocket event, update `docs/CONTRACTS.md`, `packages/anshin_core/anshin_core/models.py` and `apps/web/lib/types.ts` **in the same commit**. Use `/sync-contracts` to find drift.
+- If you change an endpoint or a WebSocket event, update `docs/CONTRACTS.md`, `packages/anshin_core/anshin_core/models.py` and `apps/web/lib/types.ts` **in the same commit**. Before a contract PR, compare the three files for drift.
 
-## How to work: docs/PLAN.md
+## How to work: plan.md and tasks/
 
-- `docs/PLAN.md` is the task list. Work on **one task at a time, by its ID** (e.g. `A1.2`, `J1.5`).
-- Don't start a task whose "Needs" aren't all ticked. Follow the "Order of work" table.
-- Loop: plan briefly → implement → verify (definition of done below) → tick the box in PLAN.md → **stop and report**. Don't roll into the next task.
-- Don't rewrite or reorder PLAN.md. Only tick boxes, and only when the task's "Done when" check actually passed.
-- Commands: `/next-task anurag|jiten`, `/task <ID>`, `/verify`, `/sync-contracts`.
+- `plan.md` has the goals, decisions, roles, task table, timeline, keys and working rules. Each task has a file `tasks/<ID>-<name>.md`.
+- A session starts with "I'm Role A. Read plan.md, then do tasks/A-01.md." Do **only** that task and follow its file.
+- Don't start a task whose "Needs" are not Done. If you are blocked, use the simulator or a mock, write what you are waiting for in your task file, and tell the owner.
+- Loop: plan briefly → implement → verify (definition of done below) → update the Status line in the task file and in `plan.md` → **stop and report**. Don't roll into the next task.
+- Don't rewrite or reorder `plan.md`. Only change Status, and mark a task Done only when its "Done when" list actually passed.
+- Stuck for 30 minutes? Stop, write down the two options you see, and ask the team; don't change the design alone.
+- The repo has no slash commands. `.claude/settings.json` stops AI sessions from reading `.env` and from force-pushing, and formats each edited file.
+- The old docs (`docs/PLAN.md`, `docs/HANDOFF.md`, `docs/OWNERSHIP.md`, `docs/DEMO_SCRIPT.md`) and the old slash commands are complete or outdated and removed; git history keeps them.
 
 ## Definition of done
 
 - `make test` and `make lint` pass.
-- `docker compose up --build` with **no `.env`** brings every service to healthy (`/verify` does this and restores `.env`).
-- http://localhost:3000 loads, and http://localhost:8000/health returns `{"ok": true}`.
-- The task's own "Done when" check passes, and you say how you checked it.
+- `docker compose up --build` brings every service to healthy locally, and a missing key does not crash any service.
+- http://localhost:3000 loads, and http://localhost:8000/health returns `{"ok": true}` (on AWS: `https://<host>/` and `https://<host>/health`).
+- The task's own "Done when" list passes (on the AWS server where the task says so), and you say how you checked it.
 - New env vars are in `.env.example`; changed contracts are synced in all three places.
 
 ## Conventions
