@@ -22,7 +22,7 @@ phones from S-01, on mobile data for the WhatsApp calls.
 ## Steps
 1. Before you start, open `https://<host>/dashboard/latency` and note the current p50/p95, or
    reset the demo data (ask Role B) so the numbers cover only these 10 calls.
-2. Make the 10 calls. Use the scripts from `docs/DEMO_SCRIPT.md` and
+2. Make the 10 calls. Use the six-step demo in `plan.md` and the lines in
    `data/eval_audio/*/*.txt`:
 
    | # | Channel | Lang | Script |

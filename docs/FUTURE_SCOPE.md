@@ -15,8 +15,8 @@ These are deliberately **not built** in the prototype. They are listed so nobody
 - **DPDP consent flows** beyond the spoken recording notice: consent capture, withdrawal, data principal requests, retention jobs.
 
 ## Telephony and deployment
-- **Exotel / SIP telephony** (real phone numbers, real DTMF). Now: browser WebRTC + data-message keypad.
-- **AWS deployment** (ECS/EKS, RDS, ElastiCache, managed LiveKit / LiveKit Cloud, secrets manager).
+- **Exotel / SIP telephony** (real phone numbers, real DTMF). Now: browser WebRTC calls with a data-message keypad, and WhatsApp calls through our bridge (`plan.md`).
+- **Managed AWS services** (ECS/EKS, RDS, ElastiCache, Secrets Manager). Now: one EC2 server with Docker Compose and LiveKit Cloud (`plan.md`).
 
 ## Observability
 - **Langfuse** for LLM traces and evals, and an **OpenTelemetry collector**. Now: stage timings in Postgres + dashboard.
@@ -26,6 +26,5 @@ These are deliberately **not built** in the prototype. They are listed so nobody
 
 ## Also later
 - Fine-tuned IndicBERT safety head and labelled kn/hi/en dataset; emotion2vec on by default after evaluation.
-- Real ABDM sandbox auth (gateway session tokens), real WhatsApp templates approval.
-- Nurse "join call" into the live LiveKit room with warm-transfer audio.
-- GPU speech (larger Whisper, faster TTS) to reach the deck's 1.1 s target; a fine-tuned Kannada Whisper.
+- Real ABDM sandbox auth (gateway session tokens).
+- Warm transfer: Anshin briefs the nurse by voice before the handover. Now: the nurse reads the summary card and joins the live room.

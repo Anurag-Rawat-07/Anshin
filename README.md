@@ -2,6 +2,8 @@
 
 **Anshin** is a multilingual (Kannada, Hindi, English) AI voice receptionist for Indian hospitals and clinics. Patients call in (in this demo, from the browser over WebRTC) or message on WhatsApp (in this demo, a simulated inbox). Anshin checks who they are, registers and books them, and confirms on WhatsApp. Anything clinical goes to a duty nurse. Hospital staff can watch every call live on a dashboard.
 
+> **Round 2 work is in progress (December 2026).** [`plan.md`](plan.md) lists what changes next: Sarvam speech, LiveKit Cloud, Meta's WhatsApp Cloud API (messages and calls), the patient app as a PWA, and an AWS deployment. Until each task lands, this README describes the current build.
+
 Three rules run through the whole system:
 
 1. **The LLM only proposes.** It suggests replies and tool calls.
@@ -82,19 +84,20 @@ make stt-eval  # speech-to-text CER/WER + time per clip on data/eval_audio (stac
 
 ```
 docker-compose.yml   one command: postgres, redis, livekit, api, safety, speech, agent, web
-packages/anshin_core shared Python engine (state machine, tools, safety, adapters)   Anurag
-services/api         FastAPI gateway: dashboard APIs, channels, WS hub, mocks       Jiten (+ Anurag wiring)
-services/agent       LiveKit Agents worker: the streaming voice pipeline             Anurag
-services/safety      e5 classifier / emotion2vec (flagged) safety service           Anurag
-services/speech      local STT (faster-whisper) + TTS (SYSPIN), CPU, no keys         Anurag
-apps/web             Next.js 14 dashboard, call page, WhatsApp sim, patient view      Jiten
+packages/anshin_core shared Python engine (state machine, tools, safety, adapters)   Role C (speech/: Role A)
+services/api         FastAPI gateway: dashboard APIs, channels, WS hub, mocks       Role B
+services/agent       LiveKit Agents worker: the streaming voice pipeline             Role A
+services/safety      e5 classifier / emotion2vec (flagged) safety service           Role A
+services/speech      local STT (faster-whisper) + TTS (SYSPIN), CPU                  Role A (removed by task A-01)
+apps/web             Next.js 14 dashboard, call page, WhatsApp sim, patient view      Role B (patient app, PWA: Role C)
 data/                seed data, approved hospital docs, safety keywords (read-only)
-docs/                architecture, contracts, ownership, demo script, decisions
+docs/                architecture, contracts, decisions, future scope
+plan.md, tasks/      the Round 2 plan and one file per task
 ```
 
 ## Who owns what
 
-See [docs/OWNERSHIP.md](docs/OWNERSHIP.md). In short: **Anurag** owns the agentic AI side (voice pipeline, local speech service, LLM agent, state machine, tools, safety, RAG, failure handling). **Jiten** owns the web side (dashboard, call page, WhatsApp simulator, patient view, dashboard APIs, mocks, seed data). Both work against [docs/CONTRACTS.md](docs/CONTRACTS.md). Stubs are marked `TODO(anurag)` or `TODO(jiten)`.
+Three roles: **A** voice and calls (Monalisha), **B** platform and channels (Anurag), **C** agent brain, tests and PWA (Jiten). The folders of each role are in [CLAUDE.md](CLAUDE.md); the tasks are in [plan.md](plan.md). Everyone works against [docs/CONTRACTS.md](docs/CONTRACTS.md).
 
 ## Credits
 
@@ -103,6 +106,6 @@ Anshin's voice in Kannada, Hindi and English uses the female VITS voices from th
 ## More
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the three rules, engine diagram, voice pipeline, failure table
-- [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md): the demo story
+- [plan.md](plan.md): the Round 2 plan, the six-step demo and the tasks
 - [docs/DECISIONS.md](docs/DECISIONS.md): why things are the way they are
 - [docs/FUTURE_SCOPE.md](docs/FUTURE_SCOPE.md): what is deliberately not built yet

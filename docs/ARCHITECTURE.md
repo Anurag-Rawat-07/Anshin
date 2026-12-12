@@ -1,5 +1,7 @@
 # Architecture
 
+> This describes the build as of 12 December 2026. [`plan.md`](../plan.md) changes four parts: speech moves to Sarvam (task A-01), LiveKit to LiveKit Cloud (A-02), WhatsApp to Meta's Cloud API with calls through our bridge (B-03 to B-05, A-03), and hosting to one AWS server (B-01, B-02). Each task updates its section here when it lands.
+
 ## The three rules
 
 | Rule | Where it lives |

@@ -182,8 +182,9 @@ do about it.
   them as specified and marks them as a known gap; the team decides whether C adds the tool
   (and B the mock) or the cases change.
 - **N7. `docs/CONTRACTS.md` and `docs/FUTURE_SCOPE.md` exist** (the prompt said they were
-  missing). `FUTURE_SCOPE.md` still lists AWS and LiveKit Cloud as future work; this plan
-  moves them into scope. `CLAUDE.md` now says so.
+  missing). `FUTURE_SCOPE.md` no longer lists the one-server AWS deployment, LiveKit Cloud or
+  WhatsApp templates as future work. The old docs (`docs/PLAN.md`, `HANDOFF.md`,
+  `OWNERSHIP.md`, `DEMO_SCRIPT.md`) are removed; git history keeps them.
 - **N8. Real phone numbers.** Seeded patients have fake numbers. For real WhatsApp, demo patients
   (Ravi the son, Lakshmi the mother) must map to real team phones at seed time from
   `DEMO_PHONE_MAP` in `.env` (B-04), never committed.
@@ -195,4 +196,4 @@ do about it.
   them) for Sarvam.
 - **N11. Old task tooling.** The old phase plan (`docs/PLAN.md`) is complete and removed (it
   stays in git history). `/next-task a|b|c` and `/task <ID>` now use this file and `tasks/`.
-  `/verify` still checks the old no-`.env` boot.
+  `/verify` runs the checks, including a boot with no `.env` (no service may crash without keys).

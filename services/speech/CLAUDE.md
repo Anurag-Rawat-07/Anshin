@@ -1,8 +1,10 @@
-# services/speech (owner: anurag)
+# services/speech (Role A)
+
+**Task A-01 in `plan.md` removes this service: Sarvam replaces it, and the git tag `whisper-local` keeps it. Don't extend it.**
 
 Local speech for Anshin: faster-whisper STT and female SYSPIN TTS voices (MMS-TTS as fallback). It needs no API keys and runs inside Docker.
 
-- Run on CPU only. faster-whisper uses `compute_type="int8"`. Don't add CUDA, GPU images or a paid speech API.
+- Run on CPU only. faster-whisper uses `compute_type="int8"`. Don't add CUDA or GPU images.
 - STT is routed by language (`speech/models.route`):
   - `kn` → `WHISPER_MODEL_KN` (default `vasista22/whisper-kannada-small`);
   - `hi`/`en` → `WHISPER_MODEL` (default `small`);

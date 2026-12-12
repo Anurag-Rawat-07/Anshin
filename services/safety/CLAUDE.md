@@ -1,4 +1,4 @@
-# services/safety (owner: anurag)
+# services/safety (Role A)
 
 The safety ML service (`/classify`, `/keywords`, `/distress`, `/health`). Port 8100, internal only.
 
