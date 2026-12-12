@@ -1,6 +1,6 @@
 """Keypad fallback when speech to text fails (failure table row 1, A4.1).
 
-After the primary and fallback Whisper both give nothing, the caller hears a keypad
+When speech to text times out or fails (Sarvam, one STT path), the caller hears a keypad
 prompt built from what Anshin last offered: "Press 1 if Friday at 11 works, or 2 for
 another time". Code builds the prompt and moves through the offered slots; pressing 1
 becomes an ordinary caller turn for the LLM, which still has to *propose* ``book_slot``

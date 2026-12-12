@@ -14,7 +14,7 @@ The shared engine, installed into the api, agent and safety images. Every channe
   A failed check returns a `reason` that goes back to the LLM so it asks instead of guessing. `run_tool` never raises.
 - **Urgency only rises** within a call (`safety/scorer.py`, `journey.machine.raise_urgency`). HIGH → `ESCALATED`, bookings paused. Only `Actor.STAFF` leaves `ESCALATED`.
 - **Every external call has a timeout from `config.py`**:
-  - STT: measured Whisper time + `STT_TIMEOUT_MS` (800 ms), then the fallback model, then the keypad;
+  - STT: one Sarvam request, `SARVAM_STT_TIMEOUT_MS` (4 s); a timeout or an error → the keypad, then a callback;
   - LLM first token: 1.2 s → holding line, keep waiting; an error or nothing by `LLM_HARD_TIMEOUT_MS` (6 s) → one retry, then a callback (DECISIONS #27);
   - a tool slower than 700 ms gets a holding line;
   - booking fails twice in a row → keep the details, create a callback, **never confirm**;
@@ -23,7 +23,7 @@ The shared engine, installed into the api, agent and safety images. Every channe
 - **Spoken or sent facts need a RAG source** (approved docs in pgvector). With no source, say "I don't know, a person will call you" and open a ticket. `safety/output_filter.py` blocks diagnoses and doses.
 - **Outgoing messages go through the outbox** (`events/outbox.py`), keyed by an idempotency key. Never call WhatsApp or SMS directly from a tool.
 - Chaos flags (`resilience/chaos.py`, Redis `anshin:chaos:<flag>`) must be honoured where the matching failure is simulated.
-- Speech goes only through the `STTProvider` / `TTSProvider` interfaces in `speech/` (Role A). Today they are `speech/whisper_stt.py` and `speech/local_tts.py`, which call the removed local speech service; task A-01 replaces them with Sarvam. Keep the interfaces.
+- Speech goes only through the `STTProvider` / `TTSProvider` interfaces in `speech/` (Role A). The implementations are `speech/sarvam_stt.py` and `speech/sarvam_tts.py` (Sarvam REST, `SARVAM_API_KEY`). Keep the interfaces.
 
 ## Wiring
 

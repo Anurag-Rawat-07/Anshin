@@ -61,7 +61,7 @@ when you finish.
 | ID | Owner | Task | Needs | Due (IST) | Status |
 |---|---|---|---|---|---|
 | [S-01](tasks/S-01-accounts-and-keys.md) | All | Accounts and keys; agree the 5 WhatsApp test numbers | — | 15:30 | To do |
-| [A-01](tasks/A-01-sarvam-speech.md) | A | Sarvam STT + TTS behind the speech interfaces; Sarvam in `make stt-eval` (the tag and the removal of the local service were done on 12 Dec) | S-01 | 17:30 | To do |
+| [A-01](tasks/A-01-sarvam-speech.md) | A | Sarvam STT + TTS behind the speech interfaces; Sarvam in `make stt-eval` (the tag and the removal of the local service were done on 12 Dec) | S-01 | 17:30 | In review |
 | [A-02](tasks/A-02-livekit-cloud.md) | A | LiveKit Cloud for the agent, token endpoint and web call page; drop the LiveKit container | S-01 | 18:30 | To do |
 | [A-03](tasks/A-03-whatsapp-call-bridge.md) | A | WhatsApp call bridge: connect webhook → pre_accept + accept → audio both ways via a LiveKit room → terminate | A-02, B-03, B-02 | 21:30 | To do |
 | [A-04](tasks/A-04-test-calls.md) | A | 10 test calls on the AWS link (5 browser, 5 WhatsApp); results table | A-01, A-03, B-02 | 22:30 | To do |

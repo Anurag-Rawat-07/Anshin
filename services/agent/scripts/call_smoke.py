@@ -9,7 +9,7 @@ Run with the agent image (it has the LiveKit SDK):
 
 Env:
   CLIPS      separated by '|': an eval clip path without .wav, 'tts:<lang>:<text>' to
-             synthesise the line with the local TTS, or 'key:<digit>' to press a key
+             synthesise the line with Sarvam TTS, or 'key:<digit>' to press a key
   CALLER     seeded patient id the call comes from (api caller ID); empty = unknown number
   LANG_KEY   1 kn, 2 hi, 3 en; empty = detect
   WAIT_S     seconds to listen after each clip (default 20)
@@ -40,7 +40,6 @@ FRAME = SR // 100  # 10 ms
 DATA = Path(os.getenv("DATA_DIR", "/data")) / "eval_audio"
 URL = os.getenv("LIVEKIT_URL", "ws://livekit:7880")
 API = os.getenv("API_INTERNAL_URL", "http://api:8000")
-SPEECH = os.getenv("SPEECH_URL", "http://speech:8001")
 
 
 def _wav(data: bytes) -> np.ndarray:
@@ -52,12 +51,16 @@ def _wav(data: bytes) -> np.ndarray:
     return a
 
 
-def pcm(clip: str) -> np.ndarray:
-    if clip.startswith("tts:"):
+async def pcm(clip: str) -> np.ndarray:
+    if clip.startswith("tts:"):  # needs SARVAM_API_KEY (the agent service's env has it)
+        from anshin_core.speech import SarvamTTS
+
         _, lang, text = clip.split(":", 2)
-        r = httpx.post(f"{SPEECH}/tts", json={"text": text, "language": lang}, timeout=60)
-        r.raise_for_status()
-        return _wav(r.content)
+        tts = SarvamTTS()
+        try:
+            return _wav(await tts.wav(text, lang=lang))
+        finally:
+            await tts.aclose()
     return _wav((DATA / f"{clip}.wav").read_bytes())
 
 
@@ -199,7 +202,7 @@ async def talk(c, clips, wait_s, barge_in, chaos, chaos_at) -> None:
         if clip.startswith("key:"):
             await c.key(clip[4:])
         else:
-            await c.speak(pcm(clip))
+            await c.speak(await pcm(clip))
             await c.silence(1.0)  # end of turn for the VAD
         # BARGE_IN_LAST: only the last clip is spoken over the agent's reply
         barge_here = i + 1 < len(clips) and (not os.getenv("BARGE_IN_LAST") or i + 2 == len(clips))
@@ -238,7 +241,7 @@ async def staff_joins(c: Caller) -> None:
     c.log(f"staff joined as {r.json()['identity']} (escalation {esc['status']} -> joined)")
     await c.silence(2.0)
     c.agent_audio_s, c.agent_first_voice = 0.0, None
-    await c.speak(pcm("tts:en:Hello? Is anyone there? Please help my mother."))
+    await c.speak(await pcm("tts:en:Hello? Is anyone there? Please help my mother."))
     await c.silence(12.0)
     c.log(f"agent audio after staff joined: {c.agent_audio_s:.1f}s (expected 0)")
     await nurse.disconnect()

@@ -51,7 +51,7 @@ function IdleScreen({
       <p className="mt-6 rounded-full bg-white/10 px-3 py-1 text-[13px] text-white/80">
         {t("calling_from")}: {callerLabel}
       </p>
-      {speech && speech !== "ready" && (
+      {speech === "loading" && (
         <p className="mt-4 flex items-center gap-2 text-sm text-white/70">
           <Loader2 className="h-4 w-4 animate-spin" /> {t("voice_loading")}
         </p>
@@ -124,7 +124,7 @@ export default function CallPage() {
         </div>
 
         <VoiceLoadingBanner />
-        <KeyNotSetBanner keys={["LLM"]} />
+        <KeyNotSetBanner keys={["SARVAM", "LLM"]} />
 
         <div className="space-y-3 rounded-xl border border-border bg-card p-4">
           <div>

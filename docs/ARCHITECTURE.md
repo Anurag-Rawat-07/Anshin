@@ -1,6 +1,6 @@
 # Architecture
 
-> This describes the build as of 12 December 2026. [`plan.md`](../plan.md) changes four parts: speech moves to Sarvam (task A-01), LiveKit to LiveKit Cloud (A-02), WhatsApp to Meta's Cloud API with calls through our bridge (B-03 to B-05, A-03), and hosting to one AWS server (B-01, B-02). Each task updates its section here when it lands.
+> This describes the build as of 12 December 2026. Speech is already Sarvam (task A-01). [`plan.md`](../plan.md) changes three more parts: LiveKit to LiveKit Cloud (A-02), WhatsApp to Meta's Cloud API with calls through our bridge (B-03 to B-05, A-03), and hosting to one AWS server (B-01, B-02). Each task updates its section here when it lands.
 >
 > The README's "Architecture" section is the same text for judges. Change both together.
 
@@ -37,7 +37,7 @@ flowchart LR
   end
   T --> M[(mock FHIR / ABHA / queue / SMS / paging)]
   S --> SF[safety service<br/>e5 classifier, emotion2vec flagged]
-  AG --> SP[Sarvam speech API<br/>Saaras STT + Bulbul TTS, task A-01]
+  AG --> SP[Sarvam speech API<br/>Saaras STT + Bulbul TTS]
   CORE --> PG[(Postgres + pgvector)]
   CORE --> RD[(Redis: live call state,<br/>chaos flags, events)]
   RD -->|pub/sub anshin:events| API
@@ -51,16 +51,16 @@ Every channel calls the same `orchestrator.handle_turn(ctx, turn)`. A journey be
 sequenceDiagram
   participant C as Caller
   participant LK as LiveKit room (VAD, turn-taking, barge-in)
-  participant STT as STT (Sarvam Saaras, task A-01)
+  participant STT as STT (Sarvam Saaras)
   participant SAF as Safety (keywords + e5 classifier)
   participant LLM as LLM agent
   participant SM as State machine + tool guards
   participant F as Output filter
-  participant TTS as TTS (Sarvam Bulbul, task A-01)
+  participant TTS as TTS (Sarvam Bulbul)
   C->>LK: speech (kn/hi/en, code-mixed)
   LK->>STT: audio frames
   Note over LK: end_of_turn mark (VAD silence)
-  LK-->>STT: while speaking: growing buffer every ~1 s (live captions)
+  LK-->>STT: while speaking, if turned on: growing buffer (live captions)
   STT-->>SAF: final transcript (within the STT timeout)
   par alongside every turn
     SAF-->>SM: urgency (only rises)
@@ -77,22 +77,27 @@ sequenceDiagram
 
 ### Latency budget
 
-The deck's target is **~1.1 s**, with a hard ceiling of **1.5 s** on 95% of turns, measured from the end of the caller's speech to the first audio of the reply. Real turns can be slower than that; the dashboard shows the measured numbers next to the budget rather than hiding the gap. Levers: shorter reply sentences and the speed of the speech provider (task A-01 measures Sarvam). `tracing/StageTimer` records five stages per turn and publishes a `stage.timing` event: `end_of_turn → transcript → safety → llm_first_sentence → filter_first_audio`. The dashboard plots them at `/dashboard/latency`.
+The deck's target is **~1.1 s**, with a hard ceiling of **1.5 s** on 95% of turns, measured from the end of the caller's speech to the first audio of the reply. Real turns can be slower than that; the dashboard shows the measured numbers next to the budget rather than hiding the gap. Levers: shorter reply sentences and a faster first TTS sentence. Measured on 12 December 2026 with Sarvam and the demo script: STT 0.31–0.39 s, first audio 0.6–0.8 s after the reply text, 1.7–1.9 s per turn in all (the local Whisper build took 3.2–7.4 s). `tracing/StageTimer` records five stages per turn and publishes a `stage.timing` event: `end_of_turn → transcript → safety → llm_first_sentence → filter_first_audio`. The dashboard plots them at `/dashboard/latency`.
 
 - **Barge-in** stops speech immediately. Only the words that were actually spoken are kept (`turn.reply.interrupted = true`).
 - **A tool slower than 700 ms** triggers a holding line ("Checking the doctor's timings").
 
-### Speech (Sarvam, task A-01)
+### Speech (Sarvam)
 
-The local speech service (faster-whisper speech-to-text and SYSPIN text-to-speech on CPU) was removed on 12 December 2026; the git tag `whisper-local` keeps it. Task A-01 adds Sarvam behind the same `STTProvider` / `TTSProvider` interfaces in `anshin_core/speech/`: Saaras speech-to-text, one request per utterance, and Bulbul text-to-speech, one request per sentence, so the output filter still checks every sentence before it is spoken. Until A-01 lands, the old clients (`whisper_stt.py`, `local_tts.py`) have no server: a call connects, but Anshin cannot hear or speak.
+Speech is [Sarvam](https://docs.sarvam.ai), behind the `STTProvider` / `TTSProvider` interfaces in `anshin_core/speech/` (task A-01, DECISIONS #35). It needs `SARVAM_API_KEY`; without it a call connects, the UI shows "Key not set: SARVAM", and Anshin cannot hear or speak. The local Whisper + SYSPIN service it replaced is kept at the git tag `whisper-local`.
 
-LiveKit's Silero VAD decides where a turn ends, and the agent sends that utterance to speech-to-text. Each reply sentence goes to text-to-speech as soon as the output filter passes it, and the next sentence is synthesised while the current one plays.
+| Step | Sarvam API | Notes |
+|---|---|---|
+| Speech to text | `POST /speech-to-text`, model `saaras:v4` (`SARVAM_STT_MODEL`), mode `transcribe` (`SARVAM_STT_MODE`) | `sarvam_stt.py`. One request per utterance, sent as a 16 kHz WAV (at most the last 30 s). `language_code` is `kn-IN` / `hi-IN` / `en-IN` once the call's language is locked, `unknown` (detect) before that. A timeout (`SARVAM_STT_TIMEOUT_MS`, 4 s) or any error goes to the keypad, then a callback; there is no second STT model. |
+| Text to speech | `POST /text-to-speech`, model `bulbul:v3` (`SARVAM_TTS_MODEL`), one voice for all three languages (`SARVAM_TTS_SPEAKER`, default `ishita`) | `sarvam_tts.py`. One request per sentence, 16 kHz WAV, `enable_preprocessing` on (numbers and English words). The calm voice for MEDIUM urgency uses `pace` 0.85. Audio goes out in 100 ms chunks, so a barge-in stops it at once. |
+
+LiveKit's Silero VAD decides where a turn ends, and the agent sends that utterance to speech-to-text. Each reply sentence goes to text-to-speech as soon as the output filter passes it, and the next sentence is synthesised while the current one plays. **Live captions while the caller speaks are off by default** (`STT_PARTIAL_INTERVAL_MS=0`), because each partial is a paid request; the final caption of every turn still shows. `2500` turns them on (one partial every 2.5 s).
 
 **The caller's language is chosen once per call.** After the greeting, Anshin offers a keypad menu ("1 ಕನ್ನಡ, 2 हिंदी, 3 English", each spoken in its own language). A key press, or else the language detected on the first utterance, locks it; from then on speech-to-text gets that fixed language every turn (never re-detected), and prompts and TTS use it. It is kept on the journey (`JourneySnapshot.lang`, `journey.lang`) and in Redis for the live call.
 
-After task A-01, accuracy and speed are measured with `make stt-eval` on `data/eval_audio/{kn,hi,en}` (CER/WER, time per clip, and whether safety keywords still fire).
+Accuracy and speed are measured with `make stt-eval` on `data/eval_audio/{kn,hi,en}` (CER/WER, seconds per clip, and whether safety keywords still fire). On 12 December 2026, `saaras:v4` scored CER 2.5% (kn), 0.0% (hi) and 1.5% (en) at about 0.3 s per clip, with every safety keyword found; the old Kannada Whisper scored 5.3%. Results: `evals/results/stt-sarvam-2026-12-12.md`.
 
-The agent never crashes on a missing key or loading models. It always joins the room; it tells the browser "Voice models loading…" (data topic `agent_status`) until speech is ready; and without an LLM key it still transcribes the caller and runs the safety check, then says that its key isn't set.
+The agent never crashes on a missing key. It always joins the room; without `SARVAM_API_KEY` it tells the browser "Key not set: SARVAM" (data topic `agent_status`) and waits until speech is ready; and without an LLM key it still transcribes the caller and runs the safety check, then says that its key isn't set.
 
 ## The LLM talks, the state machine decides
 
@@ -160,7 +165,7 @@ Every row has `hospital_id`. Redis holds live call state, OTPs, chaos flags and 
 
 | Service | Detected by | What Anshin does | Demo toggle |
 |---|---|---|---|
-| Speech to text | No transcript within the STT timeout (task A-01 sets it for Sarvam) | Offer the keypad ("Press 1 if Friday at 11 works"), then a callback | `stt` |
+| Speech to text | No transcript within `SARVAM_STT_TIMEOUT_MS` (4 s), or a Sarvam error | Offer the keypad ("Press 1 if Friday at 11 works"), then a callback | `stt` |
 | LLM | No first token within 1.2 s → holding line, keep waiting; error or nothing by 6 s (DECISIONS #27) | Short holding line, one retry, then create a callback | `llm` |
 | Booking (FHIR) | Fails twice in a row | Keep details, create callback, **never confirm** ("The front desk will call you back within the hour") | `booking` |
 | WhatsApp | Message not delivered | Send the same update by SMS (mock) | `whatsapp` |

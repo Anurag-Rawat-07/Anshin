@@ -1,14 +1,14 @@
 """LiveKit Agents worker. OWNER: Role A.
 
 The worker always registers with LiveKit (ws://livekit:7880, devkey/secret) and joins every
-caller room (speech: Sarvam from task A-01; the local speech service was removed). It never
-exits because of a missing key or a loading model:
+caller room. Speech is Sarvam (Saaras STT, Bulbul TTS). It never exits because of a missing
+key:
 
 * LLM key missing -> mode ``demo_script``: the rule-based demo script answers instead of a
   model, through the same guards and tools (``DEMO_SCRIPT=false`` -> mode ``listen_only``:
   the caller is transcribed and Anshin says, in their language, that the key is not set).
-* Speech service still loading -> the agent stays in the room, tells the browser
-  ``voice models loading`` (data topic ``agent_status``) and starts talking once ready.
+* SARVAM_API_KEY missing -> the agent stays in the room, tells the browser "Key not set:
+  SARVAM" (data topic ``agent_status``) and starts talking once speech is ready.
 
 A heartbeat (Redis ``anshin:agent:heartbeat`` + a file for the Docker healthcheck) reports
 the mode to /status.
@@ -93,6 +93,8 @@ def main() -> None:
         log.warning("Key not set: LLM. Calls are answered by the demo script (DEMO_SCRIPT).")
     elif missing:
         log.warning("Key not set: LLM. Joining calls in listen-only mode (captions + safety).")
+    if "SARVAM" in missing_keys():
+        log.warning("Key not set: SARVAM. Calls connect, but Anshin cannot hear or speak.")
     start_heartbeat()
     while True:
         try:

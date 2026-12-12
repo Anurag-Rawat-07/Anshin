@@ -15,10 +15,11 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 {
   "keys": {
     "LLM":      {"name": "LLM", "set": false, "env": ["GEMINI_API_KEY"], "feature": "Agent replies and tool proposals", "fallback": "Calls still connect: Anshin transcribes the caller and says its key is not set"},
-    "WHATSAPP": {"name": "WHATSAPP", "set": false, "env": ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"], "feature": "...", "fallback": "..."}
+    "WHATSAPP": {"name": "WHATSAPP", "set": false, "env": ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"], "feature": "...", "fallback": "..."},
+    "SARVAM":   {"name": "SARVAM", "set": true, "env": ["SARVAM_API_KEY"], "feature": "Voice calls: speech-to-text and text-to-speech (Sarvam)", "fallback": "Calls connect, but Anshin cannot hear or speak. ..."}
   },
   "services": {"api": "ok", "postgres": "ok", "redis": "ok", "safety": "ok", "livekit": "ok",
-               "speech": {"status": "down", "models": {}},
+               "speech": {"status": "ready", "models": {"stt": "saaras:v4", "tts": "bulbul:v3"}},
                "agent": {"status": "demo_script", "mode": "demo_script", "missing_keys": ["LLM"], "ts": 1764340000.0},
                "rag": {"status": "ready", "chunks": 24}},
   "chaos": {"stt": false, "llm": false, "booking": false, "whatsapp": false, "safety_classifier": false},
@@ -126,11 +127,18 @@ Enums:
 - `Channel`: `voice`, `whatsapp`, `app`, `dashboard`, `sms`
 - `Actor`: `caller`, `agent`, `system`, `staff`
 
-`services.rag.status` is `loading` until the local embedding model (multilingual-e5-small, no key) has downloaded and the approved documents are in pgvector, then `ready` (`down` if that failed; answers then say a person will call back). `services.speech.status` is `down` until task A-01 adds Sarvam (the local speech container was removed on 2026-12-12); A-01 defines the new values. `services.agent.mode` is `ready` (LLM key set), `demo_script` (no LLM key, `DEMO_SCRIPT=true`: the rule-based demo script answers, through the same guards and tools), `listen_only` (no LLM key and `DEMO_SCRIPT=false`: captions and safety only), or `error`. `llm.demo_script` is true when replies on every channel come from the demo script (no key, `DEMO_SCRIPT=true`).
+`services.rag.status` is `loading` until the local embedding model (multilingual-e5-small, no key) has downloaded and the approved documents are in pgvector, then `ready` (`down` if that failed; answers then say a person will call back). `services.speech.status` is `ready` when `SARVAM_API_KEY` is set (with `models.stt` / `models.tts`, the Sarvam models) and `down` with `"models": {}` when it is not; `keys.SARVAM` then shows "Key not set: SARVAM". `loading` is kept in the type but Sarvam never sends it. `services.agent.mode` is `ready` (LLM key set), `demo_script` (no LLM key, `DEMO_SCRIPT=true`: the rule-based demo script answers, through the same guards and tools), `listen_only` (no LLM key and `DEMO_SCRIPT=false`: captions and safety only), or `error`. `llm.demo_script` is true when replies on every channel come from the demo script (no key, `DEMO_SCRIPT=true`).
 
-## Speech
+## Speech (Sarvam, outbound only)
 
-The internal speech service (`/stt`, `/tts`, `/health` on `speech:8001`) was removed on 2026-12-12; the git tag `whisper-local` keeps its shapes. Task A-01 adds Sarvam behind `anshin_core.speech.STTProvider` / `TTSProvider` and writes its shapes here.
+The agent calls Sarvam directly (header `api-subscription-key: $SARVAM_API_KEY`, base `SARVAM_BASE_URL`, default `https://api.sarvam.ai`) through `anshin_core.speech.SarvamSTT` / `SarvamTTS`. There is no speech service of our own (the old one is at the git tag `whisper-local`).
+
+| Method | Path | Request | Response |
+|---|---|---|---|
+| POST | `/speech-to-text` | multipart: `file` (16 kHz mono WAV, at most the last 30 s of the utterance), `model` = `SARVAM_STT_MODEL` (`saaras:v4`), `mode` = `SARVAM_STT_MODE` (`transcribe`), `language_code` = `kn-IN`\|`hi-IN`\|`en-IN`, or `unknown` until the call's language is locked | `{"request_id": "...", "transcript": "ಎದೆ ನೋವು ಇದೆ", "language_code": "kn-IN", "language_probability": 0.98}` (`language_probability` only when detecting) |
+| POST | `/text-to-speech` | JSON `{"text": "...", "language_code": "kn-IN", "model": "bulbul:v3", "speaker": "ishita", "pace": 1.0, "speech_sample_rate": 16000, "output_audio_codec": "wav", "enable_preprocessing": true}`; `pace` 0.85 = calm voice; `text` at most 2,500 characters | `{"request_id": "...", "audios": ["<base64 WAV>", ...]}`; the items are decoded and joined |
+
+Errors are `{"error": {"message", "code", "request_id"}}` with HTTP 400/403/422/429/500/503. Any error or a timeout (`SARVAM_STT_TIMEOUT_MS`, `TTS_TIMEOUT_MS`) becomes `StageTimeout("stt"|"tts")`: STT then goes to the keypad, and a failed TTS sentence is skipped (logged). Without a key the clients raise `SpeechNotReady` and send nothing.
 
 ## Agent ↔ browser (LiveKit)
 

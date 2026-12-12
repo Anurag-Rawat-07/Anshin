@@ -28,13 +28,15 @@ class Settings(BaseSettings):
     # "Key not set". Its proposals still go through the guards. false -> listen-only.
     demo_script: bool = True
 
-    # --- Speech: the local service was removed (tag whisper-local); task A-01 adds Sarvam ---
-    speech_url: str = "http://speech:8001"
-    whisper_model: str = "small"  # hi/en + first-utterance language detection
-    whisper_model_kn: str = "vasista22/whisper-kannada-small"  # Kannada fine-tune
-    whisper_fallback_model: str = "tiny"  # "none" -> straight to keypad
-    whisper_fallback_model_kn: str = "vasista22/whisper-kannada-tiny"
-    tts_engine: str = "syspin"  # syspin (female voices) | mms | indic_parler
+    # --- Speech: Sarvam (Saaras STT, Bulbul TTS), task A-01. No key -> voice "down". ---
+    speech_provider: str = "sarvam"  # the only provider; the local one is at tag whisper-local
+    sarvam_api_key: str = ""
+    sarvam_base_url: str = "https://api.sarvam.ai"
+    sarvam_stt_model: str = "saaras:v4"
+    sarvam_stt_mode: str = "transcribe"  # transcribe | codemix | verbatim | translit
+    sarvam_tts_model: str = "bulbul:v3"
+    sarvam_tts_speaker: str = "ishita"  # one voice for kn/hi/en; must match the TTS model
+    sarvam_tts_sample_rate: int = 16000  # the agent plays 16 kHz
 
     # --- WhatsApp (real Meta Cloud API; simulator when empty) ---
     whatsapp_token: str = ""
@@ -62,10 +64,12 @@ class Settings(BaseSettings):
     identity_hash_salt: str = "anshin-dev-salt"
 
     # --- Timeouts (ms) from the failure table ---
-    # STT: added on top of the measured Whisper time for the utterance (speech/whisper_stt.py)
-    stt_timeout_ms: int = 800
-    tts_timeout_ms: int = 8000
-    stt_partial_interval_ms: int = 1000
+    # STT: one Sarvam request per utterance; on timeout or error -> keypad, then callback
+    sarvam_stt_timeout_ms: int = 4000
+    tts_timeout_ms: int = 8000  # one Sarvam TTS request per sentence
+    # Live captions re-transcribe the growing utterance; each one is a paid Sarvam request,
+    # so 0 = off (final captions still show). 2500 = one partial every 2.5 s.
+    stt_partial_interval_ms: int = 0
     llm_first_token_timeout_ms: int = 1200  # holding line only (DECISIONS #27)
     llm_hard_timeout_ms: int = 6000  # no first token by then -> retry once, then callback
     llm_http_timeout_ms: int = 15000  # connect / gap between stream chunks
@@ -97,7 +101,7 @@ def get_settings() -> Settings:
 class KeyStatus(BaseModel):
     """One row of the "key set / not set" table shown in the dashboard header."""
 
-    name: str  # LLM | WHATSAPP (speech is local and needs no key; see speech.health)
+    name: str  # LLM | WHATSAPP | SARVAM
     set: bool
     env: list[str]  # env vars that satisfy it
     feature: str  # what stops working without it
@@ -136,9 +140,19 @@ def key_status(settings: Settings | None = None) -> dict[str, KeyStatus]:
             feature="Real WhatsApp Cloud API delivery",
             fallback="Simulated WhatsApp inbox at /whatsapp",
         ),
+        "SARVAM": KeyStatus(
+            name="SARVAM",
+            set=bool(s.sarvam_api_key),
+            env=["SARVAM_API_KEY"],
+            feature="Voice calls: speech-to-text and text-to-speech (Sarvam)",
+            fallback=(
+                "Calls connect, but Anshin cannot hear or speak. WhatsApp, the dashboard and "
+                "the patient app work"
+            ),
+        ),
     }
 
 
 def missing_keys(settings: Settings | None = None) -> list[str]:
-    """Names (LLM, WHATSAPP) of keys that are not set."""
+    """Names (LLM, WHATSAPP, SARVAM) of keys that are not set."""
     return [k for k, v in key_status(settings).items() if not v.set]

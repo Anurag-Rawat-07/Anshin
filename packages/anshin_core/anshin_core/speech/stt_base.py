@@ -1,7 +1,7 @@
-"""Speech-to-text interface. Implementation: Sarvam from task A-01 (local Whisper was removed).
+"""Speech-to-text interface. Implementation: Sarvam Saaras (``sarvam_stt.SarvamSTT``).
 
-Whisper is utterance-based: LiveKit VAD cuts the caller's speech into turns, and each turn
-(or a growing partial buffer for live captions) is transcribed in one request.
+Utterance-based: LiveKit VAD cuts the caller's speech into turns, and each turn (or a
+growing partial buffer for live captions) is transcribed in one request.
 """
 
 from __future__ import annotations
@@ -15,30 +15,35 @@ LangHint = Literal["kn", "hi", "en", "auto"]
 
 class Transcript(BaseModel):
     text: str
-    lang: str  # detected by Whisper: kn | hi | en | ...
+    lang: str  # kn | hi | en | ... (detected only while the call's language is not locked)
     is_final: bool
-    confidence: float | None = None  # Whisper language probability
+    confidence: float | None = None  # language probability, when the provider detected it
     audio_ms: int | None = None  # length of the audio that was transcribed
-    processing_ms: int | None = None  # time the speech service spent on it
+    processing_ms: int | None = None  # time the provider spent on it, if it reports one
     latency_ms: int | None = None  # request round trip as seen by the caller of the provider
     model: str | None = None
 
 
-class SpeechLoading(RuntimeError):
-    """The speech service is up but its models are still downloading/loading."""
+class SpeechNotReady(RuntimeError):
+    """Speech cannot be used yet (Sarvam: ``SARVAM_API_KEY`` is not set). The pipeline
+    stays in the room and waits until ``speech_status()`` says ``ready``."""
 
 
 class STTProvider(Protocol):
     name: str
+
+    def budget_ms(self, audio_ms: int) -> int:
+        """How long a final transcript of this much audio may take before it counts as a
+        timeout (the ``/dev`` STT failure toggle waits this long too)."""
+        ...
 
     async def transcribe(
         self, pcm16: bytes, *, sample_rate: int = 16000, lang: LangHint = "auto", final: bool = True
     ) -> Transcript:
         """Transcribe one utterance of 16-bit mono PCM.
 
-        Final transcripts are bounded by the measured Whisper baseline + ``STT_TIMEOUT_MS``
-        (800 ms); on timeout raise ``resilience.timeouts.StageTimeout`` so the pipeline can
-        switch to the fallback model, then the keypad. Raise ``SpeechLoading`` while the
-        service is still loading models.
+        On a timeout or any provider error raise ``resilience.timeouts.StageTimeout`` so the
+        pipeline goes to the keypad, then a callback. Raise ``SpeechNotReady`` when the
+        provider cannot be used at all (no key).
         """
         ...

@@ -1,7 +1,7 @@
 // Mirrors docs/CONTRACTS.md and packages/anshin_core/anshin_core/models.py.
 // Change all three in the same PR.
 
-export type KeyName = "LLM" | "WHATSAPP";
+export type KeyName = "LLM" | "WHATSAPP" | "SARVAM";
 export type Urgency = "LOW" | "MEDIUM" | "HIGH";
 export type JourneyState =
   | "VERIFY_CALLER"
@@ -36,7 +36,7 @@ export interface KeyStatus {
 
 export type ServiceHealth = "ok" | "down" | "unknown";
 
-/** Speech readiness: "down" until task A-01 adds Sarvam (the local service was removed). */
+/** Speech readiness (Sarvam): "ready" when SARVAM_API_KEY is set, else "down". */
 export interface SpeechStatus {
   status: "loading" | "ready" | "down";
   models: Record<string, string>;
