@@ -6,7 +6,7 @@ through the engine's tools and guards (``anshin_core.tools.registry.run_tool``),
 app is a third channel next to voice and WhatsApp: the patient's tap proposes, code
 decides, and a journey that is ESCALATED stays paused until staff resolve it.
 The tool events are published like any channel's, so the dashboard sees them live.
-OWNER: Jiten.
+OWNER: Role B.
 """
 
 from __future__ import annotations

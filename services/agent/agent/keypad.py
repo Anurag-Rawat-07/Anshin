@@ -19,6 +19,5 @@ def parse_keypad(data: bytes) -> str | None:
     return digit if digit in set("0123456789*#") else None
 
 
-# pipeline.CallPipeline listens on this topic. "0" is handled (front desk); TODO(anurag,
-# A4.1): route other digits to the orchestrator as Turn(keypad=digit), e.g. "Press 1 if
-# Friday at 11 works".
+# pipeline.CallPipeline listens on this topic: 1/2/3 switch the language, "0" goes to the
+# front desk, and while a keypad prompt is open (STT failed) the digit answers it.

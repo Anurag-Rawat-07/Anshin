@@ -23,7 +23,7 @@ CLIPS = {
         "bp_booking": "ನಮಸ್ಕಾರ, ನನ್ನ ಅಮ್ಮನಿಗೆ ಬಿಪಿ ಪರೀಕ್ಷೆ ಬುಕ್ ಮಾಡಬೇಕು.",
         "chest_pain_since_morning": "ಅಮ್ಮನಿಗೆ ಬೆಳಿಗ್ಗೆಯಿಂದ ಎದೆ ನೋವು ಇದೆ.",
         "breathing_trouble": "ಉಸಿರಾಟದ ತೊಂದರೆ ಇದೆ.",
-        # docs/DEMO_SCRIPT.md lines (+ the M3 line from docs/PLAN.md)
+        # the Kannada demo lines
         "demo_01_book_bp": "ನಮಸ್ಕಾರ, ನನ್ನ ಅಮ್ಮನಿಗೆ ಬಿಪಿ ಚೆಕಪ್ ಬುಕ್ ಮಾಡಬೇಕು.",
         "demo_02_tomorrow_morning": "ನಾಳೆ ಮಾರ್ನಿಂಗ್ ಆದರೆ ಒಳ್ಳೆಯದು.",
         "demo_03_eleven_ok": "ಹನ್ನೊಂದು ಗಂಟೆ ಓಕೆ.",

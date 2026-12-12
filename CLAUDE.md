@@ -77,7 +77,7 @@ docker compose run --rm --no-deps --user "$(id -u):$(id -g)" \
 
 - Start every session by saying your role. Edit only your role's folders; ask the owner before you touch theirs, and name the file and the reason in the PR description.
 - Branches: `role-<a|b|c>/<task-id>` (for example `role-b/b-03`). Small PRs into `main`. `git pull --rebase` before you start and before you push. Never `git add .`; stage your own files.
-- Old stubs are marked `TODO(anurag)` / `TODO(jiten)`; each now belongs to the role that owns its folder (table above). New stubs use `TODO(role-a)`, `TODO(role-b)`, `TODO(role-c)`. Fill your own.
+- Stubs are marked `TODO(role-a)`, `TODO(role-b)` or `TODO(role-c)`, by the role that owns the folder. Fill your own; don't silently take another role's.
 
 ## Contracts
 

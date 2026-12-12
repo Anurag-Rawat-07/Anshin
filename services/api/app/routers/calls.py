@@ -34,12 +34,12 @@ async def ingest_event(event: Event) -> dict:
 
 @router.post("/{call_id}/start")
 async def start_call(call_id: str) -> dict:
-    """TODO(anurag): agent calls this when a caller joins a room: create Call row (status
+    """TODO(role-b): agent calls this when a caller joins a room: create Call row (status
     live), resolve caller -> journey, emit call.started."""
     return {"call_id": call_id, "status": "todo"}
 
 
 @router.post("/{call_id}/end")
 async def end_call(call_id: str) -> dict:
-    """TODO(anurag): mark ended, duration, outcome; emit call.ended."""
+    """TODO(role-b): mark ended, duration, outcome; emit call.ended."""
     return {"call_id": call_id, "status": "todo"}

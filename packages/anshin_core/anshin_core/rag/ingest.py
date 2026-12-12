@@ -43,8 +43,8 @@ def chunk_markdown(path: Path, lang: str, max_chars: int = 800) -> list[DocChunk
 
 
 async def ingest_all(session, data_dir: str) -> int:
-    """TODO(anurag): for each lang folder, chunk_markdown -> embed.embed_passages -> upsert
+    """TODO(role-c): for each lang folder, chunk_markdown -> embed.embed_passages -> upsert
     rows into doc_chunk (hospital_id, doc_id, lang, chunk_index, text, embedding).
     Idempotent on (hospital_id, doc_id, chunk_index). Return number of chunks.
     """
-    raise NotImplementedError("TODO(anurag): RAG ingest")
+    raise NotImplementedError("TODO(role-c): RAG ingest")

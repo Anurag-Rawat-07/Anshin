@@ -4,7 +4,7 @@ If fine-tuned weights are not present at ``INDICBERT_WEIGHTS_DIR`` (or torch/tra
 are not installed), every call returns ``status="unavailable"`` and the engine falls
 back to keyword rules with a lower bar to escalate. That is the expected day-0 state.
 
-TODO(anurag): fine-tune a 3-class head (LOW/MEDIUM/HIGH) on labelled kn/hi/en
+TODO(role-a): fine-tune a 3-class head (LOW/MEDIUM/HIGH) on labelled kn/hi/en
 transcripts, save with ``save_pretrained`` into INDICBERT_WEIGHTS_DIR, and build the
 image with ``--build-arg INSTALL_ML=true``.
 """
