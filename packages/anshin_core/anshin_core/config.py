@@ -30,7 +30,7 @@ class Settings(BaseSettings):
 
     # --- Speech: Sarvam (Saaras STT, Bulbul TTS), task A-01. No key -> voice "down". ---
     speech_provider: str = "sarvam"  # the only provider; the local one is at tag whisper-local
-    sarvam_api_key: str = "sk_s2l8mlm0_lXPQR3tfGl5rAd52lD0OpV7Z"
+    sarvam_api_key: str = ""
     sarvam_base_url: str = "https://api.sarvam.ai"
     sarvam_stt_model: str = "saaras:v4"
     sarvam_stt_mode: str = "transcribe"  # transcribe | codemix | verbatim | translit
@@ -44,8 +44,8 @@ class Settings(BaseSettings):
 
     # --- Infra ---
     livekit_url: str = "wss://anshin-814mqnhd.livekit.cloud"
-    livekit_api_key: str = "APIfrPg2rFv5W2s"
-    livekit_api_secret: str = "GQla0REGpev6dboa5ZHX05LzylBbIoCZE0xZ9NLVpZc"
+    livekit_api_key: str = ""
+    livekit_api_secret: str = ""
     database_url: str = "postgresql+asyncpg://anshin:anshin@postgres:5432/anshin"
     redis_url: str = "redis://redis:6379/0"
     fhir_base_url: str = "http://api:8000/mock/fhir"
