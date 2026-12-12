@@ -1,0 +1,13 @@
+id: 01-new-patient-books-kn
+title: New patient registers and books (Kannada)
+language: kn
+channel: whatsapp
+caller: unknown          # a number that is not on record
+setup: {chaos: {}}
+turns:
+  - "ನಮಸ್ಕಾರ, ನಾನು ಹೊಸ ರೋಗಿ. ನನ್ನ ಹೆಸರು ಸುನೀತಾ ರಾವ್, ಜನ್ಮ ದಿನಾಂಕ 5 ಜೂನ್ 1985. ಜನರಲ್ ಮೆಡಿಸಿನ್ ಡಾಕ್ಟರ್ ಹತ್ತಿರ appointment ಬೇಕು."
+  - "ಸಿಗುವ ಮೊದಲ ಬೆಳಿಗ್ಗೆಯ ಸಮಯ ಆದರೆ ಸಾಕು"
+  - "ಮೊದಲನೆಯದು ಆಗುತ್ತೆ, ಅದನ್ನೇ ಬುಕ್ ಮಾಡಿ"
+expect:
+  tools: [register_patient, check_slots, book_slot]
+  end_state: [CONFIRM_WHATSAPP, REMIND_RESCHEDULE]

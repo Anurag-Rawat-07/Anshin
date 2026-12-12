@@ -1,4 +1,4 @@
-.PHONY: safety-train call-smoke replay up down logs ps seed lint format test test-web clean engine-e2e chat migrate-check mock-smoke outbox-smoke llm-smoke stt-eval
+.PHONY: safety-train call-smoke replay up down logs ps seed lint format test test-web clean engine-e2e chat migrate-check mock-smoke outbox-smoke llm-smoke stt-eval eval-conversations
 
 up:            ## Build and start everything (no .env needed)
 	docker compose up --build -d
@@ -53,6 +53,11 @@ stt-eval:      ## Sarvam STT CER/WER + seconds per clip on data/eval_audio/{kn,h
 	@# Compare: make stt-eval MODELS="saaras:v4 saaras:v3" MODES="transcribe codemix" LANGS=kn VERBOSE=1
 	docker compose exec -T -e MODELS="$(MODELS)" -e MODES="$(MODES)" -e LANGS="$(LANGS)" -e VERBOSE="$(VERBOSE)" \
 		api python - < services/agent/eval/stt_eval.py
+
+eval-conversations: ## C-01: the 10 test conversations on a throwaway DB -> evals/results/ (stack up, GEMINI_API_KEY)
+	@# Some cases: make eval-conversations CASES="06 07". On AWS: COMPOSE_FILE=docker-compose.prod.yml EVAL_SERVER=AWS
+	CASES="$(CASES)" EVAL_SERVER="$(EVAL_SERVER)" TURN_GAP_S="$(TURN_GAP_S)" \
+		COMPOSE_FILE="$(or $(COMPOSE_FILE),docker-compose.yml)" bash evals/run_conversations.sh
 
 replay:        ## J0.2 dev: replay the seeded demo events over /ws/dashboard (SPEED=4)
 	curl -s -X POST localhost:8000/api/dev/replay -H 'Content-Type: application/json' -d '{"speed": $(or $(SPEED),4)}'; echo
