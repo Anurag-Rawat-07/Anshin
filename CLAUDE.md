@@ -92,7 +92,8 @@ docker compose run --rm --no-deps --user "$(id -u):$(id -g)" \
 - Loop: plan briefly → implement → verify (definition of done below) → update the Status line in the task file and in `plan.md` → **stop and report**. Don't roll into the next task.
 - Don't rewrite or reorder `plan.md`. Only change Status, and mark a task Done only when its "Done when" list actually passed.
 - Stuck for 30 minutes? Stop, write down the two options you see, and ask the team; don't change the design alone.
-- `docs/PLAN.md` is the finished phase plan (history). The `/next-task` and `/task` commands still read it, and `/verify` still checks the old no-`.env` boot; use `plan.md` and `tasks/` instead.
+- Commands: `/next-task a|b|c`, `/task <ID>` (both use `plan.md` and `tasks/`), `/sync-contracts`. `/verify` still checks the old no-`.env` boot.
+- The old phase plan (`docs/PLAN.md`) is complete and removed; it stays in git history.
 
 ## Definition of done
 

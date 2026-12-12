@@ -193,6 +193,6 @@ do about it.
 - **N10. Cost of live captions.** The agent re-transcribes the growing buffer about every second
   for captions. On Sarvam each of those is a paid request. A-01 turns partials off (or slows
   them) for Sarvam.
-- **N11. Old task tooling.** `docs/PLAN.md` (the old phase plan) and the `/next-task`, `/task`
-  and `/verify` commands in `.claude/commands/` still describe the old two-person plan and the
-  no-`.env` boot. They are not changed in this run. Use this file and `tasks/` instead.
+- **N11. Old task tooling.** The old phase plan (`docs/PLAN.md`) is complete and removed (it
+  stays in git history). `/next-task a|b|c` and `/task <ID>` now use this file and `tasks/`.
+  `/verify` still checks the old no-`.env` boot.
