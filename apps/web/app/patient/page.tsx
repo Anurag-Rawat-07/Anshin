@@ -3,13 +3,18 @@
 import Link from "next/link";
 import { useContext, useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
+import { OfflineNotice } from "@/components/patient/OfflineNotice";
 import { PatientApp } from "@/components/patient/PatientApp";
+import { useOnline } from "@/components/patient/Pwa";
+import { HIDE_INSTALLED } from "@/components/patient/pwaShared";
 import { PhoneFrame } from "@/components/patient/ui";
 import { LangContext } from "@/lib/i18n";
 import type { Lang } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** Seeded demo patients. Picking one stands for the app login (demo: no OTP). */
+const PATIENT_KEY = "anshin.patient"; // the installed app opens as the last patient picked
+
 const PERSONAS: {
   id: string;
   name: string;
@@ -114,24 +119,37 @@ function TryIt({ className }: { className?: string }) {
 export default function PatientPage() {
   const { setLang } = useContext(LangContext);
   const [pid, setPid] = useState(PERSONAS[0].id);
+  const online = useOnline();
 
   useEffect(() => {
-    // Deep link for the demo: /patient?p=pat_farhan
-    const p = new URLSearchParams(window.location.search).get("p");
+    // Deep link for the demo: /patient?p=pat_farhan. Else the last patient picked, so the
+    // installed app (which always starts at /patient) opens as that patient.
+    let p = new URLSearchParams(window.location.search).get("p");
+    try {
+      p ??= localStorage.getItem(PATIENT_KEY);
+    } catch {
+      /* storage blocked: the first patient */
+    }
     if (p && PERSONAS.some((x) => x.id === p)) setPid(p);
   }, []);
 
   const choose = (p: (typeof PERSONAS)[number]) => {
     setPid(p.id);
     setLang(p.lang);
+    try {
+      localStorage.setItem(PATIENT_KEY, p.id);
+    } catch {
+      /* ignore */
+    }
     window.history.replaceState(null, "", `?p=${p.id}`);
   };
 
   return (
     // Same layout as Call and WhatsApp: who is signed in | the phone | things to try.
-    <main className="mx-auto max-w-7xl px-4 py-6">
+    // Installed (standalone), only the phone screen shows: no sign-in list, no demo notes.
+    <main className="mx-auto max-w-7xl px-4 py-6 [@media(display-mode:standalone)]:py-0 [[data-standalone]_&]:py-0">
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_393px] lg:gap-10 xl:grid-cols-[320px_393px_minmax(0,1fr)]">
-        <aside className="min-w-0 space-y-5">
+        <aside className={cn("min-w-0 space-y-5", HIDE_INSTALLED)}>
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Patient app</h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -178,12 +196,10 @@ export default function PatientPage() {
         </aside>
 
         <div className="flex flex-col items-center lg:row-span-2 xl:row-span-1">
-          <PhoneFrame>
-            <PatientApp patientId={pid} />
-          </PhoneFrame>
+          <PhoneFrame>{online ? <PatientApp patientId={pid} /> : <OfflineNotice />}</PhoneFrame>
         </div>
 
-        <TryIt className="min-w-0" />
+        <TryIt className={cn("min-w-0", HIDE_INSTALLED)} />
       </div>
     </main>
   );
