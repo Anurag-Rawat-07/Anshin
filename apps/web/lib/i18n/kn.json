@@ -89,5 +89,13 @@
   "afternoon": "ಮಧ್ಯಾಹ್ನ",
   "evening": "ಸಂಜೆ",
   "night": "ರಾತ್ರಿ",
-  "no_medicines": "ಇನ್ನೂ ಯಾವುದೇ ಔಷಧಿ ಸೇರಿಸಿಲ್ಲ."
+  "no_medicines": "ಇನ್ನೂ ಯಾವುದೇ ಔಷಧಿ ಸೇರಿಸಿಲ್ಲ.",
+  "pwa.offline_title": "ನೀವು ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದ್ದೀರಿ",
+  "pwa.offline_body": "ಇಂಟರ್ನೆಟ್ ಮರಳಿ ಬಂದಾಗ ನಿಮ್ಮ ಟೋಕನ್ ಮತ್ತು ಭೇಟಿಯ ವಿವರಗಳು ಮತ್ತೆ ಕಾಣಿಸುತ್ತವೆ.",
+  "pwa.offline_urgent": "ತುರ್ತು ವಿಷಯವಿದ್ದರೆ ಆಸ್ಪತ್ರೆಗೆ ಕರೆ ಮಾಡಿ.",
+  "pwa.install_title": "Anshin ಆ್ಯಪ್ ಪಡೆಯಿರಿ",
+  "pwa.install_body": "ಹೋಮ್ ಸ್ಕ್ರೀನ್‌ಗೆ ಸೇರಿಸಿ. ಇದು ಆ್ಯಪ್‌ನಂತೆ ತೆರೆಯುತ್ತದೆ.",
+  "pwa.install_button": "ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿ",
+  "pwa.ios_steps": "“Share” ಒತ್ತಿ, ನಂತರ “Add to Home Screen” ಆಯ್ಕೆಮಾಡಿ.",
+  "pwa.dismiss": "ಈಗ ಬೇಡ"
 }

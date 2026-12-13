@@ -89,5 +89,13 @@
   "afternoon": "Afternoon",
   "evening": "Evening",
   "night": "Night",
-  "no_medicines": "No medicines added yet."
+  "no_medicines": "No medicines added yet.",
+  "pwa.offline_title": "You are offline",
+  "pwa.offline_body": "Your token and visit details show again when you are back online.",
+  "pwa.offline_urgent": "For anything urgent, call the hospital.",
+  "pwa.install_title": "Get the Anshin app",
+  "pwa.install_body": "Add it to your home screen. It opens like an app.",
+  "pwa.install_button": "Install",
+  "pwa.ios_steps": "Tap “Share”, then “Add to Home Screen”.",
+  "pwa.dismiss": "Not now"
 }

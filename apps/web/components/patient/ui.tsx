@@ -322,7 +322,7 @@ export function PhoneFrame({
     <div className="-mx-4 self-stretch sm:mx-0 sm:w-[393px] sm:shrink-0 sm:self-auto">
       <div
         className={cn(
-          "relative flex min-h-[calc(100dvh-57px)] flex-col sm:h-[852px] sm:min-h-0 sm:overflow-hidden sm:rounded-[56px] sm:border-[11px] sm:border-[#1d1d1f] sm:shadow-[0_30px_60px_-20px_rgba(0,0,0,0.35)]",
+          "relative flex min-h-[calc(100dvh-57px)] flex-col sm:h-[852px] sm:min-h-0 sm:overflow-hidden sm:rounded-[56px] sm:border-[11px] sm:border-[#1d1d1f] sm:shadow-[0_30px_60px_-20px_rgba(0,0,0,0.35)] [@media(display-mode:standalone)]:min-h-dvh [[data-standalone]_&]:min-h-dvh",
           tone === "dark" ? "bg-[#0c1615]" : "bg-ios-bg",
         )}
       >

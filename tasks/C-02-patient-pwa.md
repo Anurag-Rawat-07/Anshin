@@ -1,7 +1,7 @@
 # C-02: Patient app as a PWA
 
 **Owner:** Role C (name: Jiten)  **Size:** M  **Needs:** —  **Due:** 19:30 IST
-**Status:** To do
+**Status:** In progress (built and checked on the laptop; the real-phone checks wait for the AWS link, B-02)
 
 ## Goal
 The patient app at `/patient` installs on Android and iPhone, opens full-screen like an app,
@@ -63,15 +63,51 @@ None.
       full-screen at `/patient`; the guidance card shows in the chosen language.
 - [ ] In airplane mode, the installed app opens and shows the offline page; no API response is in
       the cache (DevTools → Application → Cache Storage).
-- [ ] The dashboard and other pages have no manifest and no service worker.
-- [ ] Web lint, typecheck and build pass.
+- [x] The dashboard and other pages have no manifest and no service worker (checked in Chrome:
+      `/dashboard` has no manifest link, no controller and no registration).
+- [x] Web lint, typecheck and build pass (also `prettier --check .`).
 
 ## Test
 Chrome DevTools → Application → Manifest (no errors, scope `/patient`) and Service Workers
 (scope `/patient`). Then a real Android phone and a real iPhone on `https://<host>/patient`.
 
 ## Notes
-(Anything that differs.)
+- **Checked on the laptop (12 Dec)**, production build in the web container, headless Chrome
+  (a scratch script, not committed):
+  - the service worker controls `/patient`, scope `http://localhost:3000/patient`; its cache
+    has 37 entries: the shell (`/patient`, `/patient/offline`, manifest, 4 icons) and 30
+    Next.js files (JS, CSS, fonts); **no** `/api`, `/ws`, `/mock`, `/status` or `/health`;
+  - manifest errors: none; installability errors (`Page.getInstallabilityErrors`): none, and
+    Chrome fired `beforeinstallprompt`, so the "Install" button showed;
+  - offline (page offline **and** the web container stopped): `/patient`, `/patient/offline`
+    and an uncached `/patient/...` all open and show "You are offline" in the chosen
+    language, with the fonts from the cache;
+  - iPhone user agent: the card "Tap Share, then Add to Home Screen" shows in the patient's
+    language; with `navigator.standalone` the header, sign-in list, notes and card are hidden;
+  - `/dashboard`: no manifest link, no service worker.
+  Still open: Android install and iPhone "Add to Home Screen" on the AWS link (needs B-02).
+- **Lighthouse has no PWA category any more** (removed in Lighthouse 12). Use DevTools →
+  Application → Manifest (errors, installability) and Service Workers instead.
+- **Offline behaviour:** pages are network first; offline, the service worker returns the
+  cached page, then the cached `/patient` shell, then `/patient/offline`. The patient page
+  itself shows the offline notice while `navigator.onLine` is false, so airplane mode shows
+  "You are offline" (Done-when) and the app comes back by itself when the network returns.
+- **Standalone view:** the staff header, the "Signed in as" list and "Things to try" are hidden
+  with `@media (display-mode: standalone)`, and also with `html[data-standalone]` (set from
+  `navigator.standalone` for older iPhones). The app fills the screen. The installed app opens
+  as the last patient picked in the browser (`localStorage` `anshin.patient`), because it
+  always starts at `/patient`. Pick the patient before installing.
+- **Small differences from the steps:** the service worker registers only in production
+  builds (`next dev` must not serve cached code; the compose web image is a production
+  build). A short inline script in the patient layout keeps Chrome's `beforeinstallprompt`,
+  which can fire before React loads. Theme and background colour `#F2F2F7` (the app's
+  `ios-bg`). The manifest is `public/patient.webmanifest`, because Next 14 allows
+  `manifest.ts` only at the app root. The patient layout sets `icons` (the favicon and the
+  apple-touch-icon), which replaces the root favicon tag on `/patient` with the same file.
+- **Cache version:** change `VERSION` in `public/patient-sw.js` to drop every cached file on the
+  phones. Static files have build hashes in their names, so a deploy needs no version change.
+- **For Role B (web owner):** new keys `pwa.*` in `lib/i18n/{en,kn,hi}.json` (appended, no
+  other key changed). `app/layout.tsx` and `next.config.mjs` are unchanged.
 
 ## Hand-off
 Tell the team: demo step 6 works. Add the install steps to the Try page in C-03.
