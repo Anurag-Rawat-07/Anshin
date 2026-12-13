@@ -153,7 +153,8 @@ export interface StaffJoinResponse {
   token: string;
   room: string;
   identity: string;
-  url: null;
+  /** Same rule as LivekitTokenResponse.url. */
+  url: string | null;
 }
 
 /** POST /api/dashboard/escalations/{id}/resolve body `resume`. */
@@ -319,7 +320,8 @@ export interface LivekitTokenResponse {
   token: string;
   room: string;
   identity: string;
-  /** Always null: the browser uses NEXT_PUBLIC_LIVEKIT_URL. */
+  /** LiveKit Cloud: the wss:// URL to connect to. Local dev server: null, and the browser
+   *  uses NEXT_PUBLIC_LIVEKIT_URL. */
   url: string | null;
   voice: "loading" | "ready" | "down";
   agent_ready: boolean;

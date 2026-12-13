@@ -11,6 +11,7 @@ import secrets
 from datetime import datetime
 from typing import Literal
 
+from anshin_core.config import livekit_client_url
 from anshin_core.journey.machine import JourneySnapshot, TransitionError, transition
 from anshin_core.journey.states import Actor, JourneyState, Urgency
 from anshin_core.models import Event
@@ -85,7 +86,12 @@ async def join_call(esc_id: str, body: StaffBody, db: AsyncSession = Depends(get
         e.status, e.accepted_by, e.accepted_at = "accepted", body.staff, datetime.now(IST)
     _audit(db, body.staff, "escalation.join", esc_id, {"room": room})
     await db.commit()
-    return {"token": token, "room": room, "identity": identity, "url": None}
+    return {
+        "token": token,
+        "room": room,
+        "identity": identity,
+        "url": livekit_client_url(settings),
+    }
 
 
 async def _escalated_from(db: AsyncSession, journey_id: str) -> JourneyState:

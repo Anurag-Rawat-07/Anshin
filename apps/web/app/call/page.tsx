@@ -75,7 +75,11 @@ function IdleScreen({
 export default function CallPage() {
   const t = useT();
   const { lang } = useContext(LangContext);
-  const [session, setSession] = useState<{ token: string; room: string } | null>(null);
+  const [session, setSession] = useState<{
+    token: string;
+    room: string;
+    url: string | null;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [threads, setThreads] = useState<WhatsAppThread[]>([]);
@@ -99,7 +103,7 @@ export default function CallPage() {
     setError(null);
     try {
       const r = await api.livekitToken(lang, caller || null);
-      setSession({ token: r.token, room: r.room });
+      setSession({ token: r.token, room: r.room, url: r.url });
     } catch {
       setError("Couldn't start the call. Is the stack running? Try docker compose ps.");
     } finally {
@@ -173,7 +177,7 @@ export default function CallPage() {
           {session ? (
             <CallRoom
               token={session.token}
-              serverUrl={LIVEKIT_URL}
+              serverUrl={session.url ?? LIVEKIT_URL}
               onEnd={() => setSession(null)}
               title={t("hospital_name")}
             />

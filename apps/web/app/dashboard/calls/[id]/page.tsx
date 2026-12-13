@@ -157,7 +157,7 @@ export default function CallDetailPage() {
       {joined && (
         <StaffCallRoom
           token={joined.token}
-          serverUrl={LIVEKIT_URL}
+          serverUrl={joined.url ?? LIVEKIT_URL}
           onLeave={() => setJoined(null)}
         />
       )}

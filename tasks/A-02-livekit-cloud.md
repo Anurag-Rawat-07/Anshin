@@ -1,7 +1,7 @@
 # A-02: LiveKit Cloud
 
 **Owner:** Role A (name: Monalisha)  **Size:** S  **Needs:** S-01  **Due:** 18:30 IST
-**Status:** To do
+**Status:** In review (code, contracts and docs done on `feature-sarvam`; the checks with real Cloud keys are still open)
 
 ## Goal
 The agent, the token endpoint, the web call page, the nurse "join call" button and (later) the
@@ -62,7 +62,7 @@ self-hosted LiveKit server and its UDP ports.
       LiveKit Cloud and the agent answers.
 - [ ] The nurse's "join call" from the dashboard joins the same Cloud room.
 - [ ] Without Cloud keys, local `docker compose up --build` still works with the dev container.
-- [ ] Contracts are synced in all three places.
+- [x] Contracts are synced in all three places. *(`CONTRACTS.md` and `types.ts`; `models.py` has no token model, so nothing to change there.)*
 
 ## Test
 ```bash
@@ -74,7 +74,23 @@ Open http://localhost:3000/call and talk. Then trigger "chest pain since morning
 http://localhost:3000/dashboard/nurse.
 
 ## Notes
-(Build plan limits, anything that differs from this file.)
+- **Build plan limits** (LiveKit docs, 13 Dec 2026; confirm in the dashboard under **Settings →
+  Project**): 100 concurrent participants across all rooms. The "5 concurrent agent sessions"
+  and "1,000 agent session minutes" limits apply to agents *deployed to* LiveKit Cloud; ours is
+  a self-hosted worker that connects out, so it only counts as a participant. Third-party
+  pricing pages list 5,000 WebRTC participant-minutes per month on Build, which is not on the
+  official quota page: check it. Free-plan allowances are a hard cap. 10 test calls of a few
+  minutes each (2 participants per room) fit easily; the demo does too.
+- **Differences from this file:**
+  - `LIVEKIT_PUBLIC_URL` was not needed: `livekit_client_url()` returns the `LIVEKIT_URL` when
+    it starts with `wss://` and `None` for the local `ws://livekit:7880`, so local dev keeps
+    using `NEXT_PUBLIC_LIVEKIT_URL`.
+  - `docker-compose.yml` is unchanged. The agent in the dev container's network namespace
+    still connects outbound to Cloud, so the namespace trick (DECISIONS #1) does no harm.
+  - `/status` for a `wss://` URL lists rooms with the key (3 s timeout): `down` if the key or
+    secret is missing or wrong.
+- **Not run here (needs your keys and a browser):** a real call to the Cloud project, the
+  nurse join on Cloud, and local `docker compose up` without Cloud keys.
 
 ## Hand-off
 Tell Role B: set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` in the server `.env` and

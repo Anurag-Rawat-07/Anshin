@@ -42,6 +42,8 @@ Then open **http://localhost:3000**. The dashboard loads with seeded demo journe
 
 Ports used: `3000` web, `8000` api, `7880` + `7881/tcp` + `50000-50100/udp` LiveKit. The safety, Postgres and Redis services are internal only.
 
+**LiveKit Cloud (calls from anywhere).** Put `LIVEKIT_URL` (`wss://<project>.livekit.cloud`), `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` in `.env` and run `docker compose up --build`. The api then gives the browser the Cloud URL, and `/status` shows LiveKit `ok` when the key works. Without these, calls use the local dev container above.
+
 ### Voice
 
 Calls hear and speak through [Sarvam](https://docs.sarvam.ai) (Saaras speech-to-text, Bulbul text-to-speech), so a voice call needs `SARVAM_API_KEY` (dashboard.sarvam.ai → API Keys). Without it a browser call connects, but Anshin cannot hear or speak; the WhatsApp simulator, the dashboard and the patient app work as before. Details: [Speech (Sarvam)](#speech-sarvam).
