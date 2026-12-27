@@ -5,13 +5,16 @@ prompt built from what Anshin last offered: "Press 1 if Friday at 11 works, or 2
 another time". Code builds the prompt and moves through the offered slots; pressing 1
 becomes an ordinary caller turn for the LLM, which still has to *propose* ``book_slot``
 (guards decide, as always). With nothing offered yet, the prompt asks the caller to try
-again or press 0 for a person.
+again or press 0 for a person. An escalated caller is never offered a slot: they hear the
+fixed waiting line instead (C-04).
 """
 
 from __future__ import annotations
 
 from typing import Any
 
+from .handoff.waiting import next_waiting_line
+from .journey.states import JourneyState
 from .prompts import load_holding_line
 from .tools.context import CallContext
 
@@ -32,6 +35,9 @@ def remember_offers(ctx: CallContext, result: dict[str, Any] | None) -> None:
 
 def keypad_prompt(ctx: CallContext) -> str:
     """The line to speak after STT failed. Opens the keypad for digits 1 and 2."""
+    if ctx.journey.state is JourneyState.ESCALATED:
+        ctx.keypad_open = False
+        return next_waiting_line(ctx)
     ctx.keypad_open = True
     offer = current_offer(ctx)
     if offer is None:

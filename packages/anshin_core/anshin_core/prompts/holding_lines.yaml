@@ -31,6 +31,33 @@ front_desk:
   en: "I'm connecting you to the front desk now. A person will speak with you."
   kn: "ಈಗಲೇ ನಿಮ್ಮನ್ನು ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ಗೆ ಸಂಪರ್ಕಿಸುತ್ತಿದ್ದೇನೆ. ಒಬ್ಬರು ನಿಮ್ಮ ಜೊತೆ ಮಾತನಾಡುತ್ತಾರೆ."
   hi: "मैं आपको अभी फ्रंट डेस्क से जोड़ रही हूँ। कोई व्यक्ति आपसे बात करेगा।"
+# After an escalation the LLM is silent (C-04): the caller hears only these lines until a
+# person takes over, _1 and _2 in turn (handoff/waiting.py). They never promise a time.
+# DEMO TEXT: no clinician has approved the waiting_nurse lines or the number 112 yet.
+waiting_nurse_voice_1:
+  en: "I have alerted our nurse. Please stay on the line with me."
+  kn: "ನಮ್ಮ ನರ್ಸ್‌ಗೆ ತಿಳಿಸಿದ್ದೇನೆ. ದಯವಿಟ್ಟು ಲೈನ್‌ನಲ್ಲೇ ಇರಿ."
+  hi: "मैंने हमारी नर्स को बता दिया है। कृपया लाइन पर बने रहिए।"
+waiting_nurse_voice_2:
+  en: "I am still with you. If it gets worse, call one one two at once."
+  kn: "ನಾನು ನಿಮ್ಮ ಜೊತೆಗಿದ್ದೇನೆ. ತೊಂದರೆ ಹೆಚ್ಚಾದರೆ ತಕ್ಷಣ ಒಂದು ಒಂದು ಎರಡಕ್ಕೆ ಕರೆ ಮಾಡಿ."
+  hi: "मैं आपके साथ हूँ। तकलीफ़ बढ़े तो तुरंत एक एक दो पर कॉल कीजिए।"
+waiting_nurse_chat_1:
+  en: "I have alerted our nurse, and a person will contact you. Bookings are on hold until then."
+  kn: "ನಮ್ಮ ನರ್ಸ್‌ಗೆ ತಿಳಿಸಿದ್ದೇನೆ, ಒಬ್ಬರು ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸುತ್ತಾರೆ. ಅಲ್ಲಿಯವರೆಗೆ ಬುಕಿಂಗ್ ನಿಲ್ಲಿಸಿದ್ದೇನೆ."
+  hi: "मैंने हमारी नर्स को बता दिया है, और कोई व्यक्ति आपसे संपर्क करेगा। तब तक बुकिंग रुकी हुई है।"
+waiting_nurse_chat_2:
+  en: "I have noted your message for our nurse. If it gets worse, call 112 at once or go to the nearest emergency department."
+  kn: "ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ನಮ್ಮ ನರ್ಸ್‌ಗಾಗಿ ಬರೆದುಕೊಂಡಿದ್ದೇನೆ. ತೊಂದರೆ ಹೆಚ್ಚಾದರೆ ತಕ್ಷಣ 112ಕ್ಕೆ ಕರೆ ಮಾಡಿ, ಅಥವಾ ಹತ್ತಿರದ ತುರ್ತು ವಿಭಾಗಕ್ಕೆ ಹೋಗಿ."
+  hi: "मैंने आपका संदेश हमारी नर्स के लिए लिख लिया है। तकलीफ़ बढ़े तो तुरंत 112 पर कॉल कीजिए, या नज़दीकी इमरजेंसी में जाइए।"
+waiting_person_1:
+  en: "I have told our staff, and a person will speak with you. Bookings are on hold until then."
+  kn: "ನಮ್ಮ ಸಿಬ್ಬಂದಿಗೆ ತಿಳಿಸಿದ್ದೇನೆ, ಒಬ್ಬರು ನಿಮ್ಮ ಜೊತೆ ಮಾತನಾಡುತ್ತಾರೆ. ಅಲ್ಲಿಯವರೆಗೆ ಬುಕಿಂಗ್ ನಿಲ್ಲಿಸಿದ್ದೇನೆ."
+  hi: "मैंने हमारे स्टाफ़ को बता दिया है, और कोई व्यक्ति आपसे बात करेगा। तब तक बुकिंग रुकी हुई है।"
+waiting_person_2:
+  en: "I have noted that for our staff. Please wait for them."
+  kn: "ಅದನ್ನು ನಮ್ಮ ಸಿಬ್ಬಂದಿಗಾಗಿ ಬರೆದುಕೊಂಡಿದ್ದೇನೆ. ದಯವಿಟ್ಟು ಅವರಿಗಾಗಿ ಕಾಯಿರಿ."
+  hi: "मैंने यह हमारे स्टाफ़ के लिए लिख लिया है। कृपया उनका इंतज़ार कीजिए।"
 greeting:
   en: "Hello, this is Anshin at the hospital. How can I help you?"
   kn: "ನಮಸ್ಕಾರ, ಆಸ್ಪತ್ರೆಯಿಂದ ಅನ್ಶಿನ್ ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ. ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಲಿ?"

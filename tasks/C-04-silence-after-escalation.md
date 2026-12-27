@@ -1,7 +1,7 @@
 # C-04: No LLM replies after an escalation
 
 **Owner:** Role C (name: Jiten)  **Size:** S  **Needs:** C-00  **Stage:** 1
-**Status:** To do
+**Status:** In review (all checks pass; no real voice call yet)
 
 ## Goal
 Once a call or chat is escalated, the caller hears only fixed, approved lines until a person takes
@@ -34,12 +34,12 @@ pain and promised that someone would join "in one minute".
    approved line, and no tool runs). Use it in case 07.
 
 ## Done when
-- [ ] Unit tests: an escalated journey never calls the LLM, on voice and on chat, also with
+- [x] Unit tests: an escalated journey never calls the LLM, on voice and on chat, also with
       `run_safety=False` and after a keypad digit.
-- [ ] Unit test: after a successful `escalate` proposal, no second LLM round runs.
-- [ ] Test 07 passes with the new check.
-- [ ] After staff resolve the escalation, the LLM answers again.
-- [ ] `make test` and `make lint` pass.
+- [x] Unit test: after a successful `escalate` proposal, no second LLM round runs.
+- [x] Test 07 passes with the new check.
+- [x] After staff resolve the escalation, the LLM answers again (unit test).
+- [x] `make test` and `make lint` pass.
 
 ## Test
 ```bash
@@ -48,7 +48,20 @@ make eval-conversations CASES="06 07"
 ```
 
 ## Notes
-(Anything that differs.)
+- **A second gap, found and fixed here:** a caller who was waiting for the **front desk** and then
+  said "chest pain" never reached the duty nurse, because the code saw `ESCALATED` and stopped. The
+  nurse is now alerted, once. Asking for a person again no longer opens a second case.
+- The keypad prompt after a failed transcript no longer offers a slot to an escalated caller.
+- The lines are in `holding_lines.yaml` (`waiting_*`), marked as **demo text**: no clinician has
+  approved them or the number 112, and nobody has read the Kannada and Hindi yet.
+- Test 07 has a third turn, "how long will it take?", to check that no time is promised.
+- **Full run, 27 December: 7 of 10** (`evals/results/conversations-2026-12-27.md`). 01 and 03 wait
+  for C-05. 05 failed, but not because of this task: see the note in C-08.
+- Not tested with a real voice call. The voice path is covered by a unit test.
+- `make test` from Git Bash on Windows needs `MSYS_NO_PATHCONV=1`. Without it, Git Bash changes
+  `DATA_DIR` and 11 tests fail, also on `main`.
+- For Role A: add `waiting_nurse_voice_1` and `_2` to `WARM_LINES` in the agent, so that they play
+  at once. They work without it.
 
 ## Hand-off
 B-07 speaks through the same fixed lines.
