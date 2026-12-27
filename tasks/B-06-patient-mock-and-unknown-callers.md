@@ -1,7 +1,7 @@
 # B-06: Patient mock and unknown callers
 
 **Owner:** Role B (name: Anurag)  **Size:** M  **Needs:** C-00  **Stage:** 1
-**Status:** To do
+**Status:** In review (all checks pass locally)
 
 ## Goal
 The hospital mock can create a patient, and a chat can come from a number that is not on record.
@@ -32,19 +32,30 @@ None.
 5. The simulator page can start a chat from a new number. The thread list still works.
 
 ## Done when
-- [ ] `make mock-smoke` covers create, repeat, bad input and the failure toggle.
-- [ ] A message from an unknown number gets a reply, and nothing crashes.
-- [ ] A seeded patient's chat works as before (`make chat`), in the same session.
-- [ ] `make migrate-check`, `make test` and `make lint` pass; the three contract files match.
+- [x] `make mock-smoke` covers create, repeat, bad input and the failure toggle (67 checks).
+- [x] A message from an unknown number gets a reply, and nothing crashes.
+- [x] A seeded patient's chat works as before (`make chat`), in the same session.
+- [x] `make migrate-check`, `make test` and `make lint` pass; the contract files match
+      (`models.py` has no chat thread shape, so it did not change).
 
 ## Test
 ```bash
 make mock-smoke && make migrate-check && make test
 make chat ARGS="--phone 9845045567 --lang kn"
+bash services/api/scripts/engine_e2e.sh en unknown      # 18 checks on a throwaway database
 ```
 
 ## Notes
-(Anything that differs.)
+- The turn function is `services/api/app/whatsapp_turn.py`. It takes the database session too:
+  `run_whatsapp_turn(db, phone, body, lang)`.
+- The store method is `link_identity`. A number that already belongs to a patient is never moved, so
+  the caller must check `patient_id` on the result.
+- A number can write on WhatsApp first and register by phone later. Two small fixes make that work:
+  the resolver no longer stops at a number without a patient, and the next message joins the two.
+- The chat session key changed from the patient id to the hashed number. `evals/run_conversations.py`
+  read the old key, so it changed too.
+- `mock_smoke.sh` now also runs on Windows, where Python 3 is called `python`.
+- The simulator page has a "New number" button. Checked in a headless browser, not on a phone.
 
 ## Hand-off
 C-05 starts. B-05 reuses the turn function.

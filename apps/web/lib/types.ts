@@ -271,12 +271,23 @@ export interface CallbackTicket {
 }
 
 export interface WhatsAppThread {
-  patient_id: string;
-  name_masked: string;
+  /** The patient's id, or the number's own id (`ci_…`) while it is not on record. */
+  thread_id: string;
+  /** null: a number that wrote to us and is not on record yet */
+  patient_id: string | null;
+  name_masked: string | null;
   phone_masked: string;
   lang: Lang;
   messages: number;
   last: SimMessage | null;
+}
+
+/** POST /api/whatsapp/messages and /api/whatsapp/threads/{patient_id}/messages */
+export interface WhatsAppSendResponse {
+  /** Changes from `ci_…` to the patient's id when the turn registers the sender. */
+  thread_id: string;
+  inbound: SimMessage;
+  reply: SimMessage;
 }
 
 export interface PatientHome {

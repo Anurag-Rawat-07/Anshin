@@ -1,37 +1,25 @@
 """Simulated WhatsApp inbox (used when WHATSAPP_TOKEN is not set).
 
-Patient messages go through the *same* engine as voice (anshin_core.orchestrator),
+Patient messages go through the *same* engine as voice (``whatsapp_turn.run_whatsapp_turn``),
 so WhatsApp picks up exactly where the call stopped. OWNER: Role B (HTTP) + Role C (engine).
 """
 
 from __future__ import annotations
 
-import logging
-import secrets
-from typing import Literal
+from typing import Annotated, Literal
 
-from anshin_core.identity.resolver import apply_caller, resolve_caller
-from anshin_core.journey import JourneySnapshot
-from anshin_core.journey.states import Channel
-from anshin_core.models import Event, Turn
-from anshin_core.orchestrator import handle_turn, refresh_journey
-from anshin_core.prompts import load_holding_line
-from anshin_core.session import ConversationState, RedisSessionStore
-from anshin_core.tools.context import CallContext
-from anshin_core.tools.idempotency import RedisIdempotencyStore
+from anshin_core.identity.hashing import normalize_phone
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
-from sqlalchemy import func, select
+from pydantic import AfterValidator, BaseModel, Field
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..db.models import Outbox, Patient, SimMessage
+from ..db.models import ChannelIdentity, Outbox, Patient, SimMessage
 from ..db.session import get_session
-from ..deps import HOSPITAL_ID, get_redis
-from ..engine_store import SqlEngineStore
-from ..masking import mask_name, mask_phone
-from ..ws.hub import hub
+from ..deps import HOSPITAL_ID
+from ..masking import BULLETS, mask_name, mask_phone
+from ..whatsapp_turn import WhatsAppTurn, run_whatsapp_turn, script_lang
 
-log = logging.getLogger("anshin.whatsapp_sim")
 router = APIRouter(prefix="/api/whatsapp", tags=["whatsapp-sim"])
 
 
@@ -47,8 +35,18 @@ def _msg(m: SimMessage, template: str | None = None) -> dict:
     }
 
 
+async def _last_and_count(db: AsyncSession, where) -> tuple[SimMessage | None, int]:
+    last = await db.scalar(
+        select(SimMessage).where(where).order_by(SimMessage.created_at.desc()).limit(1)
+    )
+    count = await db.scalar(select(func.count()).select_from(SimMessage).where(where))
+    return last, count or 0
+
+
 @router.get("/threads")
 async def threads(db: AsyncSession = Depends(get_session)) -> list[dict]:
+    """One thread per patient, plus one per number that wrote to us and is not on record
+    (``patient_id`` and ``name_masked`` are null). Newest first."""
     patients = (
         await db.scalars(
             select(Patient).where(Patient.hospital_id == HOSPITAL_ID).order_by(Patient.name)
@@ -56,23 +54,40 @@ async def threads(db: AsyncSession = Depends(get_session)) -> list[dict]:
     ).all()
     out = []
     for p in patients:
-        last = await db.scalar(
-            select(SimMessage)
-            .where(SimMessage.patient_id == p.id)
-            .order_by(SimMessage.created_at.desc())
-            .limit(1)
-        )
-        count = await db.scalar(
-            select(func.count()).select_from(SimMessage).where(SimMessage.patient_id == p.id)
-        )
+        last, count = await _last_and_count(db, SimMessage.patient_id == p.id)
         out.append(
             {
+                "thread_id": p.id,
                 "patient_id": p.id,
                 "name_masked": mask_name(p.name),
                 "phone_masked": mask_phone(p.phone),
                 "lang": p.preferred_lang,
-                "messages": count or 0,
+                "messages": count,
                 "last": _msg(last) if last else None,
+            }
+        )
+    unknown = (
+        await db.scalars(
+            select(ChannelIdentity).where(
+                ChannelIdentity.hospital_id == HOSPITAL_ID,
+                ChannelIdentity.patient_id.is_(None),
+                ChannelIdentity.kind == "whatsapp",
+            )
+        )
+    ).all()
+    for ident in unknown:
+        last, count = await _last_and_count(db, SimMessage.identity_id == ident.id)
+        if last is None:
+            continue
+        out.append(
+            {
+                "thread_id": ident.id,
+                "patient_id": None,
+                "name_masked": None,
+                "phone_masked": f"{BULLETS}{ident.last4}",
+                "lang": script_lang(last.body),
+                "messages": count,
+                "last": _msg(last),
             }
         )
     out.sort(
@@ -84,114 +99,51 @@ async def threads(db: AsyncSession = Depends(get_session)) -> list[dict]:
     return out
 
 
-@router.get("/threads/{patient_id}")
-async def thread(patient_id: str, db: AsyncSession = Depends(get_session)) -> list[dict]:
+@router.get("/threads/{thread_id}")
+async def thread(thread_id: str, db: AsyncSession = Depends(get_session)) -> list[dict]:
     rows = (
         await db.execute(
             select(SimMessage, Outbox.template)
             .outerjoin(Outbox, Outbox.id == SimMessage.outbox_id)
-            .where(SimMessage.patient_id == patient_id)
+            .where(or_(SimMessage.patient_id == thread_id, SimMessage.identity_id == thread_id))
             .order_by(SimMessage.created_at)
         )
     ).all()
     return [_msg(m, template) for m, template in rows]
 
 
+def _check_phone(value: str) -> str:
+    if not 10 <= len(normalize_phone(value)) <= 15:
+        raise ValueError("phone must have 10 to 15 digits")
+    return value
+
+
 class Inbound(BaseModel):
     body: str
-    lang: Literal["kn", "hi", "en"] | None = None  # default: the patient's preferred language
+    lang: Literal["kn", "hi", "en"] | None = None  # default: see run_whatsapp_turn
+
+
+class InboundFrom(Inbound):
+    body: str = Field(min_length=1, max_length=4096)  # WhatsApp's own limit
+    phone: Annotated[str, AfterValidator(_check_phone)]
+
+
+def _reply(t: WhatsAppTurn) -> dict:
+    return {"thread_id": t.thread_id, "inbound": _msg(t.inbound), "reply": _msg(t.reply)}
+
+
+@router.post("/messages")
+async def send_from(msg: InboundFrom, db: AsyncSession = Depends(get_session)) -> dict:
+    """Any number -> Anshin, on record or not: what Meta's webhook will do."""
+    return _reply(await run_whatsapp_turn(db, msg.phone, msg.body, msg.lang))
 
 
 @router.post("/threads/{patient_id}/messages")
 async def send(patient_id: str, msg: Inbound, db: AsyncSession = Depends(get_session)) -> dict:
-    """Patient -> Anshin. Stores the message, runs one engine turn, stores the reply.
-
-    The thread's number identifies the caller (hashed lookup). Conversation state (who is
-    verified, LLM history, pending OTP) lives in a Redis session that expires after 30
-    idle minutes; after that the caller verifies again.
-    """
+    """Patient -> Anshin: the same, from the number of a patient on record."""
     p = await db.get(Patient, patient_id)
     if not p:
         raise HTTPException(404, "patient not found")
-    inbound = SimMessage(
-        hospital_id=HOSPITAL_ID,
-        patient_id=patient_id,
-        channel="whatsapp",
-        direction="in",
-        body=msg.body,
-        status="read",
-    )
-    db.add(inbound)
-    await db.commit()
-
-    redis = get_redis()
-    sessions = RedisSessionStore(redis)
-    key = f"wa:{HOSPITAL_ID}:{patient_id}"
-    state = await sessions.get(key)
-    store = SqlEngineStore()
-    ctx = CallContext(
-        hospital_id=HOSPITAL_ID,
-        journey=JourneySnapshot(journey_id=f"session:{secrets.token_hex(6)}"),
-        channel=Channel.WHATSAPP,
-        lang=msg.lang or (state.lang if state else p.preferred_lang),
-        store=store,
-        redis=redis,
-        idempotency=RedisIdempotencyStore(redis),
-        session_id=key,
-    )
-    if state:
-        state.apply(ctx)
-        ctx.lang = msg.lang or state.lang
-        await refresh_journey(ctx)
-    else:
-        apply_caller(ctx, await resolve_caller(store, HOSPITAL_ID, "whatsapp", p.phone or ""))
-    turn = Turn(
-        journey_id=ctx.journey.journey_id,
-        channel=Channel.WHATSAPP,
-        index=sum(1 for m in ctx.history if m.role == "user"),
-        text=msg.body,
-        lang=ctx.lang,
-    )
-    reply_parts: list[str] = []
-    try:
-        async for out in handle_turn(ctx, turn):
-            if out.kind == "sentence":
-                reply_parts.append(out.text)
-            elif out.kind == "event" and out.event is not None:
-                await hub.publish(out.event)
-            # holding lines are for voice; a chat just waits for the answer
-    except Exception:  # noqa: BLE001 - never lose the patient's message over an engine bug
-        log.exception("engine turn failed for %s", patient_id)
-        reply_parts = [load_holding_line("engine_not_ready", ctx.lang)]
-    finally:
-        await sessions.put(key, ConversationState.from_ctx(ctx))
-
-    reply = SimMessage(
-        hospital_id=HOSPITAL_ID,
-        patient_id=patient_id,
-        channel="whatsapp",
-        direction="out",
-        body="".join(reply_parts).strip() or load_holding_line("engine_not_ready", ctx.lang),
-        status="delivered",
-    )
-    db.add(reply)
-    await db.commit()
-
-    journey_id = ctx.journey.journey_id if ctx.journey_persisted else None
-    for m in (inbound, reply):
-        await hub.publish(
-            Event(
-                type="whatsapp.message",
-                hospital_id=HOSPITAL_ID,
-                journey_id=journey_id,
-                channel=Channel.WHATSAPP,
-                actor="caller" if m.direction == "in" else "agent",
-                payload={
-                    "direction": m.direction,
-                    "thread": mask_phone(p.phone),
-                    "body": m.body,
-                    "status": m.status,
-                },
-            )
-        )
-    return {"inbound": _msg(inbound), "reply": _msg(reply)}
+    if not p.phone:
+        raise HTTPException(409, "this patient has no phone number on record")
+    return _reply(await run_whatsapp_turn(db, p.phone, msg.body, msg.lang))

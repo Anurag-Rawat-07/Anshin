@@ -30,7 +30,7 @@ export function JourneyFollowups() {
   useEffect(() => {
     api
       .waThreads()
-      .then(setPatients)
+      .then((all) => setPatients(all.filter((p) => p.patient_id !== null)))
       .catch(() => {});
   }, []);
 
@@ -64,7 +64,7 @@ export function JourneyFollowups() {
             Patient
             <Select value={pid} onChange={(e) => setPid(e.target.value)}>
               {patients.map((p) => (
-                <option key={p.patient_id} value={p.patient_id}>
+                <option key={p.thread_id} value={p.thread_id}>
                   {p.name_masked} ({p.lang})
                 </option>
               ))}

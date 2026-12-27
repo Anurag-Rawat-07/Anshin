@@ -24,6 +24,7 @@ METHODS = (
     "hospital_name",
     "identity",
     "mark_identity_verified",
+    "link_identity",
     "patient",
     "find_patients",
     "family_links",
@@ -98,7 +99,7 @@ def decode_result(method: str, value: Any) -> Any:
     """Client side: JSON result -> what the EngineStore protocol returns."""
     if value is None:
         return None
-    if method == "identity":
+    if method in ("identity", "link_identity"):
         return IdentityRecord(
             id=value["id"],
             patient_id=value.get("patient_id"),
@@ -157,6 +158,18 @@ class HttpEngineStore:
 
     async def mark_identity_verified(self, identity_id: str) -> None:
         await self._call("mark_identity_verified", identity_id=identity_id)
+
+    async def link_identity(
+        self, hospital_id: str, kind: str, value_hash: str, last4: str, patient_id: str
+    ) -> IdentityRecord:
+        return await self._call(
+            "link_identity",
+            hospital_id=hospital_id,
+            kind=kind,
+            value_hash=value_hash,
+            last4=last4,
+            patient_id=patient_id,
+        )
 
     async def patient(self, patient_id: str):
         return await self._call("patient", patient_id=patient_id)

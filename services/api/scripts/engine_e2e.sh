@@ -3,7 +3,7 @@
 # a temporary api container with its own database (anshin_e2e, migrated + seeded) and
 # Redis db 1, its mocks pointing at itself. The demo database is never touched.
 # Needs the stack up (make up). The conversation needs the LLM key in .env.
-#   bash services/api/scripts/engine_e2e.sh [kn|hi|en] [all|tools|chat]
+#   bash services/api/scripts/engine_e2e.sh [kn|hi|en] [all|tools|chat|unknown]
 set -euo pipefail
 
 LANG_ARG="${1:-kn}"
