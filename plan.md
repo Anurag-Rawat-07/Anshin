@@ -1,5 +1,8 @@
 # Anshin: Round 2 build plan (Saturday 12 December 2026)
 
+> **Finale (from 27 December 2026): start at [section 11](#11-finale-plan-from-27-december-2026).**
+> Sections 1, 4, 5, 7 and 8 describe Round 2. The decisions, roles and working rules still apply.
+
 CodeRed'26, Cassette Labs PS 01. Round 2 (online judging) is on 13–14 December 2026.
 Tonight the build must be live on AWS by about **23:00 IST**.
 
@@ -13,8 +16,8 @@ task, follow its file, and stop when its "Done when" list is true.
 1. **WhatsApp messages, both ways, on Meta's real Cloud API.** A booking confirmation reaches a
    real phone. A patient's WhatsApp message reaches the same journey and gets a reply.
 2. **WhatsApp voice calls reach the agent.** A patient calls the WhatsApp test number from their
-   phone and talks to Anshin, through a bridge we build ourselves (no LiveKit WhatsApp
-   Connector; it was not granted).
+   phone and talks to Anshin, through LiveKit's WhatsApp connector (changed on 27 December; see
+   N13. The Round 2 plan was a bridge of our own).
 3. **Speech on Sarvam.** Saaras speech-to-text and Bulbul text-to-speech replace local Whisper
    and SYSPIN. The local speech service and its models leave the stack.
 4. **The patient app (`/patient`) is a PWA.** Installable on Android and iPhone, with an offline
@@ -27,7 +30,8 @@ task, follow its file, and stop when its "Done when" list is true.
 
 - **Speech: Sarvam.** Gemini (OpenAI-compatible endpoint) stays the LLM. The output filter must
   still check every sentence before it is spoken, so no speech-to-speech model.
-- **WhatsApp calls: our own bridge** (`services/wa_call_bridge/`, aiortc WebRTC ↔ LiveKit room).
+- **WhatsApp calls: LiveKit's WhatsApp connector** (changed on 27 December, N13; it replaces the
+  planned bridge `services/wa_call_bridge/`, which was never built).
   The agent stays unchanged: to it, a WhatsApp caller is one more participant in a room.
 - **LiveKit Cloud** (free Build plan) replaces the self-hosted LiveKit container.
 - **PWA: the patient app only.**
@@ -48,9 +52,9 @@ Shared files change in one commit that the owners review.
 
 | Role | Name | Owns |
 |---|---|---|
-| **A** Voice and calls | Monalisha | `packages/anshin_core/anshin_core/speech/`, `services/agent/`, `services/wa_call_bridge/` (new), `services/safety/`, `data/eval_audio/`, `data/safety/` |
+| **A** Voice and calls | Monalisha | `packages/anshin_core/anshin_core/speech/`, `services/agent/`, `services/safety/`, `data/eval_audio/`, `data/safety/` |
 | **B** Platform and channels | Anurag | `services/api/` (routers, mocks, outbox, db, ws, scripts), `docker-compose*.yml`, `infra/`, `data/seed/`, `apps/web/` except the patient app and PWA files |
-| **C** Agent brain, tests and PWA | Jiten | `packages/anshin_core/` outside `speech/` (prompts, tools, journey, identity, safety logic, RAG, LLM, orchestrator, tests), `data/approved_docs/`, `evals/` (new), `apps/web/app/patient/`, `apps/web/components/patient/`, `apps/web/lib/patient.ts`, the PWA files (manifest, icons, service worker, offline page), `apps/web/app/try/` (new) |
+| **C** Agent brain, tests and PWA | Jiten | `packages/anshin_core/` outside `speech/` (prompts, tools, journey, identity, safety logic, RAG, LLM, orchestrator, tests), `data/approved_docs/`, `evals/` (with the call lab, `evals/call_lab/`), `apps/web/app/patient/`, `apps/web/components/patient/`, `apps/web/lib/patient.ts`, the PWA files (manifest, icons, service worker, offline page), `apps/web/app/try/` (new) |
 | **Shared** | all | `docs/CONTRACTS.md` + `anshin_core/models.py` + `apps/web/lib/types.ts` (change together), `anshin_core/config.py` and `.env.example` (each role adds only its own settings), `Makefile`, `docs/DECISIONS.md`, `README.md`, `CLAUDE.md`, `plan.md` (Status column only) |
 
 ## 4. Tasks
@@ -63,7 +67,7 @@ when you finish.
 | [S-01](tasks/S-01-accounts-and-keys.md) | All | Accounts and keys; agree the 5 WhatsApp test numbers | — | 15:30 | To do |
 | [A-01](tasks/A-01-sarvam-speech.md) | A | Sarvam STT + TTS behind the speech interfaces; Sarvam in `make stt-eval` (the tag and the removal of the local service were done on 12 Dec) | S-01 | 17:30 | In review |
 | [A-02](tasks/A-02-livekit-cloud.md) | A | LiveKit Cloud for the agent, token endpoint and web call page; drop the LiveKit container | S-01 | 18:30 | In review |
-| [A-03](tasks/A-03-whatsapp-call-bridge.md) | A | WhatsApp call bridge: connect webhook → pre_accept + accept → audio both ways via a LiveKit room → terminate | A-02, B-03, B-02 | 21:30 | To do |
+| [A-03](tasks/A-03-whatsapp-call-bridge.md) | A | WhatsApp calls through LiveKit's connector: connect webhook → `accept_whatsapp_call` → the agent in the room → disconnect (N13; the file still describes the old bridge) | A-02, B-03, B-02 | 21:30 | To do |
 | [A-04](tasks/A-04-test-calls.md) | A | 10 test calls on the AWS link (5 browser, 5 WhatsApp); results table | A-01, A-03, B-02 | 22:30 | To do |
 | [B-01](tasks/B-01-aws-server.md) | B | AWS: budget alert, security group, EC2 in Mumbai with Docker, Elastic IP, DuckDNS hostname, Caddy HTTPS | S-01 | 17:00 | To do |
 | [B-02](tasks/B-02-prod-compose-and-deploy.md) | B | `docker-compose.prod.yml` + `infra/deploy.sh` + `infra/AWS.md`; first deploy; health green | B-01 | 18:30 | To do |
@@ -146,6 +150,57 @@ its "Done when" list is true.
   the design alone.
 - Update the Status line in your task file and in `plan.md` when you start and when you finish.
 
+## 11. Finale plan (from 27 December 2026)
+
+The claim that judges can test: **no urgent caller is ever dropped, and 60 hard test calls back it
+up.** Work from the top. One task = one file in `tasks/` = one branch = one pull request. After each
+task the session stops and reports, and Jiten commits and merges.
+
+| Order | ID | Owner | Task | Needs | Status |
+|---|---|---|---|---|---|
+| 0 | [C-00](tasks/C-00-finale-setup.md) | C | Finale setup: scope, task files, tag `finale-start` | — | In review |
+| 1 | [C-04](tasks/C-04-silence-after-escalation.md) | C | No LLM replies after an escalation | C-00 | To do |
+| 2 | [B-06](tasks/B-06-patient-mock-and-unknown-callers.md) | B | FHIR `POST /Patient` mock; chats from unknown numbers | C-00 | To do |
+| 3 | [C-05](tasks/C-05-register-patient.md) | C | `register_patient` tool with a forced read-back | B-06 | To do |
+| 4 | [B-07](tasks/B-07-handoff-ladder.md) | B | Handoff ladder: nurse, backup, urgent callback | C-04 | To do |
+| 5 | [B-03](tasks/B-03-meta-app-and-webhook.md), [B-04](tasks/B-04-whatsapp-send.md), [B-05](tasks/B-05-whatsapp-receive.md) | B | WhatsApp webhook, send and receive on Meta's real API | Meta keys | To do |
+| 6 | [C-06](tasks/C-06-report-status-and-bill.md) | C | Report-status and bill-estimate tools | C-04 | To do |
+| 7 | [C-07](tasks/C-07-engine-speed.md) | C | Faster engine; Sarvam's LLM against Gemini | C-05 | To do |
+| 8 | [C-08](tasks/C-08-approved-documents.md) | C | Ten approved documents instead of three | — | To do |
+| 9 | [C-09](tasks/C-09-call-lab.md) | C | Call lab: 60 scenarios, 16 as noisy audio calls | C-04 to C-08, B-07 | To do |
+| 10 | [B-08](tasks/B-08-review-page.md) | B | Call and handoff review page | B-07 | To do |
+| 11 | [B-09](tasks/B-09-make-this-a-test.md) | B | "Make this a test" button | B-08, C-09 | To do |
+| 12 | [B-10](tasks/B-10-nurse-briefing.md) | B | Nurse briefing before the microphone opens | B-07 | To do |
+| 13 | [B-11](tasks/B-11-family-joins-the-call.md), [C-10](tasks/C-10-question-for-the-doctor.md) | B, C | The son joins the live call; questions for the doctor | B-04, B-07 | To do |
+| 14 | [C-11](tasks/C-11-message-fixes.md) | C | Messages that put the key fact first | B-04, B-07 | To do |
+| 15 | [B-12](tasks/B-12-phone-lines-page.md) | B | Phone lines page | B-07 | To do |
+| 16 | [C-03](tasks/C-03-try-page.md), [C-01](tasks/C-01-test-conversations.md), [C-02](tasks/C-02-patient-pwa.md) | C | Try page; test run on AWS; real-phone checks | B-04, server access | To do |
+| 17 | [C-12](tasks/C-12-evaluation-and-brief.md), then [S-02](tasks/S-02-final-check.md) | C, all | Evaluation report, diagram, brief; freeze and rehearse | C-09 | To do |
+
+**If late, cut in this order:** B-12, B-10, C-08 (what is left of it), C-11, C-10, B-09.
+**Never cut:** C-05, B-07, C-04, and the 60 scenarios in C-09.
+
+**Changes needed in the agent (`services/agent/`, Role A).** Who makes them is not decided yet. The
+tasks above are built so that they work without them, except where this list says so.
+
+1. Connect a WhatsApp call to the agent (A-03). Without it, only browser calls work.
+2. Say the "still trying the nurse" line every 10 seconds, when the api asks for it (B-07).
+3. Save each call's audio on two channels and send it to the api (B-08). Without it, no playback and
+   no voice clip for the doctor.
+4. Stop talking when a `family-` participant joins (B-11).
+5. Create one LLM client per call and pass it to `handle_turn` (C-07).
+
+**Finale demo:**
+
+1. A caller books in Kannada, then mentions chest pain. The nurse does not answer. The son joins
+   from his phone while the backup is rung. The backup hears the briefing and joins.
+2. An unknown caller registers and books. The confirmation arrives on WhatsApp.
+3. A returning patient reschedules in Hindi and asks how to prepare. The answer shows its document.
+4. The booking system is switched off in the middle of a call. Anshin opens a callback and does not
+   claim a booking.
+5. The call lab report: one noisy call, and one honest failure turned into a test.
+6. A judge calls and tries to break it.
+
 ---
 
 ## Notes from the planning run (12 Dec)
@@ -202,3 +257,10 @@ do about it.
   local speech service, its `speech_models` volume and env vars, the unused IndicBERT code
   and `vercel.json` are removed. Calls have no speech until A-01 lands. The Vercel project
   is still connected to the GitHub repo; its owner disconnects it in the Vercel dashboard.
+- **N13. WhatsApp calls use LiveKit's connector (27 December).** It replaces the bridge in section 2
+  and in A-03, and N3, N4 and N5 no longer describe our own code. The installed `livekit-api` 1.2.3
+  has `accept_whatsapp_call` and `disconnect_whatsapp_call`, so there is no new dependency. Still to
+  check, in this order: that our LiveKit project may use the connector (it is in beta, and some
+  projects were refused); that the caller hears **every** person in the room, not only the agent;
+  and how the keypad menu behaves on a WhatsApp call. If UDP 32768–60999 was opened on the server
+  for the bridge (B-01), it can be closed again.

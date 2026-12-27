@@ -61,6 +61,8 @@ git grep -n -E "AIza[0-9A-Za-z_-]{30}|EAA[A-Za-z0-9]{30}" || echo "no tokens"
 ```
 
 ## Notes
+- **Finale:** use the demo in `plan.md` section 11 instead of the six steps above, and the tag
+  `finale` instead of `round-2`.
 (Pass/fail per step, what step 1 used, video link location.)
 
 ## Hand-off
