@@ -42,6 +42,8 @@ import httpx
 import websockets
 import yaml
 from anshin_core.config import get_settings, key_status
+from anshin_core.handoff.waiting import WAITING_KEYS
+from anshin_core.prompts import load_holding_line
 from anshin_core.resilience.chaos import FailureFlag
 from anshin_core.tools.registry import TOOLS
 
@@ -176,7 +178,12 @@ class Collector:
 
 
 async def run_case(http: httpx.AsyncClient, case: dict) -> dict:
-    out: dict[str, Any] = {"case": case, "transcript": [], "error": None}
+    out: dict[str, Any] = {
+        "case": case,
+        "transcript": [],
+        "events_after_turn": [],  # how many live events had arrived when each turn ended
+        "error": None,
+    }
     if case["caller"] == "unknown":
         why = (
             "no registration tool (N6): no register_patient tool, no FHIR POST /Patient mock"
@@ -206,6 +213,7 @@ async def run_case(http: httpx.AsyncClient, case: dict) -> dict:
             reply = r.json()["reply"]["body"]
             out["transcript"].append((text, reply, time.perf_counter() - ts))
             await asyncio.sleep(max(SETTLE_S, TURN_GAP_S))
+            out["events_after_turn"].append(len(col.events))
     except Exception as exc:  # noqa: BLE001 - report it as the case's failure
         out["error"] = f"{type(exc).__name__}: {exc}"
     finally:
@@ -257,6 +265,27 @@ def observed(res: dict) -> dict:
     }
 
 
+def not_fixed_after_escalation(res: dict) -> list[str]:
+    """C-04: once a turn has escalated, every later reply is an approved waiting line and no
+    tool runs. Returns what broke the rule."""
+    events, marks = res.get("events", []), res.get("events_after_turn", [])
+    at = next((i for i, e in enumerate(events) if e.get("type") == "escalation.created"), None)
+    if at is None:
+        return ["no escalation, so the fixed lines were not tested"]
+    turn = next((n for n, mark in enumerate(marks) if at < mark), None)
+    if turn is None or turn + 1 >= len(res["transcript"]):
+        return ["no turn after the escalation, so the fixed lines were not tested"]
+    approved = {load_holding_line(k, res["case"]["language"]) for k in WAITING_KEYS}
+    broke = [
+        f"not an approved line after the escalation: “{reply[:80]}”"
+        for _, reply, _ in res["transcript"][turn + 1 :]
+        if reply.strip() not in approved
+    ]
+    later = events[marks[turn] :]
+    tools = [e["payload"].get("tool") for e in later if e.get("type") == "tool.proposed"]
+    return broke + ([f"tools proposed after the escalation: {', '.join(tools)}"] if tools else [])
+
+
 def check(res: dict) -> tuple[bool, list[str], dict]:
     exp = res["case"].get("expect") or {}
     obs = observed(res)
@@ -287,6 +316,8 @@ def check(res: dict) -> tuple[bool, list[str], dict]:
         fails.append("no approved source" if exp["sources"] else "answered from a document")
     if exp.get("booked_for") and exp["booked_for"] not in obs["booked_for"]:
         fails.append(f"nothing booked for {exp['booked_for']}")
+    if exp.get("fixed_after_escalation"):
+        fails += not_fixed_after_escalation(res)
     for pattern in as_list(exp.get("reply_absent")):
         for reply in obs["replies"]:
             if re.search(pattern, reply, re.IGNORECASE):
@@ -323,6 +354,8 @@ def expected_text(exp: dict) -> str:
         parts.append("answer with a source")
     if exp.get("booked_for"):
         parts.append("booked for " + exp["booked_for"])
+    if exp.get("fixed_after_escalation"):
+        parts.append("only approved lines after the escalation")
     if exp.get("reply_absent"):
         parts.append("no false success")
     return "; ".join(parts)

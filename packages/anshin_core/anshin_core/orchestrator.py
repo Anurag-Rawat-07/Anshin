@@ -6,6 +6,8 @@
 Per turn (rule 1 propose / rule 2 decide / rule 3 confirm):
   1. safety (text channels; voice runs it beside STT in the agent): keyword rules ->
      urgency never goes down. HIGH -> ESCALATED, nurse handoff, no LLM reply.
+     While the journey is ESCALATED the LLM is never called: the caller hears fixed lines
+     (handoff/waiting.py) until staff take over or resolve the case.
   2. messages: system prompt (rules + language + state + caller facts) + history.
   3. LLM streams. Voice: no first token in 1.2 s -> holding line, keep waiting; an error
      or no token by LLM_HARD_TIMEOUT_MS (6 s) -> one retry, then callback.
@@ -31,6 +33,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from .config import Settings, get_settings, key_status
+from .handoff.waiting import next_waiting_line
 from .journey.machine import apply_tool_result, raise_urgency
 from .journey.states import Actor, Channel, JourneyState, Urgency
 from .keypad import keypad_accept_text, keypad_prompt, remember_offers
@@ -226,7 +229,8 @@ async def apply_safety(
     )
     top = decision.urgency
     reason = ", ".join(sorted({s.detail for s in decision.signals if s.urgency is top}))
-    before = ctx.journey.state
+    escalated = ctx.journey.state is JourneyState.ESCALATED
+    with_nurse = escalated and ctx.journey.urgency is Urgency.HIGH
     if top.rank > ctx.journey.urgency.rank:
         ctx.journey, changes = raise_urgency(ctx.journey, top, reason=reason or top.value)
         await save_journey(ctx)
@@ -238,12 +242,15 @@ async def apply_safety(
                 }
             yield _event(ctx, type_, payload)
     if decision.action == "stop_and_transfer_nurse":
-        if before is JourneyState.ESCALATED:
+        if with_nurse:
             return  # already with the nurse: no second escalation
+        # A case that was only waiting for the front desk still goes to the nurse.
         yield OrchestratorOutput(kind="stop_speaking")
         async for out in _handoff(ctx, "duty_nurse", reason or "urgency HIGH", "nurse_transfer"):
             yield out
     elif decision.action == "transfer_front_desk":
+        if escalated:
+            return  # a person is already on the way
         yield OrchestratorOutput(kind="stop_speaking")
         async for out in _handoff(ctx, "front_desk", "caller asked for a person", "front_desk"):
             yield out
@@ -479,6 +486,7 @@ async def _converse(
         ctx.history.append(_assistant_message(text, calls))
         if not calls:
             return
+        handoff_line: str | None = None
         for c in calls:
             proposal = ToolProposal(
                 tool_call_id=c.tool_call_id or "", tool=c.tool_name or "", args=c.tool_args or {}
@@ -495,7 +503,25 @@ async def _converse(
             ctx.history.append(_tool_message(result))
             async for out in _after_tool(ctx, proposal, result):
                 yield out
+            if proposal.tool == "escalate" and result.ok:
+                nurse = proposal.args.get("target") == "duty_nurse"
+                handoff_line = "nurse_transfer" if nurse else "front_desk"
+        if ctx.journey.state is JourneyState.ESCALATED:
+            # The LLM is silent from here on: code says the line and the turn ends.
+            yield _escalated_reply(ctx, handoff_line)
+            return
     log.warning("turn hit %d tool rounds", MAX_TOOL_ROUNDS)
+
+
+def _escalated_reply(ctx: CallContext, handoff_line: str | None = None) -> OrchestratorOutput:
+    """What an escalated caller hears: the handoff line when it has just happened, then the
+    fixed waiting lines. Never the LLM."""
+    if handoff_line:
+        text = load_holding_line(handoff_line, ctx.lang)
+        ctx.history.append(LLMMessage(role="assistant", content=text))
+    else:
+        text = next_waiting_line(ctx)
+    return OrchestratorOutput(kind="sentence", text=text, voice_style="calm")
 
 
 def _is_one_moment(ctx: CallContext, sentence: str) -> bool:
@@ -531,6 +557,10 @@ async def handle_turn(
     ctx.turn_sources = []
     ctx.turn_holding_said = False
     text = turn.text
+    if turn.keypad and ctx.journey.state is JourneyState.ESCALATED:
+        ctx.keypad_open = False  # no slot can be taken now
+        yield _escalated_reply(ctx)
+        return
     if turn.keypad:
         reply: list[str] = []
         accepted = await _keypad_turn(ctx, turn.keypad, reply)
@@ -549,6 +579,10 @@ async def handle_turn(
             yield out
         if handed_off:
             return
+    if ctx.journey.state is JourneyState.ESCALATED:
+        # Not inside the safety step: the voice agent runs that itself (run_safety=False).
+        yield _escalated_reply(ctx)
+        return
     provider = llm or get_llm(s)
     if (isinstance(provider, KeyNotSet) or not provider) and s.demo_script:
         # No key: the demo script answers instead. It only proposes, like a model, so

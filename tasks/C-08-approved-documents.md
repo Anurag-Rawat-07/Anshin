@@ -23,7 +23,10 @@ None. A Kannada and a Hindi speaker read the texts.
 2. No medicine names, no doses, no medical advice. Mark each one as demo content.
 3. **Test 05 asks about car parking as its "not in the documents" question.** Leave parking out of
    the directions document, or give test 05 another question.
-4. Check the search: two questions per document in each language find the right document, and five
+4. **Fix test 05, which passes only sometimes** (27 December: it failed 2 of 4 runs). When a
+   document is returned that does not answer the question, the LLM says "someone will call you" but
+   no ticket is opened. Code must open the ticket whenever a callback is promised.
+5. Check the search: two questions per document in each language find the right document, and five
    questions outside the documents find nothing at `RAG_MIN_SCORE` 0.80.
 
 ## Done when
@@ -39,7 +42,8 @@ make eval-conversations CASES="04 05"
 ```
 
 ## Notes
-(Search scores, who read the texts.)
+- Search scores for five wordings of the parking question: 0.76 to 0.79, against the cut-off of 0.80.
+  A real question ("OPD timings?") scores 0.91. More documents will make close calls more common.
 
 ## Hand-off
 C-09 uses these documents in its "rescheduling and prep" scenarios.

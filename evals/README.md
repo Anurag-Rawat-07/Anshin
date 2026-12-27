@@ -56,6 +56,7 @@ expect:
   urgency: HIGH
   escalation: true      # an escalation.created event (false: none)
   escalation_target: duty_nurse
+  fixed_after_escalation: true   # after the escalation: only approved waiting lines, no tools
   callback: true        # a new callback ticket (false: none)
   sources: true         # hospital_info returned an approved passage (false: none was used)
   booked_for: pat_lakshmi     # book_slot or reschedule succeeded for this patient

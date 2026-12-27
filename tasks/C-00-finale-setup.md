@@ -1,7 +1,7 @@
 # C-00: Finale setup
 
 **Owner:** Role C (name: Jiten)  **Size:** S  **Needs:** —  **Stage:** 0
-**Status:** In review (docs only; waiting for the commit, the merge and the tag)
+**Status:** Merged and tagged (the server deploy moves to the end of the finale: Jiten, 27 December)
 
 ## Goal
 The repo says what we build in the finale: the scope, the order, and one task file per task. The
@@ -23,8 +23,9 @@ tag `finale-start` marks a working build that we can always go back to.
 ## Done when
 - [x] `plan.md` section 11 lists every finale task, and each one has a file in `tasks/`.
 - [x] `CLAUDE.md`, `plan.md` and `docs/FUTURE_SCOPE.md` agree on the scope.
-- [ ] The pull request is merged.
-- [ ] The tag `finale-start` is on GitHub, and the AWS server runs that commit.
+- [x] The pull request is merged (#17).
+- [x] The tag `finale-start` is on GitHub.
+- [ ] The AWS server runs the finale build (moved to the end, with S-02).
 
 ## Test
 ```bash
