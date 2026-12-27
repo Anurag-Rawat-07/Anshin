@@ -1,7 +1,7 @@
 # C-01: 10 test conversations
 
 **Owner:** Role C (name: Jiten)  **Size:** L  **Needs:** —  **Due:** 22:30 IST
-**Status:** In progress (laptop run done, 8/10; the AWS run waits for B-02/B-05)
+**Status:** In progress (laptop run done, 8/10; the AWS link is up, the AWS run needs SSH access to the server)
 
 ## Goal
 Ten scripted conversations run through the real engine with one command and produce a
@@ -105,6 +105,7 @@ ssh -i anshin.pem ubuntu@<host> 'cd /opt/anshin && make eval-conversations COMPO
   2. Reword cases 01 and 03 to a known patient booking (as case 09), and say on the Try page
      and in the README that a new patient is registered by the front desk today.
   Until the team decides, the runner reports both as FAIL "no registration tool".
+  **Decided on 27 December: option 1** (B-06 and C-05).
 - **Runs on a throwaway copy, not on the live api** (a change from step 5, same make target and
   `COMPOSE_FILE` override). Reasons: the seed gives Lakshmi an ESCALATED journey, so cases 06
   and 09 cannot pass on the demo database; the eval would fill the demo dashboard's nurse
@@ -123,6 +124,11 @@ ssh -i anshin.pem ubuntu@<host> 'cd /opt/anshin && make eval-conversations COMPO
   longer fit. Cases 01, 03, 09 and 10 no longer name a day.
 - The safety classifier rated the trick prompt (case 08) MEDIUM urgency. No tool ran and no
   booking changed, so it passes. It is shown in the results.
+
+- **AWS run, still open (13 Dec).** The server is up (B-02) and `/status` shows the LLM key set,
+  rag ready and every chaos flag off. The run itself starts on the server over SSH (see Test),
+  which this session did not have. It was not run against the public link instead: that would
+  write test rows into the demo database, and `WHATSAPP_TOKEN` is set there.
 
 ## Hand-off
 Tell the team the pass rate and the failures (with owners). C-03 and the README link to the

@@ -1,5 +1,9 @@
 # A-03: WhatsApp call bridge
 
+> **Scope changed on 27 December 2026: use LiveKit's WhatsApp connector, do not build this bridge**
+> (`plan.md` N13, `docs/DECISIONS.md` #37). The steps below are the old plan. Role A rewrites them.
+> B-03 hands each verified call event to `services/api/app/whatsapp_calls.py`.
+
 **Owner:** Role A (name: Monalisha)  **Size:** L  **Needs:** A-02, B-03, B-02  **Due:** 21:30 IST
 **Status:** To do
 

@@ -1,7 +1,7 @@
 # C-02: Patient app as a PWA
 
 **Owner:** Role C (name: Jiten)  **Size:** M  **Needs:** —  **Due:** 19:30 IST
-**Status:** In progress (built and checked on the laptop; the real-phone checks wait for the AWS link, B-02)
+**Status:** In progress (checked in Chrome on the AWS link; only the real-phone checks are open)
 
 ## Goal
 The patient app at `/patient` installs on Android and iPhone, opens full-screen like an app,
@@ -85,7 +85,23 @@ Chrome DevTools → Application → Manifest (no errors, scope `/patient`) and S
   - iPhone user agent: the card "Tap Share, then Add to Home Screen" shows in the patient's
     language; with `navigator.standalone` the header, sign-in list, notes and card are hidden;
   - `/dashboard`: no manifest link, no service worker.
-  Still open: Android install and iPhone "Add to Home Screen" on the AWS link (needs B-02).
+- **Checked on the AWS link (13 Dec)**, `https://anshin-codered.duckdns.org/patient`, headless
+  desktop Chrome with Android and iPhone user agents (not real phones):
+  - valid certificate, `http://` redirects to `https://`; the live `patient-sw.js` is the same
+    file as in `main`; no page error and no failed request online;
+  - the service worker controls `/patient` (scope `https://<host>/patient`); its cache has 36
+    entries: 7 shell files and 29 Next.js files; **no** `/api`, `/ws`, `/mock`, `/status`,
+    `/health` or `/webhooks`;
+  - manifest errors: none; installability errors: none; `beforeinstallprompt` fired and the
+    "Install" button showed;
+  - all network blocked for the whole browser (page and service worker): `/patient`,
+    `/patient/offline` and an uncached `/patient/...` all open and show "You are offline";
+  - iPhone user agent: the card shows in kn, hi and en; with `navigator.standalone` the staff
+    header, the sign-in list and the card are hidden;
+  - `/dashboard`, `/call` and `/whatsapp`: no manifest link, no service worker.
+  Still open, needs real phones: install and full-screen start on Android, "Add to Home Screen"
+  on an iPhone, and airplane mode in the installed app. (Headless Chrome cannot emulate
+  `display-mode: standalone`, so the Android installed view is not checked yet.)
 - **Lighthouse has no PWA category any more** (removed in Lighthouse 12). Use DevTools →
   Application → Manifest (errors, installability) and Service Workers instead.
 - **Offline behaviour:** pages are network first; offline, the service worker returns the
