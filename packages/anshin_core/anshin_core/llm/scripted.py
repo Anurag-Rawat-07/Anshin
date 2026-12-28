@@ -29,7 +29,7 @@ import yaml
 
 from ..journey.states import Channel, JourneyState
 from ..prompts import DIR
-from ..visit_reason import REASONS, has_word
+from ..visit_reason import CHECK_UP, GENERAL_MEDICINE, REASONS, has_word
 from .base import LLMChunk, LLMMessage, ToolSpec
 
 if TYPE_CHECKING:
@@ -76,6 +76,7 @@ DEPARTMENTS: list[tuple[str, list[str]]] = [
     ("Iyer", ["iyer", "ಅಯ್ಯರ್", "अय्यर"]),
     ("Shetty", ["shetty", "ಶೆಟ್ಟಿ", "शेट्टी"]),
     *REASONS,
+    (GENERAL_MEDICINE, CHECK_UP),
 ]
 PARTS = [
     ("morning", ["morning", "ಬೆಳಿಗ್ಗೆ", "ಬೆಳಗ್ಗೆ", "सुबह"]),

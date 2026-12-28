@@ -7,7 +7,7 @@ from typing import Any
 from ..journey.states import JourneyState, Urgency
 from ..llm.base import ToolSpec
 from ..safety.keywords import KeywordRules
-from ..visit_reason import GENERAL_MEDICINE, department_for
+from ..visit_reason import GENERAL_MEDICINE, department_for, only_a_check_up
 from . import fhir
 from .common import IST, ToolError, now_ist, parse_day, spoken_label
 from .context import CallContext
@@ -69,15 +69,17 @@ def _refuse_if_urgent(reason: str) -> None:
         )
 
 
-def _department(pracs: list[dict[str, Any]], reason: str, asked: str | None) -> str:
-    """Code picks the department: from the reason, else the one the caller named, else
-    General Medicine."""
+def _department(
+    pracs: list[dict[str, Any]], reason: str, asked: str | None, before: str | None
+) -> str:
+    """Code picks the department: from the reason, else the one the caller named, else (for "a
+    routine check-up") the one of the last search, else General Medicine."""
     here = {p["department"] for p in pracs}
     if (dept := department_for(reason)) in here:
         return dept
     if asked and any(_matches(asked, p) for p in pracs):
         return asked
-    return GENERAL_MEDICINE
+    return before if before and only_a_check_up(reason) else GENERAL_MEDICINE
 
 
 async def _doctor_of_the_visit(ctx: CallContext) -> str | None:
@@ -107,7 +109,7 @@ async def handler(
         chosen = [p for p in pracs if p["id"] == practitioner_id]
     else:
         if reason:
-            department = _department(pracs, reason, department)
+            department = _department(pracs, reason, department, ctx.visit_department)
         department = department or ctx.visit_department
         if not department:
             raise ToolError("Ask the caller what the visit is for, and pass it as reason.")

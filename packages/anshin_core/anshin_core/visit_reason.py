@@ -36,11 +36,13 @@ REASONS: list[tuple[str, list[str]]] = [
     ),
     (
         GENERAL_MEDICINE,
-        ["bp", "blood pressure", "fever", "cough*", "cold", "general*", "check-up", "checkup"]
-        + ["check up", "ಬಿಪಿ", "ಜ್ವರ", "ಕೆಮ್ಮು", "ಶೀತ", "ಚೆಕಪ್", "ಜನರಲ್"]
-        + ["बीपी", "बुखार", "खांसी", "जुकाम", "जनरल", "चेकअप"],
+        ["bp", "blood pressure", "fever", "cough*", "cold", "general*"]
+        + ["ಬಿಪಿ", "ಜ್ವರ", "ಕೆಮ್ಮು", "ಶೀತ", "ಜನರಲ್", "बीपी", "बुखार", "खांसी", "जुकाम", "जनरल"],
     ),
 ]
+#: these say nothing about the department: "a routine check-up" with the heart doctor
+CHECK_UP = ["check", "check-up*", "checkup*", "routine", "regular", "follow-up", "follow up"]
+CHECK_UP += ["ಚೆಕಪ್", "चेकअप"]
 
 
 def has_word(text: str, words: Iterable[str]) -> bool:
@@ -56,7 +58,16 @@ def has_word(text: str, words: Iterable[str]) -> bool:
     return False
 
 
+def _plain(reason: str | None) -> str:
+    return re.sub(r"\s+", " ", (reason or "").lower()).strip()
+
+
 def department_for(reason: str | None) -> str | None:
     """The department for a reason, or ``None`` if the list does not know it."""
-    text = re.sub(r"\s+", " ", (reason or "").lower()).strip()
+    text = _plain(reason)
     return next((dept for dept, words in REASONS if has_word(text, words)), None)
+
+
+def only_a_check_up(reason: str | None) -> bool:
+    """A reason that fits every department."""
+    return department_for(reason) is None and has_word(_plain(reason), CHECK_UP)

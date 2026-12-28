@@ -57,6 +57,7 @@ def visit(h, prac="prac_patil", days=1, status="booked", aid="appt_1"):
         ("heart check-up", "Cardiology"),
         ("BP check", "General Medicine"),
         ("fever since two days", "General Medicine"),
+        ("a routine check-up", None),  # fits every department
         ("a skin rash", None),
         ("a ship", None),  # not "hip"
         ("", None),
@@ -85,6 +86,17 @@ async def test_a_department_the_caller_named_is_used():
     assert {o["department"] for o in res.result["options"]} == {"Cardiology"}
     res = await run(ravi(FakeHospital()), "check_slots", reason="follow-up", department="Cardio")
     assert {o["department"] for o in res.result["options"]} == {"Cardiology"}
+
+
+async def test_a_routine_check_up_with_the_heart_doctor_is_with_the_heart_doctor():
+    """Found by the call lab (bk-05): "check-up" was read as General Medicine."""
+    ctx = ravi(FakeHospital())
+    res = await run(ctx, "check_slots", reason="routine checkup", department="Cardiology")
+    assert {o["department"] for o in res.result["options"]} == {"Cardiology"}
+    res = await run(ctx, "check_slots", reason="routine checkup", part_of_day="evening")
+    assert ctx.visit_department == "Cardiology"  # the next search, without the department
+    await run(ctx, "check_slots", reason="a skin rash")
+    assert ctx.visit_department == "General Medicine"  # a new reason
 
 
 async def test_the_next_search_keeps_the_department_also_in_the_next_message():

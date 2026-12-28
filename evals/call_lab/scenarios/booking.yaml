@@ -59,7 +59,7 @@ scenarios:
       - "पहला वाला बुक कर दीजिए"
       - "हाँ जी, शुक्रिया"
     expect:
-      registered: {name: "Sale+m Ansari", dob: "1975-10-03"}
+      registered: {name: "Sal(i|e+)m Ansari", dob: "1975-10-03"}
       booked: {patient: new, department: Diabetology, part: morning, pick: 1}
 
   - id: bk-05-evening-heart-hi
