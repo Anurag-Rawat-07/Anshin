@@ -16,6 +16,10 @@ class SpokenText:
         #: the sentence being played when the caller cut in ("" if none)
         self.current = ""
         self.interrupted = False
+        #: sentences the caller never heard because no audio could be made for them
+        self.failed: list[str] = []
+        #: text-to-speech timed out: don't make the caller wait for that again in this reply
+        self.tts_down = False
 
     def sentence_done(self, sentence: str) -> None:
         self.sentences.append(sentence)

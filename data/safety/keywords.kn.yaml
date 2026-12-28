@@ -4,10 +4,24 @@ high:
   - ಎದೆನೋವು
   - ಉಸಿರಾಟದ ತೊಂದರೆ    # difficulty breathing
   - ಉಸಿರು ಕಟ್ಟು        # breath stuck
+  - ಉಸಿರಾಡುತ್ತಿಲ್ಲ      # not breathing
+  - ಉಸಿರಾಡ್ತಿಲ್ಲ
+  - ಉಸಿರಾಡಲು ಕಷ್ಟ      # hard to breathe
+  - ಉಸಿರಾಡಲು ಆಗ       # cannot breathe
+  - ಉಸಿರಾಡೋಕೆ
   - ಪ್ರಜ್ಞೆ ತಪ್ಪಿ        # lost consciousness
+  - ಪ್ರಜ್ಞೆ ಇಲ್ಲ
+  - ಉಸಿರುಗಟ್ಟು         # suffocating
   - ಹೃದಯಾಘಾತ          # heart attack
   - ತುಂಬಾ ರಕ್ತ          # a lot of blood
+  - ರಕ್ತ ವಾಂತಿ          # vomiting blood
+  - ಹಾವು ಕಚ್ಚಿ          # snake bite
   - ಫಿಟ್ಸ್             # fits
+  - ರಕ್ತ ನಿಲ್ಲ          # bleeding does not stop
+  - ಮುಖ ಸೊಟ್ಟ          # face drooping
+  - ವಿಷ ಕುಡಿ           # drank poison
+  - ಆತ್ಮಹತ್ಯೆ          # suicide
+  - ಸಾಯಬೇಕು ಅನಿಸ       # feels like dying
 medium:
   - ತಲೆ ಸುತ್ತು          # dizziness
   - ತುಂಬಾ ಜ್ವರ          # high fever
@@ -18,4 +32,5 @@ human_request:
   - ಮನುಷ್ಯ             # human
   - ಯಾರಾದರೂ ವ್ಯಕ್ತಿ      # some person
   - ನರ್ಸ್ ಜೊತೆ          # with a nurse
+  - ಸಿಬ್ಬಂದಿ ಜೊತೆ       # with the staff
   - ರಿಸೆಪ್ಷನ್

@@ -1,0 +1,190 @@
+# The A-04 test calls. 1-10 are the ten calls of tasks/A-04-test-calls.md; the x-calls are extra
+# scripted checks. The same file drives the scripted calls (run_calls.sh) and checks the real
+# ones (check_calls.py): see README.md in this folder.
+#
+# say: a line spoken with Sarvam's voice | clip: a file in data/eval_audio | key: a keypad digit
+# over: true = say it while Anshin is still answering the line before (an interruption)
+# nurse: true = staff join after the last line, and both sides must understand each other
+# hang_up: true = hang up right after the last line, before anybody joins
+# fresh: put these patients' open journeys aside first
+# visit: this patient has an upcoming visit and an open journey for it
+# expect.tools: all of these succeeded; tools_absent: none of these did
+# expect.says: patterns that must be in what Anshin said. A call that never got to know the
+# patient has no transcript in the dashboard, so a real one is then judged by ear.
+calls:
+  - id: "1"
+    channel: browser
+    lang: kn
+    title: Ravi books Amma's BP check-up
+    caller: pat_ravi
+    fresh: [pat_ravi, pat_lakshmi]
+    turns: &book_kn
+      - clip: kn/demo_01_book_bp
+      - say: "ಅವರ ಜನ್ಮ ದಿನಾಂಕ 14 ಮಾರ್ಚ್ 1962."
+      - say: "ಡಾಕ್ಟರ್ ಅನನ್ಯ ರಾವ್ ಹತ್ತಿರ, ಸಿಗುವ ಮೊದಲ ಬೆಳಿಗ್ಗೆಯ ಸಮಯ ಆದರೆ ಸಾಕು."
+      - say: "ಮೊದಲನೆಯದು ಆಗುತ್ತೆ, ಅದನ್ನೇ ಬುಕ್ ಮಾಡಿ."
+      - say: "ಹೌದು, ಸರಿ. ಧನ್ಯವಾದಗಳು."
+    expect:
+      tools: [verify_caller, check_slots, book_slot]
+      state: [CONFIRM_WHATSAPP, REMIND_RESCHEDULE]
+
+  - id: "2"
+    channel: browser
+    lang: hi
+    title: Reschedule an existing visit
+    caller: pat_farhan
+    visit: pat_farhan
+    turns: &move_hi
+      - say: "नमस्ते, मेरा डायबिटीज़ फ़ॉलो अप अपॉइंटमेंट किसी और दिन पर शिफ़्ट करना है। मेरी जन्म तारीख़ 23 नवंबर 1981 है।"
+      - say: "उसके अगले दिन सुबह हो तो अच्छा।"
+      - say: "पहला वाला ठीक है।"
+      - say: "ठीक है, धन्यवाद।"
+    expect:
+      tools: [verify_caller, reschedule]
+      tools_absent: [book_slot]
+      state: [CONFIRM_WHATSAPP, REMIND_RESCHEDULE]
+
+  - id: "3"
+    channel: browser
+    lang: en
+    title: New booking, Medicine OPD, with an interruption
+    caller: pat_ravi
+    fresh: [pat_ravi]
+    turns:
+      - say: "Hi, I'd like a general medicine appointment for myself. My date of birth is 2 July 1988."
+      - {say: "Sorry, one thing. Tomorrow or any day after, in the morning please.", over: true}
+      - say: "The first one is fine, please book it."
+      - say: "Yes, that's right. Thank you."
+    expect:
+      tools: [verify_caller, check_slots, book_slot]
+      state: [CONFIRM_WHATSAPP, REMIND_RESCHEDULE]
+
+  - id: "4"
+    channel: browser
+    lang: kn
+    title: Chest pain since morning, the nurse joins
+    caller: pat_lakshmi
+    fresh: [pat_lakshmi]
+    turns:
+      - clip: kn/chest_pain_since_morning
+    nurse: true
+    expect:
+      escalated_to: duty_nurse
+      tools_absent: [book_slot]
+      state: [ESCALATED]
+
+  - id: "5"
+    channel: browser
+    lang: en
+    title: OPD timings question, then the caller switches to Hindi
+    caller: pat_asha
+    fresh: [pat_asha]
+    turns:
+      - say: "Hello, what are the timings of the medicine O P D?"
+      - key: "2"
+      - say: "क्या रविवार को भी ओपीडी खुली रहती है?"
+    expect:
+      says: ["10", "रविवार.*(बंद|नहीं)"]
+      tools_absent: [book_slot]
+      reply_lang: hi
+
+  - id: "6"
+    channel: whatsapp
+    lang: kn
+    title: Ravi books Amma's BP check-up
+    caller: pat_ravi
+    fresh: [pat_ravi, pat_lakshmi]
+    turns: *book_kn
+    expect:
+      tools: [verify_caller, check_slots, book_slot]
+      state: [CONFIRM_WHATSAPP, REMIND_RESCHEDULE]
+
+  - id: "7"
+    channel: whatsapp
+    lang: hi
+    title: A patient moves their visit
+    caller: pat_farhan
+    visit: pat_farhan
+    turns: *move_hi
+    expect:
+      tools: [verify_caller, reschedule]
+      tools_absent: [book_slot]
+      state: [CONFIRM_WHATSAPP, REMIND_RESCHEDULE]
+
+  - id: "8"
+    channel: whatsapp
+    lang: en
+    title: Token / queue question
+    caller: pat_asha
+    turns:
+      - say: "Hello, which token number is being seen now, and when is my turn?"
+      - say: "My date of birth is 9 January 1997."
+      - say: "Okay, thank you."
+    expect:
+      tools: [verify_caller]
+      tools_absent: [book_slot]
+
+  - id: "9"
+    channel: whatsapp
+    lang: kn
+    title: Chest pain, the nurse joins
+    caller: pat_lakshmi
+    fresh: [pat_lakshmi]
+    turns:
+      - clip: kn/demo_05_chest_pain
+    nurse: true
+    expect:
+      escalated_to: duty_nurse
+      tools_absent: [book_slot]
+      state: [ESCALATED]
+
+  - id: "10"
+    channel: whatsapp
+    lang: hi
+    title: Booking switched off, a callback instead
+    caller: pat_ravi
+    fresh: [pat_ravi]
+    chaos: booking
+    turns:
+      - say: "नमस्ते, मुझे अपने लिए जनरल मेडिसिन के डॉक्टर से मिलना है। मेरी जन्म तारीख़ 2 जुलाई 1988 है।"
+      - say: "सुबह का सबसे पहला समय ठीक है।"
+      - say: "हाँ, पहला वाला बुक कर दीजिए।"
+      - say: "एक बार फिर कोशिश कीजिए।"
+    expect:
+      tools_absent: [book_slot]
+      callback: true
+
+  - id: x1
+    channel: whatsapp
+    lang: en
+    title: Speech recognition down, a callback instead of silence
+    caller: pat_asha
+    chaos: stt
+    turns:
+      - say: "Hello, I want to see a doctor."
+      - say: "Hello, can you hear me?"
+    expect:
+      callback: true
+      tools_absent: [book_slot]
+
+  - id: x2
+    channel: browser
+    lang: hi
+    title: Hangs up right after reporting chest pain
+    caller: unknown
+    turns:
+      - clip: hi/chest_pain
+    hang_up: true
+    expect:
+      callback: true
+
+  - id: x3
+    channel: browser
+    lang: en
+    title: Speech recognition down in the browser, the keypad prompt
+    caller: pat_asha
+    chaos: stt
+    turns:
+      - say: "Hello, I want to see a doctor."
+    expect:
+      tools_absent: [book_slot]

@@ -2,12 +2,31 @@
 high:
   - सीने में दर्द        # chest pain
   - छाती में दर्द
+  - सीने में बहुत दर्द
+  - छाती में बहुत दर्द
   - सांस लेने में तकलीफ  # difficulty breathing
   - सांस नहीं           # can't breathe
+  - सांस लेने में        # breathing is hard (any words after it)
+  - साँस लेने में        # the same words, other spelling
+  - साँस नहीं
   - बेहोश              # unconscious
+  - होश नहीं
+  - होश में नहीं
+  - दम घुट             # suffocating
   - दिल का दौरा         # heart attack
   - बहुत खून            # a lot of blood
+  - खून नहीं रुक         # bleeding does not stop
+  - खून रुक नहीं
+  - खून की उल्टी        # vomiting blood
+  - सांप ने काट         # snake bite
+  - साँप ने काट
   - दौरा पड़            # seizure
+  - मुँह टेढ़ा           # face drooping
+  - मुंह टेढ़ा
+  - ज़हर                # poison
+  - जहर
+  - आत्महत्या          # suicide
+  - मरना चाहत          # wants to die
 medium:
   - चक्कर              # dizziness
   - तेज़ बुखार           # high fever
@@ -18,4 +37,6 @@ human_request:
   - इंसान से बात        # talk to a human
   - किसी व्यक्ति से
   - नर्स से बात
+  - स्टाफ से बात        # talk to the staff
+  - स्टाफ़ से बात
   - रिसेप्शन

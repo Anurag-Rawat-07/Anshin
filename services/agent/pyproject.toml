@@ -9,7 +9,7 @@ description = "LiveKit Agents worker: VAD -> local Whisper STT -> safety -> orch
 requires-python = ">=3.11"
 # anshin_core is installed separately from packages/anshin_core (see Dockerfile).
 dependencies = [
-  "livekit-agents>=1.2,<2",
+  "livekit-agents>=1.9,<2",  # 1.9: waits for WhatsApp connector callers too
   "livekit-plugins-silero>=1.2,<2",  # LiveKit VAD (end of turn, barge-in)
   "numpy>=1.26",
   "livekit-api>=1.0,<2",
@@ -18,3 +18,8 @@ dependencies = [
 
 [tool.setuptools]
 packages = ["agent"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

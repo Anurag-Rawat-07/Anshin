@@ -18,6 +18,7 @@ Env:
              off at the end
   BARGE_IN_S if set: speak the next clip this many seconds after the agent starts
              replying, to test barge-in (BARGE_IN_LAST: only over the last reply)
+  REPEAT     play the clips this many times (latency: at least 30 turns in total)
   STAFF_JOIN if set: a nurse joins through the escalation's /join afterwards
 """
 
@@ -62,6 +63,23 @@ async def pcm(clip: str) -> np.ndarray:
         finally:
             await tts.aclose()
     return _wav((DATA / f"{clip}.wav").read_bytes())
+
+
+def _loud(a: np.ndarray) -> bool:
+    """Speech energy, not silence."""
+    return bool(a.size) and float(np.abs(a.astype(np.int32)).mean()) > 200
+
+
+def summary(waits: list[float], silent: int) -> str:
+    """What the caller waited, in ms, measured at the caller's end of the call."""
+    if not waits:
+        return f"latency: no reply was heard in {silent} turns"
+    ms = np.array(waits) * 1000
+    p50, p95 = np.percentile(ms, 50), np.percentile(ms, 95)
+    return (
+        f"latency from the caller's last word to the first audible reply, {len(ms)} turns: "
+        f"p50 {p50:.0f} ms, p95 {p95:.0f} ms, max {ms.max():.0f} ms; no reply: {silent}"
+    )
 
 
 def label(clip: str) -> str:
@@ -122,7 +140,7 @@ class Caller:
     async def _listen(self, track) -> None:
         async for ev in rtc.AudioStream(track, sample_rate=SR, num_channels=1):
             a = np.frombuffer(bytes(ev.frame.data), dtype=np.int16)
-            if a.size and np.abs(a).mean() > 200:  # speech energy, not silence
+            if _loud(a):
                 now = time.monotonic()
                 self.agent_audio_s += a.size / SR
                 self.agent_last_voice = now
@@ -138,6 +156,12 @@ class Caller:
         for i in range(0, len(samples) - FRAME + 1, FRAME):
             chunk = samples[i : i + FRAME]
             await self.source.capture_frame(rtc.AudioFrame(chunk.tobytes(), SR, 1, FRAME))
+
+    def speech_ends_at(self, samples: np.ndarray) -> float:
+        """When the caller's last word leaves the microphone: call right after ``speak``."""
+        voiced = [i for i in range(0, len(samples), FRAME) if _loud(samples[i : i + FRAME])]
+        tail = len(samples) - (voiced[-1] + FRAME) if voiced else 0
+        return time.monotonic() + self.source.queued_duration - max(tail, 0) / SR
 
     async def wait_quiet(self, timeout: float, quiet_s: float | None = None) -> None:
         """Keep the mic open (silence) until the agent has spoken and then been quiet for
@@ -159,6 +183,7 @@ class Caller:
 
 async def main() -> None:
     clips = [c.strip() for c in os.getenv("CLIPS", "kn/demo_01_book_bp").split("|") if c.strip()]
+    clips *= int(os.getenv("REPEAT") or 1)
     lang_key = os.getenv("LANG_KEY", "1")
     wait_s = float(os.getenv("WAIT_S", "20"))
     barge_in = os.getenv("BARGE_IN_S")
@@ -193,6 +218,7 @@ def set_chaos(flag: str, on: bool) -> None:
 
 
 async def talk(c, clips, wait_s, barge_in, chaos, chaos_at) -> None:
+    waits, silent = [], 0
     for i, clip in enumerate(clips):
         if chaos and i + 1 == chaos_at:
             set_chaos(chaos, True)
@@ -202,7 +228,9 @@ async def talk(c, clips, wait_s, barge_in, chaos, chaos_at) -> None:
         if clip.startswith("key:"):
             await c.key(clip[4:])
         else:
-            await c.speak(await pcm(clip))
+            samples = await pcm(clip)
+            await c.speak(samples)
+            sent = c.speech_ends_at(samples)
             await c.silence(1.0)  # end of turn for the VAD
         # BARGE_IN_LAST: only the last clip is spoken over the agent's reply
         barge_here = i + 1 < len(clips) and (not os.getenv("BARGE_IN_LAST") or i + 2 == len(clips))
@@ -213,8 +241,15 @@ async def talk(c, clips, wait_s, barge_in, chaos, chaos_at) -> None:
             c.log(f"agent spoke {c.agent_audio_s:.1f}s, now talking over it")
             continue
         await c.wait_quiet(wait_s)
-        first = f"{c.agent_first_voice - sent:.1f}s" if c.agent_first_voice else "never"
+        first = f"{c.agent_first_voice - sent:.2f}s" if c.agent_first_voice else "never"
         c.log(f"agent audio after clip: {c.agent_audio_s:.1f}s (first voice after {first})")
+        if clip.startswith("key:"):
+            continue
+        if c.agent_first_voice:
+            waits.append(c.agent_first_voice - sent)
+        else:
+            silent += 1
+    c.log(summary(waits, silent))
 
 
 async def staff_joins(c: Caller) -> None:
