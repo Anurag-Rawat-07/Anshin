@@ -38,6 +38,8 @@ def keypad_prompt(ctx: CallContext) -> str:
     if ctx.journey.state is JourneyState.ESCALATED:
         ctx.keypad_open = False
         return next_waiting_line(ctx)
+    if ctx.code_pending and ctx.keypad:
+        return load_holding_line("keypad_code", ctx.lang)
     ctx.keypad_open = True
     offer = current_offer(ctx)
     if offer is None:
@@ -46,6 +48,11 @@ def keypad_prompt(ctx: CallContext) -> str:
     if offer.get("doctor"):
         option = f"{option}, {offer['doctor']}"
     return load_holding_line("keypad_offer", ctx.lang).format(option=option)
+
+
+def typed_code_text(digits: str) -> str:
+    """A code typed on the keypad, written as the caller's turn for the LLM."""
+    return f"(The caller typed the code from the SMS on the keypad: {digits})"
 
 
 def keypad_accept_text(ctx: CallContext) -> str | None:

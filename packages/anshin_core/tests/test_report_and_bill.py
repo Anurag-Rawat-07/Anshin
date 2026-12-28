@@ -130,11 +130,13 @@ async def test_an_unverified_caller_is_asked_to_verify_first():
 
 
 async def test_registering_somebody_drops_the_old_consent():
-    ctx = await caller(FakeHospital(), RAVI_PHONE, consent=True)
+    h = FakeHospital()
+    ctx = await caller(h, RAVI_PHONE, consent=True)
     ctx.journey = replace(ctx.journey, state=S.VERIFY_CALLER)
     await run(ctx, "register_patient", name="Meena Rao", dob="1990-02-01", relation="wife")
     ctx.caller_turns += 1
-    assert (await run(ctx, "register_patient", confirm=True)).ok
+    await run(ctx, "register_patient", confirm=True)
+    assert (await run(ctx, "register_patient", code=h.sms[-1]["body"].split()[-1])).ok
     assert ctx.reports_consent_for == frozenset()
     assert not (await run(ctx, "report_status", patient_id="pat_lakshmi")).ok
 

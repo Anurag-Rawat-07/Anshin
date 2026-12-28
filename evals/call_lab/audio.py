@@ -123,7 +123,7 @@ async def main() -> None:
         else:  # a real caller would wait a little and then speak anyway
             out["problems"].append("no greeting in 25 s")
         await me.room.local_participant.publish_data(
-            json.dumps({"digit": KEYS[lang]}), reliable=True, topic="dtmf"
+            json.dumps({"digit": KEYS[lang], "language": True}), reliable=True, topic="dtmf"
         )
         await asyncio.sleep(1.5)
         if out["connected"]:

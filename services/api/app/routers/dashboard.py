@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from statistics import median
 
 from anshin_core.handoff.ladder import is_dropped
+from anshin_core.models import DemoCode
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -28,6 +29,7 @@ from ..deps import HOSPITAL_ID, IST, settings
 from ..handoff_cases import case_event
 from ..handoff_ladder import times
 from ..masking import age, mask_name, mask_phone
+from ..mocks import sms
 from ..outbox_dispatcher import CHAT_REPLY
 from ..ws.hub import hub
 
@@ -436,6 +438,13 @@ async def outbox(limit: int = 20, db: AsyncSession = Depends(get_session)) -> li
         }
         for o, p in rows
     ]
+
+
+@router.get("/demo-codes")
+async def demo_codes(call_id: str | None = None) -> list[DemoCode]:
+    """Demo only: the codes that the SMS mock "sent", because no phone gets them. With a real
+    SMS provider in ``SMS_BASE_URL`` the mock gets nothing and this list is empty."""
+    return await sms.codes(call_id)
 
 
 @router.get("/latency")

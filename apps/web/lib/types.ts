@@ -260,6 +260,15 @@ export type OutboxTemplate =
 export type OutboxStatus = "pending" | "sent" | "delivered" | "read" | "failed";
 
 /** GET /api/dashboard/outbox: an update sent to a patient (J4.2). */
+/** GET /api/dashboard/demo-codes: a code that the SMS mock "sent". Only in the demo. */
+export interface DemoCode {
+  id: string;
+  code: string;
+  to_last4: string;
+  call_id: string | null;
+  expires_at: string;
+}
+
 export interface OutboxItem {
   id: string;
   journey_id: string | null;
@@ -521,6 +530,8 @@ export function isEvent<K extends EventType>(
 
 export interface DtmfMessage {
   digit: string;
+  /** From the language buttons: never a digit of a code. */
+  language?: boolean;
 }
 
 export interface CaptionMessage {

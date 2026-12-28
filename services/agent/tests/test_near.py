@@ -72,7 +72,7 @@ async def test_a_soft_voice_in_a_quiet_room_is_heard():
 
 async def test_speech_recognition_gets_the_real_sound():
     sound = call(background=900, caller=4000)
-    (_, (_, heard)) = await events(sound)
+    _, (_, heard) = await events(sound)
     whole = np.clip(sound, -32768, 32767).astype(np.int16).tobytes()
     assert heard in whole  # not cut, not made quieter
 

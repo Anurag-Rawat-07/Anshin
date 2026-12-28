@@ -38,9 +38,9 @@ verified:
   kn: "ಧನ್ಯವಾದ, {name} ಅವರ ದಾಖಲೆ ಸಿಕ್ಕಿತು."
   hi: "धन्यवाद, {name} का रिकॉर्ड मिल गया।"
 ask_need:
-  en: "Which department do you need, and which day suits you?"
-  kn: "ಯಾವ ವಿಭಾಗ ಬೇಕು, ಯಾವ ದಿನ ಅನುಕೂಲ?"
-  hi: "किस विभाग में दिखाना है, और कौन-सा दिन ठीक रहेगा?"
+  en: "What is the visit for, and which day suits you?"
+  kn: "ಯಾವ ಕಾರಣಕ್ಕಾಗಿ ಭೇಟಿ, ಯಾವ ದಿನ ಅನುಕೂಲ?"
+  hi: "किस वजह से दिखाना है, और कौन-सा दिन ठीक रहेगा?"
 already_booked:
   en: "{name} already has an appointment {when}."
   kn: "{name} ಅವರಿಗೆ ಈಗಾಗಲೇ {when} ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಇದೆ."
@@ -50,9 +50,9 @@ move_q:
   kn: "ಅದನ್ನು ಬದಲಾಯಿಸಲೇ?"
   hi: "क्या उसे बदल दूँ?"
 which_department:
-  en: "Which department do you need? For example General Medicine, Cardiology, Diabetology or Orthopaedics."
-  kn: "ಯಾವ ವಿಭಾಗ ಬೇಕು? ಉದಾಹರಣೆಗೆ General Medicine, Cardiology, Diabetology ಅಥವಾ Orthopaedics."
-  hi: "किस विभाग में दिखाना है? जैसे General Medicine, Cardiology, Diabetology या Orthopaedics."
+  en: "What is the visit for? For example a check-up, fever, knee pain or sugar."
+  kn: "ಯಾವ ಕಾರಣಕ್ಕಾಗಿ ಭೇಟಿ? ಉದಾಹರಣೆಗೆ ಚೆಕಪ್, ಜ್ವರ, ಮಂಡಿ ನೋವು ಅಥವಾ ಶುಗರ್."
+  hi: "किस वजह से दिखाना है? जैसे चेकअप, बुखार, घुटने का दर्द या शुगर।"
 offer_one:
   en: "{doctor} is free {a}. Shall I book it?"
   kn: "{doctor} ಅವರು {a} ಸಿಗುತ್ತಾರೆ. ಬುಕ್ ಮಾಡಲೇ?"

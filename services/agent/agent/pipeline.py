@@ -43,6 +43,7 @@ import httpx
 import redis.asyncio as aioredis
 from anshin_core.config import get_settings, key_status
 from anshin_core.events.journey_events import publish
+from anshin_core.identity.caller_number import number_key
 from anshin_core.identity.resolver import apply_caller, resolve_caller_hash
 from anshin_core.journey import JourneySnapshot
 from anshin_core.journey.states import Channel, Urgency
@@ -69,7 +70,7 @@ from livekit.agents import vad as lk_vad
 
 from .barge_in import SpokenText, trim_to_spoken
 from .holding import holding_line
-from .keypad import DTMF_TOPIC, parse_keypad
+from .keypad import DTMF_TOPIC, CodeKeys, parse_keypad
 from .line_cache import LineCache, fixed_lines
 from .lines import ONE_MOMENT, line
 from .net import get_agent_llm, get_agent_stt, http_client, tls
@@ -116,6 +117,9 @@ MAX_KEYPAD_PROMPTS = 2  # speech recognition fails more often than this in a row
 FIRST_WORD_S = 1.2  # nothing to say for this long -> "one moment", also during a tool round
 STILL_WORKING_S = 6.0  # no word of the answer for this long -> "I'm still checking"
 WAIT_FOR_CALLER_S = 5.0  # a line that is not an answer waits for the caller to finish
+#: speech without a pause for this long is checked for an emergency at once; after twice this
+#: long it is answered (a speech-to-text request takes at most 30 s of sound)
+LONG_SPEECH_S = 15.0
 RECONNECT_S = 6.0  # a caller whose connection dropped (not hung up) may come back
 #: LiveKit's reasons for a lost connection. Hanging up is CLIENT_INITIATED.
 DROPPED = frozenset(
@@ -240,7 +244,9 @@ class CallPipeline:
         self.caller_masked = "unknown number"
         #: a WhatsApp call through LiveKit's connector: the caller has no keypad for us
         self.whatsapp = False
+        self._long_parts = 0  # of speech that does not end: already sent to speech recognition
         self._stt_failures = 0
+        self._code_keys = CodeKeys()  # a code from an SMS, typed on the keypad
         self._mute = False  # text-to-speech is failing, and the browser has been told
         self.caller_identity: str | None = None
         #: staff are on the call: Anshin stays silent until they leave
@@ -285,6 +291,7 @@ class CallPipeline:
         self.lang = meta.get("lang", "kn")
         self.ctx_engine.lang = self.lang
         self.whatsapp = meta.get("channel") == "whatsapp"
+        self.ctx_engine.keypad = not self.whatsapp
         await self._resolve_caller(meta)
         self.room.on("track_subscribed", self._on_track)
         self.room.on("data_received", self._on_data)
@@ -432,7 +439,11 @@ class CallPipeline:
 
     async def _resolve_caller(self, meta: dict) -> None:
         """Caller ID (demo: the 'Calling from' picker; the api sends only the number's
-        hash). Known number -> the caller and their family links, not verified yet."""
+        hash). Known number -> the caller and their family links, not verified yet. The number
+        itself is in Redis for a while, so a new caller does not have to say it."""
+        with contextlib.suppress(Exception):
+            number = await self.redis.get(number_key(self.room.name))
+            self.ctx_engine.caller_phone = number or None
         try:
             caller = await resolve_caller_hash(
                 self.store, self.s.hospital_id, "phone", meta.get("caller_hash")
@@ -557,8 +568,10 @@ class CallPipeline:
 
         async def feed() -> None:
             async for ev in audio:
-                if self._in_speech:
+                if self._in_speech or self._long_parts:
                     self._buffer.extend(bytes(ev.frame.data))
+                    if len(self._buffer) >= IN_SR * 2 * LONG_SPEECH_S:
+                        self._long_speech()
                 vad_stream.push_frame(ev.frame)
 
         feeder = asyncio.create_task(feed())
@@ -566,7 +579,7 @@ class CallPipeline:
         try:
             async for ev in vad_stream:
                 if ev.type == lk_vad.VADEventType.START_OF_SPEECH:
-                    self._in_speech = True
+                    self._in_speech, self._long_parts = True, 0
                     self._silence_prompts = 0
                     self._buffer = bytearray()
                     if self.speaker.speaking:  # barge-in
@@ -577,7 +590,9 @@ class CallPipeline:
                     self._in_speech = False
                     if partials:
                         partials.cancel()
-                    pcm = b"".join(bytes(f.data) for f in ev.frames) or bytes(self._buffer)
+                    pcm = b"".join(bytes(f.data) for f in ev.frames)
+                    if self._long_parts or not pcm:  # the parts before were heard already
+                        pcm, self._long_parts = bytes(self._buffer), 0
                     ended_at = time.perf_counter() - float(getattr(ev, "silence_duration", 0.0))
                     # Heard at once, whatever the turn worker is busy with.
                     heard = asyncio.create_task(self._hear(pcm, ended_at))
@@ -586,8 +601,19 @@ class CallPipeline:
             feeder.cancel()
             self._flush_speech()  # the track ended in the middle of a sentence
 
+    def _long_speech(self) -> None:
+        """Somebody talks and talks, or the noise around them counts as speech. The end may
+        never come, and an emergency in it must not wait for that. The first part is only
+        checked, because they are still talking; from the second on, Anshin answers."""
+        pcm, self._buffer = bytes(self._buffer), bytearray()
+        self._long_parts += 1
+        if self._long_parts > 1:
+            self._in_speech = False
+        now = time.perf_counter()
+        self._turns.put_nowait((asyncio.create_task(self._hear(pcm, now)), now))
+
     def _flush_speech(self) -> None:
-        if self._in_speech and len(self._buffer) >= IN_SR * 2 * MIN_UNHEARD_S:
+        if (self._in_speech or self._long_parts) and len(self._buffer) >= IN_SR * 2 * MIN_UNHEARD_S:
             self._turns.put_nowait((bytes(self._buffer), time.perf_counter()))
         self._in_speech = False
 
@@ -621,14 +647,20 @@ class CallPipeline:
             return
         if packet.topic != DTMF_TOPIC:
             return
-        digit = parse_keypad(packet.data)
-        if digit is not None:
-            self._tasks.append(asyncio.create_task(self._keypad(digit)))
+        if key := parse_keypad(packet.data):
+            self._tasks.append(asyncio.create_task(self._keypad(*key)))
 
-    async def _keypad(self, digit: str) -> None:
+    async def _keypad(self, digit: str, language: bool = False) -> None:
+        code_key = self.ctx_engine.code_pending and self._code_keys.takes(digit)
+        if code_key and not language and not self.handed_over:
+            self.touch()  # typing is not silence
+            self.speaker.stop()
+            if code := self._code_keys.press(digit):
+                await self._turns.put((code, None))
+            return
         # 1 ಕನ್ನಡ, 2 हिंदी, 3 English at any point in the call, except while a keypad
-        # prompt is open (then 1 and 2 answer it, A4.1).
-        if digit in KEYPAD_LANG and not self.ctx_engine.keypad_open:
+        # prompt is open (then 1 and 2 answer it, A4.1). A language button always switches.
+        if digit in KEYPAD_LANG and (language or not self.ctx_engine.keypad_open):
             lang = KEYPAD_LANG[digit]
             if self.lang_locked and lang == self.lang:
                 return
@@ -785,7 +817,8 @@ class CallPipeline:
         await self.say_line(line("cannot_hear" if call_back else "call_again", self.lang))
 
     async def _handle_keypad(self, digit: str) -> None:
-        """A digit answering the keypad prompt goes to the engine like a spoken turn."""
+        """A digit answering the keypad prompt, or a typed code, goes to the engine like a
+        spoken turn."""
         if not self.voice_ready or self.handed_over:
             return
         self.turn_index += 1
@@ -793,7 +826,7 @@ class CallPipeline:
         self._pending, self._unsaid = [], None
         timer = StageTimer(self.turn_index, self.s.latency_budget_ms)
         timer.mark("end_of_turn")
-        text = f"[keypad {digit}]"
+        text = f"[keypad {digit if len(digit) == 1 else '•' * len(digit)}]"
         await self._data("captions", {"speaker": "caller", "text": text, "final": True})
         await self._event(
             "turn.transcript",

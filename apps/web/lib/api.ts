@@ -3,6 +3,7 @@ import type {
   CallDetail,
   CallSummary,
   ChaosResponse,
+  DemoCode,
   DevReplayResponse,
   Escalation,
   JourneyStep,
@@ -92,6 +93,10 @@ export const api = {
     post<VisitNotesResponse>(
       `/api/dashboard/journeys/${encodeURIComponent(journeyId)}/visit-notes`,
       notes,
+    ),
+  demoCodes: (callId?: string) =>
+    req<DemoCode[]>(
+      `/api/dashboard/demo-codes${callId ? `?call_id=${encodeURIComponent(callId)}` : ""}`,
     ),
   livekitToken: (lang: string, caller_patient_id: string | null = null, display_name = "Caller") =>
     post<LivekitTokenResponse>("/api/livekit/token", { lang, display_name, caller_patient_id }),

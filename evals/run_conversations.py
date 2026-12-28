@@ -9,7 +9,8 @@ endpoint, and the live events come from ``/ws/dashboard``.
 Per case (``evals/conversations/<nn>-<name>.yaml``, format in ``evals/README.md``):
   1. fresh start: the caller's Redis session is deleted, and the caller's and patient's
      open journeys are retired (unless ``setup.keep_journeys``); chaos flags as in ``setup``;
-  2. each turn -> ``POST /api/whatsapp/threads/{caller}/messages``;
+  2. each turn -> ``POST /api/whatsapp/messages``; ``{otp}`` in a turn is the code that Anshin
+     sent to the caller's phone (the SMS mock);
   3. ``tool.*``, ``journey.state_changed``, ``urgency.changed`` and ``escalation.created``
      are collected; callback tickets come from ``/api/dashboard/callbacks``;
   4. every chaos flag is switched off again, also on failure; then ``expect`` is checked.
@@ -129,6 +130,16 @@ async def phone_of(http: httpx.AsyncClient, case: dict) -> str:
     return r.json()["telecom"][0]["value"]
 
 
+async def sms_code(http: httpx.AsyncClient, phone: str) -> str:
+    """The code that Anshin sent to the caller's phone: the caller reads it there."""
+    r = await http.get("/api/dashboard/demo-codes")
+    r.raise_for_status()
+    codes = [c["code"] for c in r.json() if c["to_last4"] == phone[-4:]]
+    if not codes:
+        raise LookupError("Anshin sent no code by SMS before the caller read it out")
+    return codes[0]
+
+
 def redis_key(phone: str) -> str:
     """Where the api keeps the chat session of a number."""
     from app.whatsapp_turn import session_key  # the runner runs inside the api container
@@ -230,6 +241,8 @@ async def run_case(
         for text in case["turns"]:
             if before_turn:
                 await before_turn()
+            if "{otp}" in text:
+                text = text.replace("{otp}", await sms_code(http, phone))
             ts = time.perf_counter()
             r = await http.post(
                 "/api/whatsapp/messages",

@@ -102,13 +102,23 @@ async def diagnostic_reports(ctx: CallContext, patient_id: str) -> list[dict[str
     ]
 
 
-async def slot_status(ctx: CallContext, slot_id: str) -> str | None:
-    """``free`` / ``busy``, or ``None`` if there is no such slot."""
+async def _slot(ctx: CallContext, slot_id: str) -> dict[str, Any] | None:
     r = await _get(ctx, f"Slot/{slot_id}")
     if r.status_code == 404:
         return None
     r.raise_for_status()
-    return r.json()["status"]
+    return r.json()
+
+
+async def slot_status(ctx: CallContext, slot_id: str) -> str | None:
+    """``free`` / ``busy``, or ``None`` if there is no such slot."""
+    slot = await _slot(ctx, slot_id)
+    return slot["status"] if slot else None
+
+
+async def slot_practitioner(ctx: CallContext, slot_id: str) -> str | None:
+    slot = await _slot(ctx, slot_id)
+    return _ref_id(slot["schedule"]["reference"]).removeprefix("sch_") if slot else None
 
 
 def appointment_from(a: dict[str, Any]) -> dict[str, Any]:
@@ -132,13 +142,25 @@ async def appointment(ctx: CallContext, aid: str) -> dict[str, Any] | None:
     return appointment_from(r.json())
 
 
+async def appointments(ctx: CallContext, patient_id: str) -> list[dict[str, Any]]:
+    """All of the patient's appointments that were not cancelled, oldest first."""
+    r = await _get(ctx, "Appointment", patient=patient_id)
+    r.raise_for_status()
+    rows = [appointment_from(e) for e in _entries(r.json())]
+    kept = (a for a in rows if a["status"] in ("booked", "fulfilled"))
+    return sorted(kept, key=lambda a: a["start"])
+
+
+def split_by_now(rows: list[dict[str, Any]]) -> tuple[list[dict], list[dict]]:
+    """``appointments`` as (past visits, booked ones to come)."""
+    now = datetime.now(UTC)
+    past = [a for a in rows if a["start"] < now]
+    return past, [a for a in rows if a["start"] >= now and a["status"] == "booked"]
+
+
 async def upcoming_appointments(ctx: CallContext, patient_id: str) -> list[dict[str, Any]]:
     """The patient's booked appointments from now on, soonest first."""
-    r = await _get(ctx, "Appointment", patient=patient_id, status="booked")
-    r.raise_for_status()
-    now = datetime.now(UTC)
-    rows = [appointment_from(e) for e in _entries(r.json())]
-    return sorted((a for a in rows if a["start"] >= now), key=lambda a: a["start"])
+    return split_by_now(await appointments(ctx, patient_id))[1]
 
 
 async def create_appointment(

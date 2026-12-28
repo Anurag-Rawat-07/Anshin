@@ -2,8 +2,9 @@ import type { Lang } from "./types";
 
 /**
  * Cue cards for trying the demo: what to say on a call or type on WhatsApp, and what
- * should happen. Every line is one the demo script understands (no LLM key needed); with a
- * key, the real model handles the same lines and anything else you say.
+ * should happen. Every line is one the demo script understands (no LLM key needed), except the
+ * new patient's: registration needs the key. With a key, the real model handles the same lines
+ * and anything else you say.
  *
  * The first names and dates of birth are the seeded demo patients (data/seed), shown so
  * anyone can pass verification. They are demo data, not real people.
@@ -19,7 +20,7 @@ export interface Step {
 export interface Scenario {
   id: string;
   title: string;
-  /** the seeded patient to call or chat as */
+  /** the seeded patient to call or chat as; "" is your own phone */
   as?: string;
   steps: Step[];
 }
@@ -35,6 +36,29 @@ export function englishOf(line: Line): string | null {
 const FIRST: Line = { en: "The first one.", kn: "ಮೊದಲನೆಯದು.", hi: "पहला वाला।" };
 
 export const CALL_SCENARIOS: Scenario[] = [
+  {
+    id: "new",
+    title: "You are new: register and book",
+    as: "",
+    steps: [
+      {
+        say: { en: "I am a new patient.", kn: "ನಾನು ಹೊಸ ರೋಗಿ.", hi: "मैं नया मरीज़ हूँ।" },
+        then: "Say your own name, date of birth and phone number. Anshin reads them back.",
+      },
+      {
+        say: { en: "Yes, that is right.", kn: "ಹೌದು, ಸರಿಯಾಗಿದೆ.", hi: "हाँ, सही है।" },
+        then: "A code goes to your phone. In this demo it shows as “Demo SMS” on the front desk.",
+      },
+      {
+        say: {
+          en: "I have knee pain. Tomorrow morning, please.",
+          kn: "ನನಗೆ ಮಂಡಿ ನೋವು. ನಾಳೆ ಬೆಳಿಗ್ಗೆ ಬೇಕು.",
+          hi: "मुझे घुटने में दर्द है। कल सुबह चाहिए।",
+        },
+        then: "You do not need to know the department: the reason of the visit decides it.",
+      },
+    ],
+  },
   {
     id: "book",
     title: "Book a check-up",

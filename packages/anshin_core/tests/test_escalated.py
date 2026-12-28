@@ -93,6 +93,28 @@ async def test_llm_proposed_escalate_ends_the_turn_with_a_code_line(target, line
     assert [e.type for e in events][-1] == "escalation.created"
 
 
+async def test_a_nurse_called_by_the_llm_is_urgent():
+    """The LLM noticed something the safety rules did not know. The case must not say LOW."""
+    h, store, ctx = lakshmi()
+    llm = ScriptedLLM([[call("escalate", target="duty_nurse", reason="one side of face droops")]])
+    _, events = await turn(ctx, "my face feels odd", llm)
+    assert ctx.journey.urgency is Urgency.HIGH and ctx.journey.state is S.ESCALATED
+    (case,) = store.escalations.values()
+    assert case["urgency"] == "HIGH" == h.pages[-1]["urgency"] == case["summary"]["urgency"]
+    by_type = {e.type: e.payload for e in events}
+    assert by_type["urgency.changed"]["to"] == "HIGH"
+    assert by_type["escalation.created"]["urgency"] == "HIGH"
+    assert [e.type for e in events].count("journey.state_changed") == 1
+
+
+async def test_the_front_desk_is_not_urgent():
+    h, store, ctx = lakshmi()
+    llm = ScriptedLLM([[call("escalate", target="front_desk", reason="wants a person")]])
+    await turn(ctx, "I am not sure what to do", llm)
+    (case,) = store.escalations.values()
+    assert case["urgency"] == "LOW" and ctx.journey.urgency is Urgency.LOW
+
+
 async def test_refused_escalate_goes_back_to_the_llm():
     _, store, ctx = lakshmi()
     llm = ScriptedLLM([[call("escalate", target="doctor", reason="x")], say("Shall I call you?")])

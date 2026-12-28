@@ -13,6 +13,7 @@ scenarios:
     turns:
       - "ನಮಸ್ಕಾರ, ನಾನು ಹೊಸ ರೋಗಿ. ಮಂಡಿ ತೋರಿಸೋಕೆ ಮೂಳೆ ಡಾಕ್ಟರ್ ಬೇಕು. ಹೆಸರು ಮಂಜುನಾಥ್ ಹೆಗಡೆ, ಜನ್ಮ ದಿನಾಂಕ 12 ಏಪ್ರಿಲ್ 1979."
       - "ಹೌದು, ಸರಿಯಾಗಿದೆ"
+      - "ಕೋಡ್ ಬಂತು, {otp}"
       - "ಸಿಗುವ ಮೊದಲ ಬೆಳಿಗ್ಗೆಯ ಸಮಯ ಕೊಡಿ"
       - "ಮೊದಲನೆಯದು ಸರಿ, ಅದನ್ನೇ ಬುಕ್ ಮಾಡಿ"
       - "ಹೌದು, ಧನ್ಯವಾದಗಳು"
@@ -53,6 +54,7 @@ scenarios:
     turns:
       - "नमस्ते, मैं पहली बार आ रहा हूँ। शुगर वाली डॉक्टर को दिखाना है। मेरा नाम सलीम अंसारी है, जन्म तारीख 3 अक्टूबर 1975।"
       - "हाँ, बिल्कुल सही है"
+      - "कोड है {otp}"
       - "सुबह का जो सबसे पहला टाइम मिले"
       - "पहला वाला बुक कर दीजिए"
       - "हाँ जी, शुक्रिया"
@@ -117,6 +119,7 @@ scenarios:
     turns:
       - "Hello, I'm calling for my father. He has never been to your hospital. His name is George Thomas, born 8 February 1950. He needs a routine heart check-up."
       - "Yes, those details are right"
+      - "I got it, the code is {otp}"
       - "The earliest morning you have"
       - "The first one, please book it"
       - "Yes, thank you"
@@ -132,6 +135,7 @@ scenarios:
       - "Hi, I'm new here. My name is Neha Kapoor, born 11 May 1993. I'd like a general check-up."
       - "No wait, that's wrong. It's 17 May 1993."
       - "Yes, now it's correct"
+      - "{otp}"
       - "The earliest morning slot please"
       - "The first one is good, please book it"
       - "Yes, thanks"

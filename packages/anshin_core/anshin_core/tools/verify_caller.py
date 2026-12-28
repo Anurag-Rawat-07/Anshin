@@ -2,12 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 
-import httpx
-
-from ..config import get_settings
-from ..identity.otp import issue_otp, verify_otp
 from ..llm.base import ToolSpec
-from .common import ToolError, http, parse_date, store_of
+from .codes import check_code, send_code
+from .common import ToolError, parse_date, store_of
 from .context import CallContext
 
 MAX_ATTEMPTS = 3
@@ -101,34 +98,24 @@ async def _send_otp(ctx: CallContext, patient_id: str | None) -> None:
     p = await store.patient(target)
     if p is None or not p.phone:
         raise ToolError("No phone number on record for that patient. Offer a callback.")
-    if ctx.redis is None:
-        raise ToolError("OTP is not available right now. Offer a callback.")
-    otp_id, code = await issue_otp(ctx.redis, target)
+    otp_id = await send_code(ctx, p.phone, target)
     ctx.pending_otp = {"otp_id": otp_id, "patient_id": target}
-    try:  # demo: the code appears in the SMS log (shown on screen)
-        async with http(ctx) as client:
-            await client.post(
-                f"{get_settings().sms_base_url.rstrip('/')}/send",
-                json={"to": p.phone, "body": f"Anshin verification code: {code}"},
-            )
-    except httpx.HTTPError as exc:
-        raise ToolError(
-            f"Could not send the OTP ({type(exc).__name__}). Offer a callback."
-        ) from exc
     # Not verified yet, so this is reported as a refusal: the journey must not advance.
+    keypad = " (they may also type it on the keypad)" if ctx.keypad else ""
     raise ToolError(
         f"OTP sent by SMS to the number ending {p.phone[-4:]}. Ask the caller to read the "
-        "6-digit code, then call verify_caller with method 'otp' and that code."
+        f"6-digit code{keypad}, then call verify_caller with method 'otp' and that code."
     )
 
 
 async def _by_otp(ctx: CallContext, code: str) -> dict[str, Any]:
     if not ctx.pending_otp:
+        if ctx.code_pending:
+            raise ToolError(
+                "This code is for the new patient. Call register_patient with it as code now."
+            )
         raise ToolError("No OTP was sent in this call. Send one first (empty value).")
-    if ctx.redis is None:
-        raise ToolError("OTP is not available right now. Offer a callback.")
-    digits = "".join(ch for ch in code if ch.isdigit())
-    subject = await verify_otp(ctx.redis, ctx.pending_otp["otp_id"], digits)
+    subject = await check_code(ctx, ctx.pending_otp["otp_id"], code)
     if subject is None:
         raise _fail(ctx, "That code is wrong or has expired.")
     p = await store_of(ctx).patient(subject)

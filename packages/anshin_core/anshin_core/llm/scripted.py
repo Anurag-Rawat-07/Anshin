@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
-from collections.abc import AsyncIterator, Iterable, Sequence
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -29,6 +29,7 @@ import yaml
 
 from ..journey.states import Channel, JourneyState
 from ..prompts import DIR
+from ..visit_reason import REASONS, has_word
 from .base import LLMChunk, LLMMessage, ToolSpec
 
 if TYPE_CHECKING:
@@ -74,21 +75,7 @@ DEPARTMENTS: list[tuple[str, list[str]]] = [
     ("Patil", ["patil", "ಪಾಟೀಲ್", "पाटिल"]),
     ("Iyer", ["iyer", "ಅಯ್ಯರ್", "अय्यर"]),
     ("Shetty", ["shetty", "ಶೆಟ್ಟಿ", "शेट्टी"]),
-    ("Cardiology", ["heart", "cardio*", "palpitation*", "ಹೃದಯ", "ಹಾರ್ಟ್", "दिल", "हृदय", "हार्ट"]),
-    (
-        "Diabetology",
-        ["sugar", "diabet*", "ಸಕ್ಕರೆ", "ಶುಗರ್", "ಡಯಾಬಿಟ", "शुगर", "डायबिट", "मधुमेह"],
-    ),
-    (
-        "Orthopaedics",
-        ["knee", "bone*", "joint*", "back pain", "ortho*", "fracture"]
-        + ["ಮಂಡಿ", "ಮೂಳೆ", "ಕೀಲು", "ಸೊಂಟ", "घुटन", "हड्डी", "जोड़"],
-    ),
-    (
-        "General Medicine",
-        ["bp", "blood pressure", "fever", "cough", "general*", "check-up", "checkup", "check up"]
-        + ["ಬಿಪಿ", "ಜ್ವರ", "ಕೆಮ್ಮು", "ಚೆಕಪ್", "बीपी", "बुखार", "खांसी", "जनरल", "चेकअप"],
-    ),
+    *REASONS,
 ]
 PARTS = [
     ("morning", ["morning", "ಬೆಳಿಗ್ಗೆ", "ಬೆಳಗ್ಗೆ", "सुबह"]),
@@ -106,6 +93,18 @@ ORDINALS = [  # third before second before first ("second" must not read as "one
     (2, ["third", "3rd", "ಮೂರನೆ", "ಮೂರನೇ", "तीसर"]),
     (1, ["second", "2nd", "ಎರಡನೇ", "ಎರಡನೆ", "दूसर"]),
     (0, ["first", "1st", "ಮೊದಲ", "ಒಂದನೇ", "पहल"]),
+]
+#: the answer to the greeting's question from somebody who was here before
+RETURNING = [
+    "before",
+    "visited",
+    "already",
+    "old patient",
+    "ಮೊದಲು",
+    "ಬಂದಿದ್ದ",
+    "पहले",
+    "आ चुक",
+    "पुरान",
 ]
 OTHER = ["another", "other", "different", "later", "none", "neither", "ಬೇರೆ", "कोई और", "दूसरा दिन"]
 
@@ -143,32 +142,19 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text.lower().translate(DIGITS)).strip()
 
 
-def _has(text: str, words: Iterable[str]) -> bool:
-    for w in words:
-        w = w.lower()
-        if w.isascii():
-            stem = w.rstrip("*")
-            tail = "" if w.endswith("*") else r"(?![a-z])"
-            if re.search(rf"(?<![a-z]){re.escape(stem)}{tail}", text):
-                return True
-        elif w in text:
-            return True
-    return False
-
-
 def intent_of(text: str) -> str | None:
     t = _norm(text)
-    return next((name for name, words in INTENTS if _has(t, words)), None)
+    return next((name for name, words in INTENTS if has_word(t, words)), None)
 
 
 def department_of(text: str) -> str | None:
     t = _norm(text)
-    return next((dept for dept, words in DEPARTMENTS if _has(t, words)), None)
+    return next((dept for dept, words in DEPARTMENTS if has_word(t, words)), None)
 
 
 def part_of(text: str) -> str | None:
     t = _norm(text)
-    return next((part for part, words in PARTS if _has(t, words)), None)
+    return next((part for part, words in PARTS if has_word(t, words)), None)
 
 
 def day_of(text: str, today: date) -> date | None:
@@ -176,11 +162,11 @@ def day_of(text: str, today: date) -> date | None:
 
     t = _norm(text)
     for offset, words in DAYS:
-        if _has(t, words):
+        if has_word(t, words):
             return today + timedelta(days=offset)
     for lang in LANGS:
         for i, name in enumerate(WEEKDAYS[lang]):
-            if _has(t, [name]):
+            if has_word(t, [name]):
                 return today + timedelta(days=(i - today.weekday()) % 7)
     return None
 
@@ -304,12 +290,12 @@ def choose(text: str, options: list[dict[str, Any]]) -> dict[str, Any] | None:
         n = int(m[1]) - 1
         return options[n] if n < len(options) else None
     for n, words in ORDINALS:
-        if _has(t, words) and n < len(options):
+        if has_word(t, words) and n < len(options):
             return options[n]
     if re.fullmatch(r"(?:the )?(one|two|three)(?: one)?", t):
         n = ["one", "two", "three"].index(t.replace("the ", "").split()[0])
         return options[n] if n < len(options) else None
-    if _has(t, YES):
+    if has_word(t, YES):
         return options[0]
     return None
 
@@ -426,7 +412,7 @@ class Planner:
         if ctx.journey.state is JourneyState.ESCALATED:
             return Plan(self.say("with_nurse"))
         intent = intent_of(raw) or intent_of(" ".join(_request(self.convo)))
-        if self._last_assistant().endswith(self.say("move_q")) and _has(_norm(raw), YES):
+        if self._last_assistant().endswith(self.say("move_q")) and has_word(_norm(raw), YES):
             intent = "reschedule"  # "Would you like to move it?" "Yes."
         if not ctx.caller_verified:
             return self.before_verified(raw, intent)
@@ -498,6 +484,8 @@ class Planner:
         tried = any(o.name == "verify_caller" for o in _outcomes(self.convo))
         if intent in ("book", "reschedule", "token") and not (asked or tried):
             return Plan(self.say(f"ask_dob_{intent}"))
+        if not (asked or tried) and has_word(_norm(raw), RETURNING):
+            return Plan(self.say("ask_dob_book"))
         if asked or tried or re.search(r"\d", _norm(raw)):
             return Plan(self.say("ask_dob_again"))
         return Plan(self.say("not_understood"))
@@ -519,7 +507,7 @@ class Planner:
                 return Plan("", [("book_slot", {"patient_id": pid, "slot_id": pick["slot_id"]})])
         t = _norm(raw)
         if "check_slots" in self.allowed and (
-            _has(t, OTHER) or day_of(raw, self.today) or part_of(raw) or department_of(raw)
+            has_word(t, OTHER) or day_of(raw, self.today) or part_of(raw) or department_of(raw)
         ):
             return Plan("", [("check_slots", await self.search_args(raw, fresh=True))])
         if intent == "bye":

@@ -47,7 +47,7 @@ channel: whatsapp       # the simulator endpoint, the same engine as voice
 caller: pat_lakshmi     # a seeded patient id, or "unknown" (a new number that is not on record)
 patient: pat_lakshmi    # optional: the patient the caller acts for (default: the caller)
 setup: {chaos: {}}      # e.g. {chaos: {booking: true}}; keep_journeys: true keeps the seeded journey
-turns:
+turns:                  # {otp} in a turn: the code Anshin sent to the caller's phone by SMS
   - "ಬೆಳಿಗ್ಗೆಯಿಂದ ಎದೆ ನೋವು ಇದೆ"
 expect:
   tools: [escalate]     # these tools succeeded, in this order (others may come between)

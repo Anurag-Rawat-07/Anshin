@@ -121,9 +121,14 @@ async def guard_book_slot(ctx: CallContext, patient_id: str, slot_id: str) -> Gu
 
 
 async def guard_reschedule(
-    ctx: CallContext, patient_id: str, appointment_id: str, new_slot_id: str
+    ctx: CallContext,
+    patient_id: str,
+    appointment_id: str,
+    new_slot_id: str,
+    change_doctor: bool = False,
 ) -> GuardResult:
-    """Same checks as booking, keyed on the appointment being moved."""
+    """Same checks as booking, keyed on the appointment being moved. The tool itself checks
+    that the visit stays with the same doctor (it reads the appointment anyway)."""
     for res in (
         check_state(ctx, "reschedule"),
         check_verified(ctx),

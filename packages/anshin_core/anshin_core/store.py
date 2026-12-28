@@ -292,6 +292,7 @@ class InMemoryStore:
         eid = _id("esc")
         self.escalations[eid] = {
             "journey_id": journey_id,
+            "urgency": urgency,
             "target": target,
             "summary": summary,
             "phone": phone,

@@ -289,6 +289,16 @@ PAYLOADS: dict[str, type[BaseModel]] = {
 }
 
 
+class DemoCode(BaseModel):
+    """A verification code that the SMS mock "sent" (``/api/dashboard/demo-codes``)."""
+
+    id: str
+    code: str
+    to_last4: str
+    call_id: str | None = None  # null for a code of a WhatsApp chat
+    expires_at: datetime
+
+
 # ---------------------------------------------------------------------------
 # LiveKit data topics (agent <-> browser)
 # ---------------------------------------------------------------------------
@@ -298,6 +308,7 @@ class DtmfMessage(BaseModel):
     """Topic ``dtmf`` (browser -> agent). "0" = a person, please."""
 
     digit: str
+    language: bool = False  # from the language buttons: never a digit of a code
 
 
 class CaptionMessage(BaseModel):

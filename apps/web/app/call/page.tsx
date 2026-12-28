@@ -20,13 +20,16 @@ import { cn } from "@/lib/utils";
 // livekit-client touches browser APIs; load it on the client only.
 const CallRoom = dynamic(() => import("@/components/CallRoom"), { ssr: false });
 
-/** Seeded demo callers (first names are demo data). Picking one stands for caller ID. */
+/**
+ * Who is calling. "Your own phone" is you, a person the hospital does not know yet. The others
+ * are seeded demo patients (first names are demo data); picking one stands for caller ID.
+ */
 const CALLERS: { id: string; name: string; note: string }[] = [
+  { id: "", name: "Your own phone", note: "Register as yourself" },
   { id: "pat_ravi", name: "Ravi", note: "Lakshmi's son" },
   { id: "pat_farhan", name: "Farhan", note: "Visit booked" },
   { id: "pat_asha", name: "Asha", note: "Last booking failed" },
   { id: "pat_mohan", name: "Mohan", note: "No visit yet" },
-  { id: "", name: "Unknown number", note: "Not on record" },
 ];
 
 function IdleScreen({
@@ -83,7 +86,7 @@ export default function CallPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [threads, setThreads] = useState<WhatsAppThread[]>([]);
-  const [caller, setCaller] = useState<string>("pat_ravi");
+  const [caller, setCaller] = useState<string>("");
 
   useEffect(() => {
     api
@@ -96,7 +99,7 @@ export default function CallPage() {
   const chosen = CALLERS.find((c) => c.id === caller) ?? CALLERS[0];
   const callerLabel = chosen.id
     ? `${chosen.name} ${phoneOf(chosen.id) ?? ""}`.trim()
-    : t("unknown_number");
+    : t("own_phone");
 
   const start = async () => {
     setBusy(true);
@@ -136,7 +139,7 @@ export default function CallPage() {
             <div className="grid gap-1">
               {CALLERS.map((c) => (
                 <button
-                  key={c.id || "unknown"}
+                  key={c.id || "own"}
                   type="button"
                   disabled={!!session}
                   onClick={() => setCaller(c.id)}
@@ -191,11 +194,12 @@ export default function CallPage() {
         <DemoCues
           scenarios={CALL_SCENARIOS}
           lang={lang}
-          onPick={session ? undefined : (s) => s.as && setCaller(s.as)}
+          onPick={session ? undefined : (s) => s.as !== undefined && setCaller(s.as)}
           footer={
             <>
               Keys work at any time: <b>1</b> ಕನ್ನಡ, <b>2</b> हिंदी, <b>3</b> English, and <b>0</b>{" "}
-              for a person. Say dates as numbers, the way you&apos;d read them off a form.
+              for a person. When Anshin asks for a code, type it on the keypad or say it. Say dates
+              as numbers, the way you&apos;d read them off a form.
             </>
           }
         />

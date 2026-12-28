@@ -38,7 +38,7 @@ from .config import Settings, get_settings, key_status
 from .handoff.waiting import next_waiting_line
 from .journey.machine import JourneySnapshot, apply_tool_result, raise_urgency, transition
 from .journey.states import Actor, Channel, JourneyState, Urgency
-from .keypad import keypad_accept_text, keypad_prompt, remember_offers
+from .keypad import keypad_accept_text, keypad_prompt, remember_offers, typed_code_text
 from .llm import KeyNotSet, LLMError, LLMMessage, get_llm
 from .llm.base import LLMChunk, LLMProvider
 from .llm.scripted import ScriptedProvider
@@ -385,9 +385,13 @@ async def _silent_llm(hard_ms: int) -> AsyncIterator[LLMChunk]:
 
 
 async def _keypad_turn(ctx: CallContext, digit: str, reply: list[str]) -> str | None:
-    """A key pressed after the keypad prompt (STT failed). 1 accepts the offered slot and
-    becomes the caller's turn for the LLM (returned). 2 moves to the next offered slot;
-    after the last one a callback is opened. Code answers those in ``reply``."""
+    """Keys the caller pressed. A typed code (several digits) becomes the caller's turn for the
+    LLM. After the keypad prompt (STT failed), 1 accepts the offered slot and also becomes the
+    caller's turn; 2 moves to the next offered slot, and after the last one a callback is
+    opened. Code answers those in ``reply``."""
+    if len(digit) > 1:
+        ctx.keypad_open = False
+        return typed_code_text(digit)
     if digit == "1" and (accept := keypad_accept_text(ctx)) is not None:
         ctx.keypad_open = False
         return accept
@@ -456,6 +460,13 @@ async def _after_tool(
             yield _event(ctx, "journey.state_changed", reopened)
     if proposal.tool == "check_slots":
         remember_offers(ctx, result.result)
+    if proposal.tool == "escalate" and (result.result or {}).get("target") == "duty_nurse":
+        # The nurse is called for something clinical: urgency HIGH, which also escalates.
+        why = f"Anshin called the nurse: {proposal.args.get('reason') or 'clinical'}"
+        ctx.journey, changes = raise_urgency(ctx.journey, Urgency.HIGH, reason=why[:200])
+        await save_journey(ctx)
+        for type_, payload in changes:
+            yield _event(ctx, type_, payload)
     ctx.journey, changed = apply_tool_result(ctx.journey, proposal.tool, True)
     if changed:
         await save_journey(ctx)
@@ -468,7 +479,7 @@ def masked_args(args: dict[str, Any]) -> dict[str, Any]:
     """Tool arguments for the event: it is stored, and staff see it live, so a name, a date
     of birth, a one-time code or a phone number is masked. The tool gets the real values."""
     out = dict(args)
-    for key in out.keys() & {"name", "dob", "value", "phone", "abha_number"}:
+    for key in out.keys() & {"name", "dob", "value", "code", "phone", "abha_number"}:
         text = str(out[key] or "")
         if key == "name":
             out[key] = " ".join(f"{w[0]}••••" for w in text.split())

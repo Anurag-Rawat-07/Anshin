@@ -341,7 +341,9 @@ async def main() -> None:
             out["notes"].append(f"greeting after {first:.1f} s")
             if case["channel"] == "browser":
                 await me.room.local_participant.publish_data(
-                    json.dumps({"digit": KEYS[case["lang"]]}), reliable=True, topic="dtmf"
+                    json.dumps({"digit": KEYS[case["lang"]], "language": True}),
+                    reliable=True,
+                    topic="dtmf",
                 )
                 await asyncio.sleep(1.5)
                 await quiet(me, 2.0, 20)

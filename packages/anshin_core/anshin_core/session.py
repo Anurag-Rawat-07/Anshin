@@ -39,6 +39,8 @@ class ConversationState(BaseModel):
     patient_id: str | None = None
     pending_otp: dict[str, str] | None = None
     pending_registration: dict[str, Any] | None = None
+    visit_department: str | None = None
+    doctor_change: dict[str, Any] | None = None
     caller_turns: int = 0
     verify_attempts: int = 0
     booking_failures: int = 0
@@ -65,6 +67,8 @@ class ConversationState(BaseModel):
             patient_id=ctx.patient_id,
             pending_otp=ctx.pending_otp,
             pending_registration=ctx.pending_registration,
+            visit_department=ctx.visit_department,
+            doctor_change=ctx.doctor_change,
             caller_turns=ctx.caller_turns,
             verify_attempts=ctx.verify_attempts,
             booking_failures=ctx.booking_failures,
@@ -94,6 +98,8 @@ class ConversationState(BaseModel):
         ctx.patient_id = self.patient_id
         ctx.pending_otp = self.pending_otp
         ctx.pending_registration = self.pending_registration
+        ctx.visit_department = self.visit_department
+        ctx.doctor_change = self.doctor_change
         ctx.caller_turns = self.caller_turns
         ctx.verify_attempts = self.verify_attempts
         ctx.booking_failures = self.booking_failures

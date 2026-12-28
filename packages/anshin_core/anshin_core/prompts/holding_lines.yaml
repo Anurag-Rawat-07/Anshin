@@ -23,6 +23,10 @@ keypad_person:
   en: "I'm having trouble hearing you. Please say that again, or press 0 for a person."
   kn: "ನಿಮ್ಮ ಮಾತು ಸರಿಯಾಗಿ ಕೇಳಿಸುತ್ತಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಹೇಳಿ, ಅಥವಾ ಸಿಬ್ಬಂದಿಯ ಜೊತೆ ಮಾತನಾಡಲು 0 ಒತ್ತಿ."
   hi: "आपकी आवाज़ ठीक से नहीं आ रही। कृपया फिर से बोलिए, या किसी व्यक्ति से बात करने के लिए 0 दबाइए।"
+keypad_code:
+  en: "I'm having trouble hearing you. Please type the six-digit code on the keypad."
+  kn: "ನಿಮ್ಮ ಮಾತು ಸರಿಯಾಗಿ ಕೇಳಿಸುತ್ತಿಲ್ಲ. ದಯವಿಟ್ಟು ಆರು ಅಂಕಿಯ ಕೋಡ್ ಅನ್ನು ಕೀಪ್ಯಾಡ್‌ನಲ್ಲಿ ಒತ್ತಿ."
+  hi: "आपकी आवाज़ ठीक से नहीं आ रही। कृपया छह अंकों का कोड कीपैड पर दबाइए।"
 nurse_transfer:
   en: "I'm connecting you to our duty nurse right now."
   kn: "ಈಗಲೇ ನಿಮ್ಮನ್ನು ಡ್ಯೂಟಿ ನರ್ಸ್‌ಗೆ ಸಂಪರ್ಕಿಸುತ್ತಿದ್ದೇನೆ."
@@ -40,6 +44,15 @@ register_read_back_phone:
   en: "Let me check before I save it: {name}, born {dob}, phone number ending {last4}. Is that right?"
   kn: "ಉಳಿಸುವ ಮೊದಲು ಒಮ್ಮೆ ಖಚಿತಪಡಿಸಿ: {name}, ಜನ್ಮ ದಿನಾಂಕ {dob}, ಫೋನ್ ನಂಬರ್‌ನ ಕೊನೆಯ ಅಂಕಿಗಳು {last4}. ಇದು ಸರಿಯಾಗಿದೆಯೇ?"
   hi: "सेव करने से पहले एक बार पक्का कर लें: {name}, जन्म तारीख {dob}, फ़ोन नंबर के आख़िरी अंक {last4}। क्या यह सही है?"
+# After the caller agreed to the details: the code that proves the phone number.
+code_sent:
+  en: "I have sent a six-digit code by SMS to the number ending {last4}. What is the code?"
+  kn: "{last4} ಇಂದ ಕೊನೆಯಾಗುವ ನಂಬರ್‌ಗೆ ಆರು ಅಂಕಿಯ ಕೋಡ್ ಅನ್ನು SMS ಮಾಡಿದ್ದೇನೆ. ಆ ಕೋಡ್ ಏನು?"
+  hi: "आख़िरी अंक {last4} वाले नंबर पर मैंने छह अंकों का कोड SMS से भेजा है। वह कोड क्या है?"
+code_sent_keypad:
+  en: "I have sent a six-digit code by SMS to the number ending {last4}. Please say the code, or type it on the keypad."
+  kn: "{last4} ಇಂದ ಕೊನೆಯಾಗುವ ನಂಬರ್‌ಗೆ ಆರು ಅಂಕಿಯ ಕೋಡ್ ಅನ್ನು SMS ಮಾಡಿದ್ದೇನೆ. ದಯವಿಟ್ಟು ಆ ಕೋಡ್ ಹೇಳಿ, ಅಥವಾ ಕೀಪ್ಯಾಡ್‌ನಲ್ಲಿ ಒತ್ತಿ."
+  hi: "आख़िरी अंक {last4} वाले नंबर पर मैंने छह अंकों का कोड SMS से भेजा है। कृपया वह कोड बोलिए, या कीपैड पर दबाइए।"
 # Report status and price (C-06): code says these, so no wording can leak or promise anything.
 report_private:
   en: "I can talk about reports only with the patient. Please ask them to call or write to us from their own number."
@@ -87,9 +100,9 @@ whatsapp_text_only:
   kn: "ಇಲ್ಲಿ ನಾನು ಬರೆದ ಸಂದೇಶಗಳನ್ನು ಮಾತ್ರ ಓದಬಲ್ಲೆ. ದಯವಿಟ್ಟು ಬೇಕಾದದ್ದನ್ನು ಬರೆಯಿರಿ, ಅಥವಾ ಈ ನಂಬರ್‌ಗೆ ಕರೆ ಮಾಡಿ ಮಾತನಾಡಿ."
   hi: "यहाँ मैं सिर्फ़ लिखे हुए संदेश पढ़ सकती हूँ। कृपया अपनी ज़रूरत लिखिए, या इसी नंबर पर कॉल करके बात कीजिए।"
 greeting:
-  en: "Hello, this is Anshin at the hospital. How can I help you?"
-  kn: "ನಮಸ್ಕಾರ, ಆಸ್ಪತ್ರೆಯಿಂದ ಅನ್ಶಿನ್ ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ. ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಲಿ?"
-  hi: "नमस्ते, अस्पताल से अंशिन बोल रही हूँ। मैं आपकी क्या मदद करूँ?"
+  en: "Hello, this is Anshin at the hospital. Are you a new patient, or have you visited us before?"
+  kn: "ನಮಸ್ಕಾರ, ಆಸ್ಪತ್ರೆಯಿಂದ ಅನ್ಶಿನ್ ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ. ನೀವು ಹೊಸ ರೋಗಿಯೇ, ಅಥವಾ ಮೊದಲು ನಮ್ಮಲ್ಲಿಗೆ ಬಂದಿದ್ದೀರಾ?"
+  hi: "नमस्ते, अस्पताल से अंशिन बोल रही हूँ। क्या आप नए मरीज़ हैं, या पहले हमारे यहाँ आ चुके हैं?"
 llm_key_not_set:
   en: "I can hear you, but my language model key is not set yet, so I cannot answer. Please ask the team to add it."
   kn: "ನಿಮ್ಮ ಮಾತು ಕೇಳಿಸುತ್ತಿದೆ, ಆದರೆ ಉತ್ತರಿಸಲು ಬೇಕಾದ ಕೀ ಇನ್ನೂ ಸೇರಿಸಿಲ್ಲ."
