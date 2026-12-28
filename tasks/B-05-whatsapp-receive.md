@@ -1,7 +1,7 @@
 # B-05: WhatsApp receive
 
 **Owner:** Role B (name: Anurag)  **Size:** M  **Needs:** B-04  **Due:** 22:00 IST
-**Status:** To do
+**Status:** In review (built and tested against a fake Meta; no real message received yet: needs the server)
 
 ## Goal
 A patient's real WhatsApp message reaches the same journey as their call and gets a reply in
@@ -56,10 +56,10 @@ None new (B-03 and B-04 keys, `DEMO_PHONE_MAP` on the server).
 - [ ] On the AWS link, Lakshmi's phone sends "मेरी अपॉइंटमेंट कल शाम को कर दो" (or similar) and
       gets a Hindi reply that knows her booking; the reschedule goes through the guards.
 - [ ] The same journey shows the call and the WhatsApp turns on the dashboard.
-- [ ] Re-posting the same webhook body gives no second reply.
-- [ ] A message from an unknown recipient number gets the verification flow, not a crash.
-- [ ] The simulator (`/whatsapp`, `make chat`) still works with no token set.
-- [ ] `make test` and `make lint` pass.
+- [x] Re-posting the same webhook body gives no second reply. *(fake Meta)*
+- [x] A message from an unknown recipient number gets the verification flow, not a crash. *(fake Meta)*
+- [x] The simulator (`/whatsapp`, `make chat`) still works with no token set.
+- [x] `make test` and `make lint` pass.
 
 ## Test
 ```bash
@@ -73,7 +73,12 @@ and check that no second reply arrives.
 - Step 4 (one turn function, keyed by the phone number) is done earlier, in B-06:
   `run_whatsapp_turn(db, phone, body, lang)` in `services/api/app/whatsapp_turn.py`. Unknown numbers
   already have their own thread in the list (step 9).
-(Anything that differs.)
+- Built 28 December by Jiten, with Role B's permission: `services/api/app/whatsapp_receive.py`.
+- **Senders can hide their number** (WhatsApp usernames, 2026). Meta then sends `from_user_id`
+  and no `from`. They get answers too, but Anshin must ask them for a number.
+- Clearly English messages get an English answer. Kannada or Hindi in Latin letters keeps the
+  chat's language, or the patient's preferred one.
+- The number of a person who is not on record is kept in the outbox only until the reply is sent.
 
 ## Hand-off
 Tell the team: demo steps 2 and 3 work on AWS. Tell Role C: C-01 can run WhatsApp-channel cases

@@ -1,7 +1,8 @@
 """Meta's WhatsApp Cloud API webhook (task B-03): checks who is calling, then sorts the events.
 
-Calls go to ``whatsapp_calls.on_call_event``. Messages (B-05) and delivery statuses (B-04) are
-only counted in the log until those tasks land; the simulated inbox does not use this file.
+Calls go to ``whatsapp_calls.on_call_event``, messages to ``whatsapp_receive.on_message`` and
+delivery statuses to ``outbox_dispatcher.apply_status``. The simulated inbox does not use this
+file.
 Nothing from an event is logged except counts: events carry phone numbers and message text.
 """
 
@@ -13,12 +14,15 @@ import hmac
 import json
 import logging
 import re
+from collections.abc import Coroutine
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from ..deps import settings
+from ..outbox_dispatcher import apply_status
 from ..whatsapp_calls import on_call_event
+from ..whatsapp_receive import on_message
 
 log = logging.getLogger("anshin.whatsapp_webhook")
 router = APIRouter(prefix="/webhooks/whatsapp", tags=["whatsapp"])
@@ -40,6 +44,12 @@ async def verify(
         log.warning("webhook check with a wrong verify token")
         return Response("wrong verify token", status_code=403)
     return Response(challenge, media_type="text/plain")
+
+
+def _later(work: Coroutine[Any, Any, str]) -> None:
+    task = asyncio.create_task(work)
+    _running.add(task)
+    task.add_done_callback(_running.discard)
 
 
 def signed(body: bytes, header: str) -> bool:
@@ -66,38 +76,36 @@ async def receive(request: Request) -> dict[str, bool]:
     except ValueError as exc:
         raise HTTPException(400, "not JSON") from exc
     for field, value in _changes(payload):
-        if field == "calls":
-            contacts = _list(value, "contacts")
-            _log_errors(value)
-            for call in _list(value, "calls"):
-                if isinstance(call, dict):
-                    task = asyncio.create_task(on_call_event(call, contacts))
-                    _running.add(task)
-                    task.add_done_callback(_running.discard)
-        elif field == "messages":
-            # TODO(role-b): B-05 (messages) and B-04 (statuses)
-            log.info(
-                "webhook: %d message(s), %d status(es), not handled yet",
-                len(_list(value, "messages")),
-                len(_list(value, "statuses")),
-            )
+        if field not in ("calls", "messages"):
+            continue
+        _log_errors(value)
+        contacts = _list(value, "contacts")
+        for item in _dicts(value, field):
+            _later(on_call_event(item, contacts) if field == "calls" else on_message(item))
+        if field == "messages":
+            for item in _dicts(value, "statuses"):
+                _later(apply_status(item))
     return {"received": True}
 
 
 def _log_errors(value: dict[str, Any]) -> None:
-    """Meta's reasons why a call did not work, for example no payment method on the account.
-    Without the numbers its texts can contain."""
+    """Meta's reasons why a call or a message did not work, for example no payment method on
+    the account. Without the numbers its texts can contain."""
     for source in [value, *_list(value, "calls")]:
         for error in _list(source, "errors"):
             if isinstance(error, dict):
                 text = f"{error.get('title') or ''} {error.get('message') or ''}".strip()
                 text = re.sub(r"\d{5,}", "#", text)[:200]
-                log.warning("Meta reports a call error, code %s: %s", error.get("code"), text)
+                log.warning("Meta reports an error, code %s: %s", error.get("code"), text)
 
 
 def _list(value: Any, key: str) -> list[Any]:
     found = value.get(key) if isinstance(value, dict) else None
     return found if isinstance(found, list) else []
+
+
+def _dicts(value: Any, key: str) -> list[dict[str, Any]]:
+    return [item for item in _list(value, key) if isinstance(item, dict)]
 
 
 def _changes(payload: Any) -> list[tuple[str, dict[str, Any]]]:

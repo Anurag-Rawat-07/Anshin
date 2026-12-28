@@ -1,7 +1,7 @@
 # B-04: WhatsApp send through the Cloud API
 
 **Owner:** Role B (name: Anurag)  **Size:** M  **Needs:** B-03  **Due:** 21:00 IST
-**Status:** To do
+**Status:** In review (built and tested against a fake Meta; no real message sent yet: needs the server)
 
 ## Goal
 Every WhatsApp update in the outbox (booking confirmation, prep, token, reminders) reaches the
@@ -62,21 +62,41 @@ the SMS fallback kept. This is demo step 2.
 - [ ] On the AWS link, a booking for a demo patient puts a confirmation on that patient's real
       phone (inside the window: text; outside: the template once approved).
 - [ ] The outbox row shows `sent` → `delivered` → `read` on the dashboard as the phone reads it.
-- [ ] With the `whatsapp` toggle on in `/dev`, the update goes by SMS (mock) once, no duplicate.
-- [ ] A send that Meta fails (for example to a non-recipient number) ends in exactly one SMS.
+- [x] With the `whatsapp` toggle on in `/dev`, the update goes by SMS (mock) once, no duplicate.
+- [x] A send that Meta fails (for example to a non-recipient number) ends in exactly one SMS.
+      *(Both checked with `make whatsapp-smoke`, a fake Meta.)*
 - [ ] The template is submitted; its status is in Notes.
-- [ ] No real phone number in git; `make test` and `make lint` pass.
+- [x] No real phone number in git; `make test` and `make lint` pass.
 
 ## Test
 ```bash
 make outbox-smoke                                # local: toggle path still exactly one SMS
+make whatsapp-smoke                              # local: 30 checks against a fake Meta
 # on AWS: book through the WhatsApp simulator or a call for the demo patient, then watch
 docker compose -f docker-compose.prod.yml logs -f api | grep -i -E "outbox|whatsapp"
 ```
 Check the phone, then `https://<host>/dashboard` (outbox list).
 
 ## Notes
-(Template status, Meta error codes seen, anything that differs.)
+Built 28 December by Jiten, with Role B's permission. Code: `services/api/app/whatsapp_cloud.py`
+(Meta) and `outbox_dispatcher.py` (rows, statuses, SMS).
+
+- **No new version setting.** `WHATSAPP_CLOUD_API_VERSION` (A-03) is used for messages too.
+- **Demo patients with made-up numbers stay in the simulator** (DECISIONS 41). Set
+  `DEMO_PHONE_MAP` on the server, or Ravi and Lakshmi get nothing on a phone. It is applied at each
+  start, so a restart of the api is enough.
+- **The window** (DECISIONS 42): a WhatsApp call opens it too. So a confirmation after a call goes
+  as normal text, and the template is only needed for a booking made in the browser.
+- **The template, not submitted yet.** Name `anshin_booking_confirmation`, category Utility,
+  languages `en`, `hi`, `kn`, two variables: `{{1}}` = patient and time, `{{2}}` = doctor and
+  department. English body: "Your appointment is confirmed. {{1}}, with {{2}}. Reply here to change
+  it." After Meta approves it, set `WHATSAPP_BOOKING_TEMPLATE=anshin_booking_confirmation`. The
+  code takes the two values from lines 2 and 3 of `booking_confirmed` in `messages.yaml`; a test
+  fails if C-11 changes those lines.
+- **Not found in Meta's docs:** the limits for template values, and the field
+  `biz_opaque_callback_data` on the send page (the status page describes it). If Meta refuses the
+  field, statuses still match by message id.
+- Template status: (write it here). Meta error codes seen: (write them here).
 
 ## Hand-off
 Tell Role C (C-03 can describe the confirmation) and the team (demo step 2 works). B-05 starts.

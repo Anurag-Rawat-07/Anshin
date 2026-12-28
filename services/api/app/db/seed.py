@@ -13,7 +13,7 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 
-from anshin_core.identity.hashing import hash_identity, last4
+from anshin_core.identity.hashing import hash_identity, last4, normalize_phone
 from sqlalchemy.dialects.postgresql import insert
 
 from ..deps import IST, settings
@@ -51,6 +51,46 @@ def _at(day_offset: int, hhmm: str) -> datetime:
 
 def slot_id(prac: str, start: datetime) -> str:
     return f"slot_{prac}_{start:%Y%m%d_%H%M}"
+
+
+def demo_phones(raw: str) -> dict[str, str]:
+    """``DEMO_PHONE_MAP``: patient id -> a team member's real number (digits)."""
+    out = {}
+    for item in filter(None, (part.strip() for part in raw.split(","))):
+        patient_id, _, phone = item.partition("=")
+        digits = normalize_phone(phone)
+        if not 12 <= len(digits) <= 15:
+            log.warning("DEMO_PHONE_MAP: no usable number for %s", patient_id.strip()[:40])
+            continue
+        out[patient_id.strip()] = digits
+    return out
+
+
+async def _use_real_phones(s) -> None:
+    """Runs on every start, so a changed map works without a fresh database."""
+    for patient_id, phone in demo_phones(settings.demo_phone_map).items():
+        patient = await s.get(Patient, patient_id)
+        if patient is None:
+            log.warning("DEMO_PHONE_MAP: no patient %s", patient_id[:40])
+            continue
+        patient.phone = f"+{phone}"
+        for kind in ("phone", "whatsapp"):
+            value_hash = hash_identity(kind, phone)
+            who = {"patient_id": patient_id, "verified_at": datetime.now(IST)}
+            row = insert(ChannelIdentity).values(
+                id=f"ci_{kind[0]}_{value_hash[:20]}",
+                hospital_id=patient.hospital_id,
+                kind=kind,
+                value_hash=value_hash,
+                last4=last4(phone),
+                **who,
+            )
+            # The number may have written to us before it was in the map.
+            await s.execute(
+                row.on_conflict_do_update(
+                    index_elements=["hospital_id", "kind", "value_hash"], set_=who
+                )
+            )
 
 
 async def _upsert(session, model, rows: list[dict]) -> None:
@@ -134,6 +174,7 @@ async def seed() -> None:
                 for i in p.get("identities", [])
             ],
         )
+        await _use_real_phones(s)
         await _upsert(s, FamilyLink, _load("family_links.json"))
 
         # Slots: next N days, relative to today.

@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     # WhatsApp calls through LiveKit Cloud's WhatsApp connector (api: app/whatsapp_calls.py)
     whatsapp_connector_enabled: bool = False
     whatsapp_cloud_api_version: str = "27.0"  # the connector supports 23.0 to 27.0
+    whatsapp_graph_url: str = "https://graph.facebook.com"  # a fake Meta in the tests
+    whatsapp_timeout_ms: int = 5000
+    # Name of the approved template for a booking confirmation outside the 24-hour window.
+    # Empty: Meta refuses those, and they go by SMS
+    whatsapp_booking_template: str = ""
+    # Demo patients who get a real phone: "pat_ravi=91XXXXXXXXXX,pat_lakshmi=91XXXXXXXXXX"
+    demo_phone_map: str = ""
     wa_call_bridge_shared_secret: str = ""  # only for the unused services/wa_call_bridge
 
     # --- Infra ---

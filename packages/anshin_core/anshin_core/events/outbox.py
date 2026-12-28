@@ -12,7 +12,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 OutboxChannel = Literal["whatsapp", "sms"]
-OutboxStatus = Literal["pending", "sent", "delivered", "failed", "fallback"]
+OutboxStatus = Literal["pending", "sent", "delivered", "read", "failed", "fallback"]
 
 
 class OutboxMessage(BaseModel):

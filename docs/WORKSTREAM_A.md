@@ -132,7 +132,7 @@ it is not used (`plan.md` N13).
    `LIVEKIT_URL=wss://…`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`. A dashboard test token lasts about a
    day; use a system user's token for the demo.
 3. In Meta's dashboard, WhatsApp → Configuration: callback URL `https://<host>/webhooks/whatsapp`, the
-   same verify token, then subscribe to the field `calls`.
+   same verify token, then subscribe to the fields `calls` and `messages`.
 4. Switch calling on for the number. It is off by default. On the server, with the two values from `.env`:
    ```bash
    curl -X POST "https://graph.facebook.com/v23.0/$WHATSAPP_PHONE_NUMBER_ID/settings" \

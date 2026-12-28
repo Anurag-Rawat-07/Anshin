@@ -22,6 +22,7 @@ const STATUS: Record<
   OutboxStatus,
   { label: string; variant: "success" | "muted" | "destructive" }
 > = {
+  read: { label: "Read", variant: "success" },
   delivered: { label: "Delivered", variant: "success" },
   sent: { label: "Sent", variant: "success" },
   pending: { label: "Sending…", variant: "muted" },
