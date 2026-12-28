@@ -31,11 +31,12 @@ from dataclasses import replace
 from functools import lru_cache
 from typing import Any, Literal
 
+import httpx
 from pydantic import BaseModel
 
 from .config import Settings, get_settings, key_status
 from .handoff.waiting import next_waiting_line
-from .journey.machine import JourneySnapshot, apply_tool_result, raise_urgency
+from .journey.machine import JourneySnapshot, apply_tool_result, raise_urgency, transition
 from .journey.states import Actor, Channel, JourneyState, Urgency
 from .keypad import keypad_accept_text, keypad_prompt, remember_offers
 from .llm import KeyNotSet, LLMError, LLMMessage, get_llm
@@ -51,6 +52,7 @@ from .safety import KeywordRules, UrgencyScorer
 from .safety.classifier_client import classify_sentence
 from .safety.output_filter import filter_sentence
 from .tools import escalate as escalate_tool
+from .tools import fhir
 from .tools.common import ToolError
 from .tools.context import CallContext
 from .tools.create_callback import open_ticket
@@ -425,6 +427,23 @@ async def _run_tool_with_holding(
     yield result
 
 
+async def _reopen_booking(ctx: CallContext, patient_id: str) -> dict[str, Any] | None:
+    """A visit that was cancelled or is over leaves the journey at REMIND_RESCHEDULE with
+    nothing to move. The patient may then book again. If the scheduling system does not
+    answer, nothing changes."""
+    if ctx.journey.state is not JourneyState.REMIND_RESCHEDULE:
+        return None
+    try:
+        if await fhir.upcoming_appointments(ctx, patient_id):
+            return None
+    except (ToolError, httpx.HTTPError):
+        return None
+    ctx.journey, changed = transition(
+        ctx.journey, JourneyState.OFFER_AND_BOOK, reason="no visit is booked any more"
+    )
+    return changed
+
+
 async def _after_tool(
     ctx: CallContext, proposal: ToolProposal, result: ToolResult
 ) -> AsyncIterator[OrchestratorOutput]:
@@ -432,6 +451,9 @@ async def _after_tool(
         return
     if proposal.tool in ("verify_caller", "register_patient") and result.result:
         await bind_journey(ctx, result.result["patient_id"])
+        if reopened := await _reopen_booking(ctx, result.result["patient_id"]):
+            await save_journey(ctx)
+            yield _event(ctx, "journey.state_changed", reopened)
     if proposal.tool == "check_slots":
         remember_offers(ctx, result.result)
     ctx.journey, changed = apply_tool_result(ctx.journey, proposal.tool, True)
