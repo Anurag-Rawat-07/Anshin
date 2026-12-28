@@ -47,7 +47,7 @@ export const CALL_SCENARIOS: Scenario[] = [
       },
       {
         say: { en: "Yes, that is right.", kn: "ಹೌದು, ಸರಿಯಾಗಿದೆ.", hi: "हाँ, सही है।" },
-        then: "A code goes to your phone. In this demo it shows as “Demo SMS” on the front desk.",
+        then: "A code goes to your phone. In this demo it shows as “Demo SMS”, here and on the front desk.",
       },
       {
         say: {

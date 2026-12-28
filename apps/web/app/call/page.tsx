@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useContext, useEffect, useState } from "react";
 import { ArrowUpRight, Loader2, Phone } from "lucide-react";
+import { DemoCodes } from "@/components/DemoCodes";
 import { DemoCues } from "@/components/DemoCues";
 import { KeyNotSetBanner } from "@/components/KeyNotSetBanner";
 import { LogoMark } from "@/components/Logo";
@@ -132,6 +133,7 @@ export default function CallPage() {
 
         <VoiceLoadingBanner />
         <KeyNotSetBanner keys={["SARVAM", "LLM"]} />
+        {session && <DemoCodes callId={session.room} />}
 
         <div className="space-y-3 rounded-xl border border-border bg-card p-4">
           <div>
