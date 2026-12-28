@@ -52,6 +52,7 @@ make whatsapp-smoke                # B-04, B-05: real WhatsApp messages against 
 make whatsapp-tunnel               # real WhatsApp on your computer: ngrok, Meta's webhook only (docs/WORKSTREAM_A.md)
 make ladder-smoke                  # B-07: nurse, backup, urgent callback with real LiveKit participants (throwaway DB)
 make pii-smoke                     # patient data is encrypted in the DB, ABHA plugs in (throwaway DB)
+make clinic-smoke                  # clinic setup: upload a list of doctors, book with them, go back (throwaway DB)
 make test-services                 # agent and api tests with fakes
 make chat ARGS="--phone 9845045567 --lang kn"   # terminal WhatsApp simulator (same endpoint) + live tool/state events
 make engine-e2e E2E_LANG=kn          # tools on real mocks + scripted WhatsApp booking with the real LLM (throwaway DB)

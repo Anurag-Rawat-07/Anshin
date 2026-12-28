@@ -18,6 +18,7 @@ from .routers import (
     audit,
     calls,
     chaos,
+    clinic,
     dashboard,
     dev,
     engine_rpc,
@@ -76,6 +77,7 @@ app.add_middleware(
 
 for r in (
     status,
+    clinic,
     dashboard,
     escalations,
     followups,

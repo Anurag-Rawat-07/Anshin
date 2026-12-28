@@ -181,3 +181,14 @@ async def test_another_doctor_after_the_caller_said_yes():
     res = await run(later, "reschedule", **move, change_doctor=True)
     assert res.ok, res.reason
     assert later.doctor_change is None and h.appointments[aid]["status"] == "cancelled"
+
+
+def test_a_clinic_brings_departments_that_the_demo_hospital_does_not_have():
+    clinic = {"General Medicine", "Dentistry", "Paediatrics"}
+    assert department_for("tooth pain", clinic) == "Dentistry"
+    assert department_for("fever, for my child", clinic) == "Paediatrics"
+    assert department_for("fever", clinic) == "General Medicine"
+    assert department_for("knee pain", clinic) is None  # nobody here for it
+    # and nothing changes for the demo hospital
+    assert department_for("fever, for my child") == "General Medicine"
+    assert department_for("tooth pain") is None

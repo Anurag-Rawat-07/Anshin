@@ -57,3 +57,15 @@ export function elapsed(iso: string, now = Date.now()): string {
 export function lowerFirst(text: string): string {
   return text ? text[0].toLowerCase() + text.slice(1) : text;
 }
+
+/** The reason in an API error (`{"detail": "…"}`), or the error itself. */
+export function errorText(err: unknown): string {
+  const raw = String(err).replace(/^Error: \d+ /, "");
+  try {
+    const detail = JSON.parse(raw).detail;
+    if (typeof detail === "string") return detail;
+  } catch {
+    /* not JSON */
+  }
+  return raw;
+}

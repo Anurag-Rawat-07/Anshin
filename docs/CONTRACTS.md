@@ -79,6 +79,13 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | PUT | `/api/chaos/{flag}` | body `{enabled}`; flags: `stt`, `llm`, `booking`, `whatsapp`, `safety_classifier` |
 | POST | `/api/audit/reveal` | body `{patient_id, field: "name"\|"phone"\|"dob"\|"abha_number", staff, reason}`, or `escalation_id` / `callback_id` with `field: "phone"` (the number to call) → `{value, logged: true}` |
 | GET | `/api/audit` | recent audit rows |
+| GET | `/api/clinic` | who Anshin works for now → `ClinicNow`: `{name, uploaded, doctors: [{name, department, free_this_week}]}`. `uploaded` is false for the demo hospital |
+| GET | `/api/clinic/example.xlsx` | an example sheet to fill in |
+| POST | `/api/clinic/preview?filename=` | the body is the file itself (`.xlsx` or `.csv`, up to 1 MB) → `ClinicPreview`: `{clinic_name, doctors: ClinicDoctor[], problems: [{row, text}]}`. Nothing is saved. A row that is not clear is a problem, never a guess. 413 too large, 422 not readable (`detail` says why) |
+| POST | `/api/clinic` | body `ClinicSetup`: `{clinic_name, doctors: ClinicDoctor[], staff?}`, what a person confirmed → `ClinicNow`. Anshin then offers only these doctors, with slots for 14 days. 422 with the reason. Writes `audit_log` |
+| POST | `/api/clinic/reset` | body `{staff?}` → `ClinicNow`: the demo hospital again. Booked visits stay. Writes `audit_log` |
+
+`ClinicDoctor`: `{name, department, hours: [{days: 0..6 (0 = Monday), start: "HH:MM", end: "HH:MM"}], minutes, languages, qualification, by_reason, slots_per_week}`. `by_reason` is false for a department that `visit_reason.py` does not know: Anshin offers it only when the caller names it. The setup endpoints have no login, like the other staff pages of the demo.
 
 Patient app (demo): the patient picked on screen counts as signed in (verified). Its actions are tool proposals from the caller on channel `app`; `tool.proposed`, `tool.result` and `journey.state_changed` are published like any channel's.
 

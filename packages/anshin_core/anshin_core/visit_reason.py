@@ -9,7 +9,7 @@ rules check the caller's own words first, and ``check_slots`` checks the reason 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Container, Iterable
 
 GENERAL_MEDICINE = "General Medicine"
 
@@ -40,6 +40,33 @@ REASONS: list[tuple[str, list[str]]] = [
         + ["ಬಿಪಿ", "ಜ್ವರ", "ಕೆಮ್ಮು", "ಶೀತ", "ಜನರಲ್", "बीपी", "बुखार", "खांसी", "जुकाम", "जनरल"],
     ),
 ]
+#: departments that a clinic can bring with its own list of doctors (the clinic setup page)
+FIRST: list[tuple[str, list[str]]] = [
+    (
+        "Paediatrics",
+        ["child*", "baby", "babies", "infant*", "newborn*", "kid", "kids", "paediatr*"]
+        + ["pediatr*", "ಮಗು", "ಮಕ್ಕಳ", "बच्चा", "बच्चे", "बच्ची"],
+    ),
+    (
+        "Gynaecology",
+        ["pregnan*", "antenatal", "periods", "period pain", "menstrua*", "gynaec*", "gynec*"]
+        + ["obstetric*"],
+    ),
+]
+LAST: list[tuple[str, list[str]]] = [
+    (
+        "Dentistry",
+        ["tooth*", "teeth", "gum", "gums", "dent*", "cavity", "braces", "root canal"]
+        + ["ಹಲ್ಲು", "दांत", "दाँत"],
+    ),
+    (
+        "Dermatology",
+        ["skin", "rash*", "acne", "pimple*", "itch*", "hair fall", "hair loss", "dermat*"]
+        + ["ಚರ್ಮ", "त्वचा"],
+    ),
+    ("ENT", ["ent", "ear", "ears", "earache", "nose", "sinus*", "throat", "tonsil*", "hearing"]),
+    ("Ophthalmology", ["eye*", "vision", "eyesight", "ophthalm*", "ಕಣ್ಣ", "आंख", "आँख"]),
+]
 #: these say nothing about the department: "a routine check-up" with the heart doctor
 CHECK_UP = ["check", "check-up*", "checkup*", "routine", "regular", "follow-up", "follow up"]
 CHECK_UP += ["ಚೆಕಪ್", "चेकअप"]
@@ -62,10 +89,16 @@ def _plain(reason: str | None) -> str:
     return re.sub(r"\s+", " ", (reason or "").lower()).strip()
 
 
-def department_for(reason: str | None) -> str | None:
-    """The department for a reason, or ``None`` if the list does not know it."""
+def known_departments() -> list[str]:
+    return [dept for dept, _ in (*FIRST, *REASONS, *LAST)]
+
+
+def department_for(reason: str | None, here: Container[str] | None = None) -> str | None:
+    """The department for a reason, or ``None`` if the list does not know it. ``here``: the
+    departments that this hospital has; a reason for another one is then not known."""
     text = _plain(reason)
-    return next((dept for dept, words in REASONS if has_word(text, words)), None)
+    lists = REASONS if here is None else [x for x in (*FIRST, *REASONS, *LAST) if x[0] in here]
+    return next((dept for dept, words in lists if has_word(text, words)), None)
 
 
 def only_a_check_up(reason: str | None) -> bool:

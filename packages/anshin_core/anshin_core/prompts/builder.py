@@ -140,7 +140,7 @@ async def _visits_facts(ctx: CallContext, patient_id: str) -> list[str]:
 
 HISTORY_LINES = 8
 _DOCTORS: dict[str, tuple[float, list[dict[str, Any]]]] = {}  # FHIR base url -> (loaded at, them)
-DOCTORS_TTL_S = 300
+DOCTORS_TTL_S = 10  # short: a clinic can upload its own doctors
 
 
 async def _earlier_on_journey(ctx: CallContext) -> str | None:

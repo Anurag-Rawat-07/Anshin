@@ -75,7 +75,7 @@ def _department(
     """Code picks the department: from the reason, else the one the caller named, else (for "a
     routine check-up") the one of the last search, else General Medicine."""
     here = {p["department"] for p in pracs}
-    if (dept := department_for(reason)) in here:
+    if dept := department_for(reason, here):
         return dept
     if asked and any(_matches(asked, p) for p in pracs):
         return asked

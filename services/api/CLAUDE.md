@@ -13,6 +13,7 @@ The FastAPI gateway: dashboard APIs, channel endpoints, the `/ws/dashboard` hub,
 - **Patient data is encrypted in the database** (`db/crypto.py`, `PII_KEY`, DECISIONS #58). A new column that says who somebody is, or what they said, gets a `Sealed...` type. SQL cannot compare or sort it: search patients with `search_codes(...)` and `Patient.codes`, sort after loading. Check changes with `make pii-smoke`.
 - **Every Reveal writes `audit_log`** (`routers/audit.py`). Any new endpoint that returns unmasked PII must do the same. Lists return masked values only (`app/masking.py`).
 - **Handoff ladder (B-07):** `handoff_ladder.py` does what `anshin_core/handoff/ladder.py` decides, once a second. Only a person in the LiveKit room stops it, never a click or an LLM. Check changes with `make ladder-smoke`.
+- **Clinic setup** (`routers/clinic.py`, DECISIONS #63): `clinic_sheet.py` reads the sheet and never guesses, `clinic_setup.py` replaces the doctors. A doctor is made inactive, never deleted. A new fact about the demo hospital must not be said for an uploaded clinic (`Hospital.meta["uploaded"]`). Check changes with `make clinic-smoke`.
 - Every row and query carries `hospital_id` (`deps.HOSPITAL_ID`).
 - `/status` must never fail: it reports keys (LLM, WhatsApp) separately from service health (including speech `loading`/`ready`).
 - Endpoint or WS event shape changed → update `docs/CONTRACTS.md`, `anshin_core/models.py`, `apps/web/lib/types.ts` in the same commit.

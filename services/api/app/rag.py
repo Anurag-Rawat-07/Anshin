@@ -17,12 +17,51 @@ from anshin_core.rag.retrieve import DocsNotReady, Passage, pick
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 
-from .db.models import DocChunk
+from .db.models import DocChunk, Hospital
 from .db.session import SessionLocal
 from .deps import HOSPITAL_ID, settings
 
 log = logging.getLogger("anshin.rag")
 STATE: dict[str, str | int] = {"status": "loading", "chunks": 0}
+#: written from the list of doctors that a clinic uploaded and confirmed (clinic_setup.py)
+TIMINGS_DOC = "en/clinic_timings"
+DEMO_ONLY = [f"{x}/{d}" for x in ("en", "hi", "kn") for d in ("opd_timings", "visiting_rules")]
+
+
+async def save_timings() -> None:
+    """The doctors' timings of an uploaded clinic as an approved document, so Anshin can answer
+    questions about them. Runs again after the start, if the model was not ready before."""
+    if STATE["status"] != "ready":
+        return
+    async with SessionLocal() as s:
+        hospital = await s.get(Hospital, HOSPITAL_ID)
+        lines = hospital.meta.get("timings") if hospital else None
+    if not lines:
+        return
+    texts = [
+        "# Doctors' OPD hours\n\n" + "\n".join(f"- {x}" for x in lines[i : i + 5])
+        for i in range(0, len(lines), 5)
+    ]
+    vectors = await asyncio.to_thread(embed.embed_passages, [f"Opd Timings\n{t}" for t in texts])
+    async with SessionLocal() as s:
+        await s.execute(
+            delete(DocChunk).where(
+                DocChunk.hospital_id == HOSPITAL_ID, DocChunk.doc_id == TIMINGS_DOC
+            )
+        )
+        s.add_all(
+            DocChunk(
+                hospital_id=HOSPITAL_ID,
+                doc_id=TIMINGS_DOC,
+                lang="en",
+                title="Opd Timings",
+                chunk_index=i,
+                text=t,
+                embedding=v,
+            )
+            for i, (t, v) in enumerate(zip(texts, vectors, strict=True))
+        )
+        await s.commit()
 
 
 async def ingest() -> int:
@@ -72,6 +111,7 @@ async def run_ingest() -> None:
         await asyncio.to_thread(embed.load)
         STATE["chunks"] = await ingest()
         STATE["status"] = "ready"
+        await save_timings()
         log.info("RAG ready: %s chunks from approved_docs", STATE["chunks"])
     except Exception as exc:  # noqa: BLE001 - no network / bad doc: degrade, never crash
         STATE["status"] = "down"
@@ -86,10 +126,13 @@ async def search(
     q = await asyncio.to_thread(embed.embed_query, query)
     distance = DocChunk.embedding.cosine_distance(q)
     async with SessionLocal() as s:
+        hospital = await s.get(Hospital, hospital_id)
+        # The demo hospital's timings and rules are not true for a clinic with its own doctors.
+        not_ours = DEMO_ONLY if hospital and hospital.meta.get("uploaded") else [TIMINGS_DOC]
         rows = (
             await s.execute(
                 select(DocChunk, distance.label("d"))
-                .where(DocChunk.hospital_id == hospital_id)
+                .where(DocChunk.hospital_id == hospital_id, DocChunk.doc_id.not_in(not_ours))
                 .order_by(distance)
                 .limit(k * 4)
             )

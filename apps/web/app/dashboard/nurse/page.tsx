@@ -21,7 +21,7 @@ import { LIVEKIT_URL, api } from "@/lib/api";
 import { useArrivals, useNow } from "@/lib/hooks";
 import { isSample, rungText } from "@/lib/labels";
 import type { Escalation, EventType, ResolveMode, StaffJoinResponse } from "@/lib/types";
-import { LANG_LABEL, clock, cn, lowerFirst, waited } from "@/lib/utils";
+import { LANG_LABEL, clock, cn, errorText, lowerFirst, waited } from "@/lib/utils";
 import { useLiveEvents } from "@/lib/ws";
 
 // livekit-client touches browser APIs; load it on the client only.
@@ -33,17 +33,6 @@ const RELOAD_ON = new Set<EventType>([
   "journey.state_changed",
   "call.ended",
 ]);
-
-function errorText(err: unknown): string {
-  const raw = String(err).replace(/^Error: \d+ /, "");
-  try {
-    const detail = JSON.parse(raw).detail;
-    if (typeof detail === "string") return detail;
-  } catch {
-    /* not JSON */
-  }
-  return raw;
-}
 
 function UrgencyLabel({ e }: { e: Escalation }) {
   if (e.urgency === "HIGH") return <Badge variant="destructive">Urgent</Badge>;

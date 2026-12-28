@@ -17,6 +17,7 @@ import { Logo } from "./Logo";
 const STAFF = [
   { href: "/dashboard", label: "Front desk" },
   { href: "/dashboard/nurse", label: "Nurse queue" },
+  { href: "/setup", label: "Clinic setup" },
 ];
 const PATIENT = [
   { href: "/call", label: "Call", icon: Phone },

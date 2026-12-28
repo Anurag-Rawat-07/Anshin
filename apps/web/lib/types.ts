@@ -36,6 +36,40 @@ export interface KeyStatus {
 
 export type ServiceHealth = "ok" | "down" | "unknown";
 
+/** 0 = Monday. Times are "HH:MM" in the clinic's own time. */
+export interface ClinicHours {
+  days: number[];
+  start: string;
+  end: string;
+}
+
+/** One doctor of a clinic's own list. `by_reason`: Anshin can choose this department from the
+ *  reason of the visit; otherwise only when the caller names the department or the doctor. */
+export interface ClinicDoctor {
+  name: string;
+  department: string;
+  hours: ClinicHours[];
+  minutes: number;
+  languages: string[];
+  qualification: string;
+  by_reason: boolean;
+  slots_per_week: number;
+}
+
+/** POST /api/clinic/preview: what the sheet says. `row` as Excel counts; 0 = the whole sheet. */
+export interface ClinicPreview {
+  clinic_name: string | null;
+  doctors: ClinicDoctor[];
+  problems: { row: number; text: string }[];
+}
+
+/** GET /api/clinic: who Anshin works for now. `uploaded` is false for the demo hospital. */
+export interface ClinicNow {
+  name: string;
+  uploaded: boolean;
+  doctors: { name: string; department: string; free_this_week: number }[];
+}
+
 /** Speech readiness (Sarvam): "ready" when SARVAM_API_KEY is set, else "down". */
 export interface SpeechStatus {
   status: "loading" | "ready" | "down";

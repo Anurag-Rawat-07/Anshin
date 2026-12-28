@@ -53,9 +53,10 @@ def practitioner_from(resource: dict[str, Any]) -> dict[str, Any]:
 
 
 async def practitioners(ctx: CallContext) -> list[dict[str, Any]]:
+    """The doctors who see patients now (FHIR ``active``)."""
     r = await _get(ctx, "Practitioner")
     r.raise_for_status()
-    return [practitioner_from(p) for p in _entries(r.json())]
+    return [practitioner_from(p) for p in _entries(r.json()) if p.get("active", True)]
 
 
 async def practitioner(ctx: CallContext, pid: str) -> dict[str, Any] | None:

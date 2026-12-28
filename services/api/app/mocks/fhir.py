@@ -72,6 +72,7 @@ def fhir_practitioner(d: MockPractitioner) -> dict:
     return {
         "resourceType": "Practitioner",
         "id": d.id,
+        "active": d.active,
         "name": [{"text": d.name}],
         "gender": d.gender,
         "qualification": [{"code": {"text": d.qualification}}],

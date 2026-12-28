@@ -14,6 +14,7 @@ import { VoiceLoadingBanner } from "@/components/VoiceLoadingBanner";
 import { PhoneFrame } from "@/components/patient/ui";
 import { LIVEKIT_URL, api } from "@/lib/api";
 import { CALL_SCENARIOS } from "@/lib/demo";
+import { useClinicName } from "@/lib/hooks";
 import { LangContext, useT } from "@/lib/i18n";
 import type { WhatsAppThread } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -34,11 +35,13 @@ const CALLERS: { id: string; name: string; note: string }[] = [
 ];
 
 function IdleScreen({
+  hospital,
   callerLabel,
   busy,
   onCall,
   error,
 }: {
+  hospital: string;
   callerLabel: string;
   busy: boolean;
   onCall: () => void;
@@ -50,7 +53,7 @@ function IdleScreen({
   return (
     <div className="flex flex-1 flex-col items-center px-6 pb-14 pt-16 text-white">
       <LogoMark className="h-24 w-24 text-[#2a7aa0]" />
-      <p className="mt-4 text-[26px] font-semibold">{t("hospital_name")}</p>
+      <p className="mt-4 text-center text-[26px] font-semibold">{hospital}</p>
       <p className="text-[15px] text-white/60">080-0000-0000</p>
       <p className="mt-6 rounded-full bg-white/10 px-3 py-1 text-[13px] text-white/80">
         {t("calling_from")}: {callerLabel}
@@ -78,6 +81,7 @@ function IdleScreen({
 
 export default function CallPage() {
   const t = useT();
+  const hospital = useClinicName() ?? t("hospital_name");
   const { lang } = useContext(LangContext);
   const [session, setSession] = useState<{
     token: string;
@@ -184,10 +188,16 @@ export default function CallPage() {
               token={session.token}
               serverUrl={session.url ?? LIVEKIT_URL}
               onEnd={() => setSession(null)}
-              title={t("hospital_name")}
+              title={hospital}
             />
           ) : (
-            <IdleScreen callerLabel={callerLabel} busy={busy} onCall={start} error={error} />
+            <IdleScreen
+              hospital={hospital}
+              callerLabel={callerLabel}
+              busy={busy}
+              onCall={start}
+              error={error}
+            />
           )}
         </PhoneFrame>
       </div>

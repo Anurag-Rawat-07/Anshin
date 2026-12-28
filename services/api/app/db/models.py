@@ -335,6 +335,8 @@ class MockPractitioner(Base):
     department: Mapped[str] = mapped_column(String(80))
     languages: Mapped[list[Any]] = mapped_column(default=list)
     qualification: Mapped[str] = mapped_column(String(200), default="")
+    #: false: not offered any more, but the visits already booked keep their doctor
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
 
 
 class MockSlot(Base):

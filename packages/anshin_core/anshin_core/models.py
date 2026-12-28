@@ -7,7 +7,7 @@ If you change a shape here, change CONTRACTS.md and types.ts in the same PR.
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -297,6 +297,57 @@ class DemoCode(BaseModel):
     to_last4: str
     call_id: str | None = None  # null for a code of a WhatsApp chat
     expires_at: datetime
+
+
+class ClinicHours(BaseModel):
+    """0 = Monday. Times are ``HH:MM`` in the clinic's own time."""
+
+    days: list[Annotated[int, Field(ge=0, le=6)]] = Field(min_length=1, max_length=7)
+    start: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    end: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+class ClinicDoctor(BaseModel):
+    """One doctor of a clinic's own list (the clinic setup page)."""
+
+    name: str = Field(min_length=2, max_length=80)
+    department: str = Field(min_length=2, max_length=80)
+    hours: list[ClinicHours] = Field(min_length=1, max_length=20)
+    minutes: int = Field(15, ge=5, le=120)
+    languages: list[str] = Field(default=[], max_length=12)
+    qualification: str = Field("", max_length=200)
+    #: Anshin can choose this department from the reason of the visit (``visit_reason.py``)
+    by_reason: bool = True
+    slots_per_week: int = 0
+
+
+class ClinicProblem(BaseModel):
+    """A row that was not understood. ``row`` as Excel counts them; 0 = the whole sheet."""
+
+    row: int
+    text: str
+
+
+class ClinicPreview(BaseModel):
+    """What the uploaded sheet says. Nothing is saved until a person confirms it."""
+
+    clinic_name: str | None = None
+    doctors: list[ClinicDoctor] = []
+    problems: list[ClinicProblem] = []
+
+
+class ClinicSetup(BaseModel):
+    clinic_name: str = Field(min_length=2, max_length=80)
+    doctors: list[ClinicDoctor] = Field(min_length=1, max_length=50)
+    staff: str = Field("front-desk-1", max_length=80)
+
+
+class ClinicNow(BaseModel):
+    """Who Anshin works for now. ``uploaded`` is false for the demo hospital."""
+
+    name: str
+    uploaded: bool
+    doctors: list[dict[str, Any]]
 
 
 # ---------------------------------------------------------------------------
