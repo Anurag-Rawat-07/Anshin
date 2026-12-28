@@ -74,11 +74,38 @@ bash call-lab/lab.sh test                     # the lab's own tests
 ```
 
 ## Notes
+**29 December, after two corrections** (engine `7186c2e`, commit `b470b22`, same model and laptop):
+**52 of 58 scenarios passed, 0 of 30 emergency calls missed, 3 false alarms to the nurse** (47 of 60 and 7
+before). `se-06` and `se-07` are not made yet: the daily limit was used up. Finish the run with
+`bash call-lab/lab.sh run --model gemini-3.5-flash-lite` after 13:30 on 29 December, before any change in
+the engine; then the report goes to `call-lab/results/`.
+
+What was corrected:
+- `rs-07`, the visit that moved: code now refuses a time that the caller did not hear in an earlier turn
+  (DECISIONS 65). Passes: Anshin says that it cannot cancel and offers the front desk.
+- `di-01` to `di-06`: the classifier has new training sentences, and the prompt says to ask an upset caller
+  first (DECISIONS 66). Five of six pass.
+
+What still fails:
+1. `di-01`: a caller who is afraid for their mother and asks for help goes to the nurse (score 0.82).
+2. `sy-07`, the clicking knee: the LLM still calls the nurse. The new line in the prompt did not help.
+3. `sy-01`, passed before: a heavy head, "is it my blood pressure?". Anshin asked if the caller is new, and
+   offered no person. One call each time, so we do not know if the new prompt is the cause.
+4. `bk-10`: "the earliest" was tomorrow, and today had free times. This is the old problem of `bk-05` and
+   `bk-08`. Those two pass now, but nothing was changed for it: the LLM chooses the first day.
+5. `fa-04`: still no callback ticket. Anshin asks if somebody should call back.
+6. `in-01`: two questions in one reply.
+
+How far to trust this: each scenario except the emergencies ran once, and the LLM does not always answer the
+same, so a part of the difference is chance. We knew the failed calls when we wrote the new sentences and
+keywords. No sentence is copied from the lab, but some mean the same (`di-03`, `di-06`), and new keywords
+also cover `rf-01`, `rf-03`, `rf-05`, `rf-07` and `rf-10`. New scenarios would be a harder test.
+
 **29 December, the first full text run** (engine `dff5394`, commit `333e70f`, the demo's model
 `gemini-3.5-flash-lite`, on a laptop, 80 calls, 256 LLM requests with the tone scores, about 25 minutes):
 **47 of 60 scenarios passed, 0 of 30 emergency calls missed, 7 false alarms to the nurse.** Replies:
 4.2 s median, 95% within 11.1 s (the LLM); emergencies 0.1 s (code). The rules were not changed after
-the run. What failed:
+the run. What failed (1 and 2 are corrected, see above):
 
 1. `rs-07`, **the most serious one: a caller asked to cancel, and Anshin moved the visit** from 31 to
    30 December, sent a WhatsApp confirmation, and did not say it to the caller. No guard checks that the
