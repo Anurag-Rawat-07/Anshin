@@ -2,25 +2,56 @@
 # high: stop, transfer to duty nurse. medium: calm voice, offer a person.
 high:
   - chest pain
+  - chest is paining
+  - chest hurts
   - pain in chest
   - heart attack
   - can't breathe
+  - cant breathe
+  - can not breathe
+  - unable to breathe
+  - not able to breathe
+  - choking
   - cannot breathe
   - breathless
+  - not breathing
+  - isn't breathing
+  - stopped breathing
+  - trouble breathing
+  - struggling to breathe
   - difficulty breathing
   - unconscious
   - fainted
+  - passed out
+  - collapsed
+  - unresponsive
   - not waking up
   - heavy bleeding
+  - bleeding heavily
+  - vomiting blood
+  - coughing blood
+  - snake bite
+  - electric shock
+  - lot of bleeding
+  - bleeding a lot
+  - bleeding won't stop
+  - bleeding is not stopping
+  - pregnant and bleeding
   - stroke
   - face drooping
   - seizure
   - having fits
   - suicide
   - kill myself
+  - end my life
+  - want to die
   - poison
+  - overdose
   - ede novu        # romanised Kannada: chest pain
   - seene mein dard # romanised Hindi: chest pain
+  - seene me dard
+  - saans nahi      # romanised Hindi: not breathing
+  - behosh          # romanised Hindi: unconscious
 medium:
   - dizzy
   - giddiness
@@ -36,6 +67,14 @@ human_request:
   - human
   - real person
   - talk to someone
+  - speak to someone
+  - talk to a person
+  - speak to a person
+  - talk to a nurse
+  - speak to a nurse
+  - me to the front desk
+  - talk to the front desk
+  - speak to the front desk
   - receptionist
   - operator
   - nurse please

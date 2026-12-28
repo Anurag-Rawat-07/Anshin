@@ -92,6 +92,10 @@ http://localhost:3000/dashboard/nurse.
 - **Not run here (needs your keys and a browser):** a real call to the Cloud project, the
   nurse join on Cloud, and local `docker compose up` without Cloud keys.
 
+- **27 Dec, Role A:** the agent registers with the Cloud project and 13 scripted calls ran on it,
+  including a scripted nurse. The code default is the local server again; `.env` overrides it
+  (tested), and a room can be made on the local server. Still open: real browser calls and AWS.
+
 ## Hand-off
 Tell Role B: set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` in the server `.env` and
 redeploy. A-03 (bridge) can start once B-03's webhook is verified.

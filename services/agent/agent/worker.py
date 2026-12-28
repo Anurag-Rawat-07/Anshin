@@ -31,6 +31,12 @@ from .healthcheck import HEARTBEAT_FILE
 log = logging.getLogger("anshin.agent")
 HEARTBEAT_KEY = "anshin:agent:heartbeat"
 HEARTBEAT_EVERY_S = 5
+#: ready processes waiting for a call. LiveKit's default (4) starts four at once, each with
+#: seconds of imports and ~200 MB: on one small server that starves the calls themselves.
+IDLE_PROCESSES = 2
+INIT_TIMEOUT_S = 30.0  # LiveKit's 10 s is too short when the whole stack is starting
+#: this worker is the only one: a call it refuses is a caller in silence
+MAX_LOAD = 0.95
 STATE: dict = {"mode": "starting", "missing_keys": []}
 
 
@@ -53,9 +59,12 @@ def prewarm(proc) -> None:  # proc: livekit.agents.JobProcess
     """Load the Silero VAD once per process (bundled model, no download)."""
     from livekit.plugins import silero
 
-    from . import pipeline  # noqa: F401 - import heavy modules now, not on the first call
+    from .pipeline import load_early
 
-    proc.userdata["vad"] = silero.VAD.load()
+    load_early()  # heavy imports and files now, not during the first call
+    proc.userdata["vad"] = silero.VAD.load(
+        min_silence_duration=get_settings().vad_min_silence_ms / 1000
+    )
 
 
 async def entrypoint(ctx) -> None:  # ctx: livekit.agents.JobContext
@@ -79,6 +88,9 @@ def run_livekit_worker() -> None:
             api_key=s.livekit_api_key,
             api_secret=s.livekit_api_secret,
             agent_name="",  # empty -> automatically dispatched to every new room
+            num_idle_processes=IDLE_PROCESSES,
+            initialize_process_timeout=INIT_TIMEOUT_S,
+            load_threshold=MAX_LOAD,
         )
     )
 

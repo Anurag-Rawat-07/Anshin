@@ -1,4 +1,4 @@
-.PHONY: safety-train call-smoke replay up down logs ps seed lint format test test-web clean engine-e2e chat migrate-check mock-smoke outbox-smoke llm-smoke stt-eval eval-conversations
+.PHONY: safety-train call-smoke replay up down logs ps seed lint format test test-services test-web clean engine-e2e chat migrate-check mock-smoke outbox-smoke llm-smoke stt-eval eval-conversations
 
 up:            ## Build and start everything (no .env needed)
 	docker compose up --build -d
@@ -20,12 +20,16 @@ seed:          ## Re-run the idempotent seed
 	docker compose exec api python -m app.db.seed
 
 lint:          ## ruff + black --check for Python, eslint + prettier --check for web
-	docker run --rm --user "$$(id -u):$$(id -g)" -e HOME=/tmp -v "$(CURDIR):/src" -w /src python:3.11-slim sh -c "pip install -q --user ruff black && PATH=/tmp/.local/bin:$$PATH && ruff check --no-cache . && black --check ."
+	docker run --rm --user "$$(id -u):$$(id -g)" -e HOME=/tmp -v "$(CURDIR):/src" -w /src python:3.11-slim sh -c "pip install -q --user ruff black && PATH=/tmp/.local/bin:\$$PATH && ruff check --no-cache . && black --check ."
 	cd apps/web && npm run lint && npm run format:check
 
 format:
-	docker run --rm --user "$$(id -u):$$(id -g)" -e HOME=/tmp -v "$(CURDIR):/src" -w /src python:3.11-slim sh -c "pip install -q --user ruff black && PATH=/tmp/.local/bin:$$PATH && ruff check --no-cache --fix . && black ."
+	docker run --rm --user "$$(id -u):$$(id -g)" -e HOME=/tmp -v "$(CURDIR):/src" -w /src python:3.11-slim sh -c "pip install -q --user ruff black && PATH=/tmp/.local/bin:\$$PATH && ruff check --no-cache --fix . && black ."
 	cd apps/web && npm run format
+
+test-services: ## agent and api tests with fakes (no keys, no stack)
+	docker run --rm -v "$(CURDIR):/src:ro" -e DATA_DIR=/tmp/data python:3.11-slim \
+		sh -c "cp -r /src/packages /src/services /src/data /tmp/ && cd /tmp/services && pip install -q --root-user-action=ignore '/tmp/packages/anshin_core[dev]' && python -c \"import tomllib;[print(d) for s in ('agent','api') for d in tomllib.load(open(s+'/pyproject.toml','rb'))['project']['dependencies']]\" > /tmp/req.txt && pip install -q --root-user-action=ignore -r /tmp/req.txt && cd /tmp/services/agent && python -m pytest -q -p no:cacheprovider && cd /tmp/services/api && python -m pytest -q -p no:cacheprovider tests"
 
 test:          ## anshin_core unit tests in a clean Python 3.11 container
 	docker run --rm -v "$(CURDIR):/src:ro" -e DATA_DIR=/src/data python:3.11-slim \

@@ -41,9 +41,15 @@ class Settings(BaseSettings):
     # --- WhatsApp (real Meta Cloud API; simulator when empty) ---
     whatsapp_token: str = ""
     whatsapp_phone_number_id: str = ""
+    whatsapp_app_secret: str = ""  # checks that a webhook comes from Meta; empty refuses all
+    whatsapp_verify_token: str = ""  # any random string, the same as in Meta's dashboard
+    # WhatsApp calls through LiveKit Cloud's WhatsApp connector (api: app/whatsapp_calls.py)
+    whatsapp_connector_enabled: bool = False
+    whatsapp_cloud_api_version: str = "27.0"  # the connector supports 23.0 to 27.0
+    wa_call_bridge_shared_secret: str = ""  # only for the unused services/wa_call_bridge
 
     # --- Infra ---
-    livekit_url: str = "wss://anshin-814mqnhd.livekit.cloud"
+    livekit_url: str = "ws://livekit:7880"
     livekit_api_key: str = ""
     livekit_api_secret: str = ""
     database_url: str = "postgresql+asyncpg://anshin:anshin@postgres:5432/anshin"
@@ -83,6 +89,10 @@ class Settings(BaseSettings):
     embed_cache_dir: str = "/models/embed"
     rag_min_score: float = 0.80  # agent -> api /internal/engine (A2.2)
     booking_max_failures: int = 2
+    # Voice: nobody from staff joins a handed-over call within this -> tell the caller, callback
+    staff_wait_s: int = 45
+    # Silence that ends the caller's turn. Shorter answers sooner but cuts off slow speakers.
+    vad_min_silence_ms: int = 550
 
     # --- Journey follow-ups (A5.1): the api's clock for reminders / visit day / medicines
     journey_scheduler_enabled: bool = True

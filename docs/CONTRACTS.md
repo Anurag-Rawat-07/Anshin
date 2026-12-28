@@ -141,6 +141,14 @@ The agent calls Sarvam directly (header `api-subscription-key: $SARVAM_API_KEY`,
 
 Errors are `{"error": {"message", "code", "request_id"}}` with HTTP 400/403/422/429/500/503. Any error or a timeout (`SARVAM_STT_TIMEOUT_MS`, `TTS_TIMEOUT_MS`) becomes `StageTimeout("stt"|"tts")`: STT then goes to the keypad, and a failed TTS sentence is skipped (logged). Without a key the clients raise `SpeechNotReady` and send nothing.
 
+## WhatsApp calls (Meta → api → LiveKit)
+
+`GET /webhooks/whatsapp`: Meta's handshake; the challenge is returned only for `hub.mode=subscribe` and our `WHATSAPP_VERIFY_TOKEN`, else 403. `POST /webhooks/whatsapp`: 200 `{"received": true}` at once, the work follows in the background; 401 wrong or missing `X-Hub-Signature-256`; 400 not JSON; 413 over 3 MB; 503 `WHATSAPP_APP_SECRET` is not set.
+
+Each item of `value.calls[]` (webhook field `calls`) goes to `on_call_event(call, contacts)` in `services/api/app/whatsapp_calls.py`, which tells LiveKit Cloud's WhatsApp connector to accept or end the call. LiveKit carries the audio.
+
+The caller joins room `anshin-wa-<hash>` as `caller-wa-<hash>` with metadata `{"channel": "whatsapp", "lang": "kn", "caller_hash"?, "caller_masked"?}`. It is a voice call to the agent and the dashboard (`call.started.channel` stays `voice`), but there is no keypad: no language menu, and if speech recognition fails twice the caller gets a callback instead of a keypad prompt.
+
 ## Agent ↔ browser (LiveKit)
 
 Mirrored as `DATA_TOPICS` in `models.py` and `DtmfMessage` / `CaptionMessage` / `AgentStatusMessage` in `types.ts`.

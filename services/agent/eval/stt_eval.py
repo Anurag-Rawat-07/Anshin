@@ -79,7 +79,7 @@ async def main() -> int:
         return 1
     models = os.getenv("MODELS", "").split() or [s.sarvam_stt_model]
     modes = os.getenv("MODES", "").split() or [s.sarvam_stt_mode]
-    rows = []
+    rows, all_failed = [], 0
     for model in models:
         for mode in modes:
             stt = SarvamSTT(
@@ -124,16 +124,18 @@ async def main() -> int:
                             f" CER {c / max(len(ref), 1):6.1%} {secs[-1]:5.2f} s{flag}"
                             f"\n      ref: {ref}\n      hyp: {hyp}"
                         )
+                all_failed += failed
                 rows.append(
                     (
                         model,
                         mode,
                         lang,
                         f"{len(secs)}/{len(clips)}",
-                        ce / max(cn, 1),
-                        we / max(wn, 1),
-                        sum(secs) / max(len(secs), 1),
-                        p95(secs) if secs else 0.0,
+                        # nothing was transcribed: no score, which is not the same as 0 %
+                        f"{ce / cn:.1%}" if cn else "-",
+                        f"{we / wn:.1%}" if wn else "-",
+                        f"{sum(secs) / len(secs):.2f}" if secs else "-",
+                        f"{p95(secs):.2f}" if secs else "-",
                         f"{kw_hit}/{kw_ref}" if kw_ref else "-",
                     )
                 )
@@ -142,11 +144,10 @@ async def main() -> int:
     print("| model | mode | lang | clips ok | CER | WER | mean s | p95 s | keyword hits |")
     print("|---|---|---|---|---|---|---|---|---|")
     for model, mode, lang, n, cer, wer, mean, p, kw in rows:
-        print(
-            f"| {model} | {mode} | {lang} | {n} | {cer:.1%} | {wer:.1%} | {mean:.2f} | {p:.2f}"
-            f" | {kw} |"
-        )
-    return 0
+        print(f"| {model} | {mode} | {lang} | {n} | {cer} | {wer} | {mean} | {p} | {kw} |")
+    if all_failed:
+        print(f"\n{all_failed} clip(s) FAILED: the scores above leave them out.")
+    return 1 if all_failed else 0
 
 
 if __name__ == "__main__":
