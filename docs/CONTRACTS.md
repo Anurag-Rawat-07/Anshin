@@ -16,7 +16,8 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
   "keys": {
     "LLM":      {"name": "LLM", "set": false, "env": ["GEMINI_API_KEY"], "feature": "Agent replies and tool proposals", "fallback": "Calls still connect: Anshin transcribes the caller and says its key is not set"},
     "WHATSAPP": {"name": "WHATSAPP", "set": false, "env": ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"], "feature": "...", "fallback": "..."},
-    "SARVAM":   {"name": "SARVAM", "set": true, "env": ["SARVAM_API_KEY"], "feature": "Voice calls: speech-to-text and text-to-speech (Sarvam)", "fallback": "Calls connect, but Anshin cannot hear or speak. ..."}
+    "SARVAM":   {"name": "SARVAM", "set": true, "env": ["SARVAM_API_KEY"], "feature": "Voice calls: speech-to-text and text-to-speech (Sarvam)", "fallback": "Calls connect, but Anshin cannot hear or speak. ..."},
+    "PII":      {"name": "PII", "set": true, "env": ["PII_KEY"], "feature": "Encryption of patient data in the database", "fallback": "Everything works, but patient data is stored as plain text"}
   },
   "services": {"api": "ok", "postgres": "ok", "redis": "ok", "safety": "ok", "livekit": "ok",
                "speech": {"status": "ready", "models": {"stt": "saaras:v4", "tts": "bulbul:v3"}},

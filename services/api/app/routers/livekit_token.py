@@ -77,5 +77,5 @@ async def token(req: TokenRequest) -> dict:
         # Voice works with no keys (local speech); only replies need the LLM key.
         "voice": speech.get("status", "down"),
         "agent_ready": speech.get("status") == "ready",
-        "missing_keys": [k for k, v in keys.items() if not v.set and k != "WHATSAPP"],
+        "missing_keys": [k for k in ("LLM", "SARVAM") if not keys[k].set],
     }

@@ -26,6 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..db.crypto import search_codes
 from ..db.models import (
     MockAppointment,
     MockDiagnosticReport,
@@ -151,10 +152,6 @@ def not_found(resource: str, rid: str) -> JSONResponse:
     return outcome(404, "not-found", f"{resource}/{rid} not found")
 
 
-def _digits(phone: str | None) -> str:
-    return "".join(ch for ch in phone or "" if ch.isdigit())[-10:]
-
-
 @router.get("/metadata")
 async def capability() -> JSONResponse:
     """CapabilityStatement: FHIR 4.0.1, the resources this mock serves."""
@@ -192,18 +189,15 @@ async def search_patients(
     telecom: str | None = None,
     db: AsyncSession = Depends(get_session),
 ) -> JSONResponse:
-    """Search patients by ABHA number (``identifier=[system|]value``), ``name`` (contains)
+    """Search patients by ABHA number (``identifier=[system|]value``), ``name`` (whole words)
     or ``telecom`` (phone; the last 10 digits are compared). Returns a searchset Bundle."""
-    q = select(Patient).where(Patient.hospital_id == HOSPITAL_ID)
-    if identifier:
-        q = q.where(Patient.abha_number == identifier.split("|")[-1])
-    if name:
-        q = q.where(Patient.name.ilike(f"%{name}%"))
-    rows = (await db.scalars(q)).all()
-    if telecom:
-        want = _digits(telecom.split("|")[-1])
-        rows = [p for p in rows if want and _digits(p.phone) == want]
-    return _r(bundle([fhir_patient(p) for p in rows]))
+    abha = identifier.split("|")[-1] if identifier else None
+    phone = telecom.split("|")[-1] if telecom else None
+    codes = search_codes(name=name, abha_number=abha, phone=phone)
+    if (identifier or name or telecom) and not codes:
+        return _r(bundle([]))
+    q = select(Patient).where(Patient.hospital_id == HOSPITAL_ID, Patient.codes.contains(codes))
+    return _r(bundle([fhir_patient(p) for p in (await db.scalars(q)).all()]))
 
 
 @router.get("/Patient/{pid}")

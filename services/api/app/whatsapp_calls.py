@@ -120,7 +120,7 @@ def caller_metadata(call: dict[str, Any], contacts: list[Any]) -> str:
     number = caller_number(call, contacts)
     meta = {"channel": "whatsapp", "lang": "kn"}
     if number:
-        meta["caller_hash"] = hash_identity("phone", number, salt=settings.identity_hash_salt)
+        meta["caller_hash"] = hash_identity("phone", number)
         meta["caller_masked"] = f"WhatsApp ••••{last4(number)}"
     return json.dumps(meta, ensure_ascii=False)
 

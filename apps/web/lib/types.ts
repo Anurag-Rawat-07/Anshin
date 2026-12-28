@@ -1,7 +1,7 @@
 // Mirrors docs/CONTRACTS.md and packages/anshin_core/anshin_core/models.py.
 // Change all three in the same PR.
 
-export type KeyName = "LLM" | "WHATSAPP" | "SARVAM";
+export type KeyName = "LLM" | "WHATSAPP" | "SARVAM" | "PII";
 export type Urgency = "LOW" | "MEDIUM" | "HIGH";
 export type JourneyState =
   | "VERIFY_CALLER"

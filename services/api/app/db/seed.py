@@ -18,7 +18,9 @@ from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert
 
 from ..deps import IST, settings
+from .crypto import search_codes
 from .models import (
+    SEARCHED,
     Call,
     CallbackTicket,
     ChannelIdentity,
@@ -163,6 +165,8 @@ async def seed() -> None:
         )
 
         patients = _load("patients.json")
+        for p in patients:
+            p["dob"] = date.fromisoformat(p["dob"])
         await _upsert(
             s,
             Patient,
@@ -172,11 +176,12 @@ async def seed() -> None:
                     "hospital_id": p["hospital_id"],
                     "name": p["name"],
                     "gender": p["gender"],
-                    "dob": date.fromisoformat(p["dob"]),
+                    "dob": p["dob"],
                     "preferred_lang": p["preferred_lang"],
                     "phone": p["phone"],
                     "abha_number": p.get("abha_number"),
                     "medicines": p.get("medicines", []),
+                    "codes": search_codes(**{f: p.get(f) for f in SEARCHED}),
                 }
                 for p in patients
             ],

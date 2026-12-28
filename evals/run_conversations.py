@@ -163,7 +163,7 @@ async def fresh_start(case: dict, phone: str) -> None:
     try:
         from app.db.models import Journey, Patient
         from app.db.session import SessionLocal
-        from sqlalchemy import update
+        from sqlalchemy import select, update
     except ImportError:
         print("  ! not inside the api container: journeys were not reset")
         return
@@ -171,8 +171,9 @@ async def fresh_start(case: dict, phone: str) -> None:
     async with SessionLocal() as s:
         await s.execute(update(Journey).where(Journey.patient_id.in_(ids)).values(is_active=False))
         if caller == "unknown":  # the same name and birthday must be new again
-            old = Patient.phone.startswith("+" + UNKNOWN_PREFIX.lstrip("+"))
-            await s.execute(update(Patient).where(old).values(dob=None, phone=None))
+            for p in await s.scalars(select(Patient)):  # encrypted: compared here, not in SQL
+                if (p.phone or "").startswith("+" + UNKNOWN_PREFIX.lstrip("+")):
+                    p.dob = p.phone = None
         await s.commit()
 
 

@@ -74,8 +74,11 @@ class Settings(BaseSettings):
 
     # --- Tenancy / identity ---
     hospital_id: str = "hsp_blr_demo"
-    # Dev-only salt for hashing phone numbers. Not a secret in the demo; see FUTURE_SCOPE (KMS).
+    # Not a secret: it is in the public repo. PII_KEY is what protects the hashes.
     identity_hash_salt: str = "anshin-dev-salt"
+    # Encrypts patient data in the database and keys the hashes (identity/hashing.py, the api's
+    # db/crypto.py). At least 32 characters. Losing it loses the data.
+    pii_key: str = ""
 
     # --- Timeouts (ms) from the failure table ---
     # STT: one Sarvam request per utterance; on timeout or error -> keypad, then callback
@@ -92,6 +95,7 @@ class Settings(BaseSettings):
     #: a classifier HIGH below this probability counts as MEDIUM (no nurse handoff)
     safety_high_min_score: float = 0.5
     fhir_timeout_ms: int = 2000
+    abha_timeout_ms: int = 5000
     engine_store_timeout_ms: int = 3000
     # RAG (A3.4): local embeddings, cosine similarity cut-off for an approved passage
     embed_cache_dir: str = "/models/embed"
@@ -117,6 +121,10 @@ class Settings(BaseSettings):
     latency_target_ms: int = 1100
     latency_budget_ms: int = 1500
 
+    @property
+    def pii_key_set(self) -> bool:
+        return len(self.pii_key) >= 32
+
 
 @lru_cache
 def get_settings() -> Settings:
@@ -126,7 +134,7 @@ def get_settings() -> Settings:
 class KeyStatus(BaseModel):
     """One row of the "key set / not set" table shown in the dashboard header."""
 
-    name: str  # LLM | WHATSAPP | SARVAM
+    name: str  # LLM | WHATSAPP | SARVAM | PII
     set: bool
     env: list[str]  # env vars that satisfy it
     feature: str  # what stops working without it
@@ -175,11 +183,18 @@ def key_status(settings: Settings | None = None) -> dict[str, KeyStatus]:
                 "the patient app work"
             ),
         ),
+        "PII": KeyStatus(
+            name="PII",
+            set=s.pii_key_set,
+            env=["PII_KEY"],
+            feature="Encryption of patient data in the database",
+            fallback="Everything works, but patient data is stored as plain text",
+        ),
     }
 
 
 def missing_keys(settings: Settings | None = None) -> list[str]:
-    """Names (LLM, WHATSAPP, SARVAM) of keys that are not set."""
+    """Names (LLM, WHATSAPP, SARVAM, PII) of keys that are not set."""
     return [k for k, v in key_status(settings).items() if not v.set]
 
 

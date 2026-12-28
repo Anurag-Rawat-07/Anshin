@@ -20,11 +20,11 @@ from anshin_core.store import (
     IdentityRecord,
     OutboxRow,
     PatientRecord,
-    last_ten,
 )
-from sqlalchemy import func, select, update
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 
+from .db.crypto import search_codes
 from .db.models import (
     Call,
     CallbackTicket,
@@ -40,6 +40,8 @@ from .db.models import (
 )
 from .db.session import SessionLocal
 from .handoff_cases import URGENT, clean_number, known_number, urgent_case_of, urgent_ticket
+
+MAX_FOUND = 10
 
 
 def _new_id(prefix: str) -> str:
@@ -150,18 +152,23 @@ class SqlEngineStore:
         abha_number: str | None = None,
         phone: str | None = None,
     ) -> list[PatientRecord]:
-        q = select(Patient).where(Patient.hospital_id == hospital_id)
-        if name:
-            q = q.where(Patient.name.ilike(f"%{name.strip()}%"))
-        if dob:
-            q = q.where(Patient.dob == dob)
-        if abha_number:
-            q = q.where(Patient.abha_number == abha_number.strip())
-        if phone:
-            digits = func.regexp_replace(Patient.phone, r"\D", "", "g")
-            q = q.where(func.right(digits, 10) == last_ten(phone))
+        # The values are encrypted. With another filter there are few rows left, and a part of
+        # the name is enough; on its own the name is compared by whole words.
+        codes = search_codes(dob=dob, abha_number=abha_number, phone=phone)
+        part = (name or "").strip().casefold() if codes else ""
+        codes = codes or search_codes(name=name)
+        if (name or dob or abha_number or phone) and not codes:
+            return []  # for example an ABHA number without any digit
+        q = select(Patient).where(Patient.hospital_id == hospital_id, Patient.codes.contains(codes))
         async with SessionLocal() as s:
-            return [_patient(p) for p in (await s.scalars(q.limit(10))).all()]
+            rows = await s.scalars(q if part else q.limit(MAX_FOUND))
+            return [_patient(p) for p in rows if part in p.name.casefold()][:MAX_FOUND]
+
+    async def save_abha(self, patient_id: str, abha_number: str) -> None:
+        async with SessionLocal() as s:
+            patient = await s.get_one(Patient, patient_id)
+            patient.abha_number = abha_number
+            await s.commit()
 
     async def family_links(self, caller_patient_id: str) -> list[FamilyLinkRecord]:
         async with SessionLocal() as s:

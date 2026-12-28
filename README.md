@@ -57,6 +57,7 @@ The app starts and shows its main screen **without any secret keys**. Features t
 | `LLM` (`GEMINI_API_KEY`, or `OPENAI_COMPATIBLE_*`) | The demo script answers instead (`DEMO_SCRIPT=true`): calls and WhatsApp can book, move a visit, give a token or the OPD timings, through the same guards. With `DEMO_SCRIPT=false` the agent only listens and WhatsApp replies say "Key not set". |
 | `WHATSAPP` (`WHATSAPP_TOKEN` + `WHATSAPP_PHONE_NUMBER_ID`) | The simulated inbox at `/whatsapp` is used instead. |
 | `SARVAM` (`SARVAM_API_KEY`) | Calls connect, but Anshin cannot hear or speak. Everything else works. |
+| `PII` (`PII_KEY`) | Everything works, but patient data is stored as plain text. Make a key with `openssl rand -hex 32` and keep a copy: without it nobody can read the data again. |
 
 ### How to add a key
 
@@ -221,8 +222,8 @@ The **output filter** blocks diagnoses and medicine doses. Every fact must come 
 
 | Table | Notes |
 |---|---|
-| `patient` | demo PII, masked in the UI, "Reveal (logged)" writes to `audit_log` |
-| `channel_identity` | HMAC-hashed phone / WhatsApp / app login, `verified_at` |
+| `patient` | encrypted with `PII_KEY`, searched by keyed hashes, masked in the UI, "Reveal (logged)" writes to `audit_log` |
+| `channel_identity` | hashed phone / WhatsApp / app login / ABHA (the hash needs `PII_KEY`), `verified_at` |
 | `family_link` | `can_book`, `reports_consent` |
 | `journey` | `state`, `urgency`, `version` (optimistic locking); one *active* journey per patient |
 | `journey_event` | append-only (DB trigger): `seq`, `channel`, `actor`, `type`, `payload` |
@@ -239,7 +240,7 @@ Every row has `hospital_id`. Redis holds live call state, OTPs, chaos flags and 
 | Mock | Shape | Swap by |
 |---|---|---|
 | `/mock/fhir` | FHIR R4 `Patient`, `Practitioner`, `Schedule`, `Slot`, `Appointment`, `DiagnosticReport` (status only, never a result), searchset Bundles, conditional create (`If-None-Exist`) | `FHIR_BASE_URL` |
-| `/mock/abha` | ABDM sandbox v3 profile login (OTP → token → profile) | `ABHA_BASE_URL` |
+| `/mock/abha` | ABDM sandbox v3 profile login (OTP → token → profile); client: `anshin_core/identity/abha.py` | `ABHA_BASE_URL` + an `AbhaGateway` for ABDM's session token and encrypted login id |
 | `/mock/queue`, `/mock/billing`, `/mock/insurance`, `/mock/paging`, `/mock/sms` | documented at http://localhost:8000/docs | base URLs in `config.py` |
 
 ### When a service fails, the call keeps going

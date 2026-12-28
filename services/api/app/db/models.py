@@ -5,6 +5,9 @@ initial migration: UPDATE/DELETE raise. Hash chaining is future scope.
 
 Mock-system tables (``mock_*``) back the FHIR/queue mocks; a real hospital system
 replaces them by changing ``FHIR_BASE_URL``.
+
+What says who somebody is, or what they said, is in ``Sealed...`` columns (``crypto.py``): the
+database holds it encrypted, and SQL cannot compare or sort it.
 """
 
 from __future__ import annotations
@@ -16,7 +19,6 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     Boolean,
-    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -24,13 +26,18 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    event,
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from .crypto import SealedDate, SealedJSON, SealedText, key_id, search_codes
+
 EMBED_DIM = 384
+#: the fields of a patient that a search can use
+SEARCHED = ("name", "dob", "phone", "abha_number")
 
 
 class Base(DeclarativeBase):
@@ -56,24 +63,41 @@ class Hospital(Base):
 
 
 class Patient(Base):
+    """Add and change a patient through the object: only then the search codes follow. An
+    ``insert(Patient)`` has to give them, and ``update(Patient)`` must not touch ``SEARCHED``."""
+
     __tablename__ = "patient"
+    __table_args__ = (Index("ix_patient_codes", "codes", postgresql_using="gin"),)
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     hospital_id: Mapped[str] = _hid()
-    name: Mapped[str] = mapped_column(String(200))
+    name: Mapped[str] = mapped_column(SealedText)
     gender: Mapped[str | None] = mapped_column(String(20))
-    dob: Mapped[date | None] = mapped_column(Date)
+    dob: Mapped[date | None] = mapped_column(SealedDate)
     preferred_lang: Mapped[str] = mapped_column(String(8), default="kn")
-    # Stored plainly in the demo; masked in the UI. Field encryption = FUTURE_SCOPE.
-    phone: Mapped[str | None] = mapped_column(String(32))
-    abha_number: Mapped[str | None] = mapped_column(String(32))
-    medicines: Mapped[list[Any]] = mapped_column(default=list)
+    phone: Mapped[str | None] = mapped_column(SealedText)
+    abha_number: Mapped[str | None] = mapped_column(SealedText)
+    medicines: Mapped[list[Any]] = mapped_column(SealedJSON, default=list)
+    #: what a search compares instead of the values (``crypto.search_codes``)
+    codes: Mapped[list[str]] = mapped_column(ARRAY(String(32)), default=list, server_default="{}")
+    #: the key behind ``codes``; empty = PII_KEY was not set
+    key_id: Mapped[str | None] = mapped_column(String(8), default=key_id)
     #: conditional create (FHIR ``If-None-Exist``), so a retry never makes a second patient
     idempotency_key: Mapped[str | None] = mapped_column(String(80), unique=True)
     created_at: Mapped[datetime] = _now()
 
+    def renew_codes(self) -> None:
+        self.codes = search_codes(**{f: getattr(self, f) for f in SEARCHED})
+        self.key_id = key_id()
+
+
+@event.listens_for(Patient, "before_insert")
+@event.listens_for(Patient, "before_update")
+def _renew_codes(_mapper: Any, _connection: Any, p: Patient) -> None:
+    p.renew_codes()
+
 
 class ChannelIdentity(Base):
-    """Hashed phone / WhatsApp / app login. ``verified_at`` set after DOB/OTP check.
+    """Hashed phone / WhatsApp / app login / ABHA. ``verified_at`` set after DOB/OTP check.
     ``patient_id`` is empty while a number that wrote to us is not on record."""
 
     __tablename__ = "channel_identity"
@@ -81,8 +105,10 @@ class ChannelIdentity(Base):
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     hospital_id: Mapped[str] = _hid()
     patient_id: Mapped[str | None] = mapped_column(ForeignKey("patient.id"), index=True)
-    kind: Mapped[str] = mapped_column(String(16))  # phone | whatsapp | app
+    kind: Mapped[str] = mapped_column(String(16))  # phone | whatsapp | app | abha
     value_hash: Mapped[str] = mapped_column(String(64))
+    #: the key behind ``value_hash``; empty = PII_KEY was not set
+    key_id: Mapped[str | None] = mapped_column(String(8), default=key_id)
     last4: Mapped[str] = mapped_column(String(4))
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _now()
@@ -123,7 +149,7 @@ class Journey(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     #: caller's language, fixed once per call (kn | hi | en); STT uses it for every turn
     lang: Mapped[str | None] = mapped_column(String(8))
-    summary: Mapped[str | None] = mapped_column(Text)
+    summary: Mapped[str | None] = mapped_column(SealedText)
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -143,7 +169,7 @@ class JourneyEvent(Base):
     channel: Mapped[str] = mapped_column(String(16))
     actor: Mapped[str] = mapped_column(String(16))
     type: Mapped[str] = mapped_column(String(40))
-    payload: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    payload: Mapped[dict[str, Any]] = mapped_column(SealedJSON, default=dict)
     created_at: Mapped[datetime] = _now()
 
 
@@ -191,8 +217,8 @@ class Escalation(Base):
     urgency: Mapped[str] = mapped_column(String(8))
     target: Mapped[str] = mapped_column(String(16), default="duty_nurse")
     status: Mapped[str] = mapped_column(String(16), default="open")  # open|accepted|closed
-    reason: Mapped[str] = mapped_column(Text, default="")
-    summary: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    reason: Mapped[str] = mapped_column(SealedText, default="")
+    summary: Mapped[dict[str, Any]] = mapped_column(SealedJSON, default=dict)
     accepted_by: Mapped[str | None] = mapped_column(String(80))
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # --- handoff ladder (B-07, app/handoff_ladder.py)
@@ -206,7 +232,7 @@ class Escalation(Base):
     #: a person was in the call
     joined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     #: the caller's own number until the callback ticket has it, or the case is closed
-    caller_number: Mapped[str | None] = mapped_column(String(20))
+    caller_number: Mapped[str | None] = mapped_column(SealedText)
     created_at: Mapped[datetime] = _now()
 
 
@@ -216,14 +242,14 @@ class CallbackTicket(Base):
     hospital_id: Mapped[str] = _hid()
     journey_id: Mapped[str | None] = mapped_column(ForeignKey("journey.id"), index=True)
     call_id: Mapped[str | None] = mapped_column(ForeignKey("call.id"))
-    reason: Mapped[str] = mapped_column(Text)
-    details: Mapped[str] = mapped_column(Text, default="")
+    reason: Mapped[str] = mapped_column(SealedText)
+    details: Mapped[str] = mapped_column(SealedText, default="")
     status: Mapped[str] = mapped_column(String(16), default="open")
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     #: the urgent callback of this case: one per case
     escalation_id: Mapped[str | None] = mapped_column(ForeignKey("escalation.id"), unique=True)
     #: the number they called from, only while the ticket is open
-    phone: Mapped[str | None] = mapped_column(String(20))
+    phone: Mapped[str | None] = mapped_column(SealedText)
     created_at: Mapped[datetime] = _now()
 
 
@@ -237,14 +263,14 @@ class Outbox(Base):
     patient_id: Mapped[str | None] = mapped_column(ForeignKey("patient.id"))
     channel: Mapped[str] = mapped_column(String(16))  # whatsapp | sms
     template: Mapped[str] = mapped_column(String(40))
-    body: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(SealedText)
     status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
     idempotency_key: Mapped[str] = mapped_column(String(80), unique=True)
     fallback_of: Mapped[str | None] = mapped_column(String(40))
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     last_error: Mapped[str | None] = mapped_column(Text)
     #: where to send it when the recipient is not a patient on record. Emptied once it is sent
-    to_address: Mapped[str | None] = mapped_column(String(160))
+    to_address: Mapped[str | None] = mapped_column(SealedText)
     #: Meta's message id, for its delivery statuses
     provider_message_id: Mapped[str | None] = mapped_column(String(200), index=True)
     created_at: Mapped[datetime] = _now()
@@ -262,7 +288,7 @@ class SimMessage(Base):
     identity_id: Mapped[str | None] = mapped_column(ForeignKey("channel_identity.id"), index=True)
     channel: Mapped[str] = mapped_column(String(16), default="whatsapp")  # whatsapp | sms
     direction: Mapped[str] = mapped_column(String(4))  # in | out
-    body: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(SealedText)
     status: Mapped[str] = mapped_column(String(16), default="sent")
     outbox_id: Mapped[str | None] = mapped_column(String(40))
     seed_key: Mapped[str | None] = mapped_column(String(80), unique=True)
@@ -330,7 +356,7 @@ class MockAppointment(Base):
     slot_id: Mapped[str | None] = mapped_column(ForeignKey("mock_slot.id"))
     start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(String(16), default="booked")  # booked|cancelled|fulfilled
-    reason: Mapped[str] = mapped_column(String(200), default="")
+    reason: Mapped[str] = mapped_column(SealedText, default="")
     queue_token: Mapped[int | None] = mapped_column(Integer)
     idempotency_key: Mapped[str | None] = mapped_column(String(80), unique=True)
     created_at: Mapped[datetime] = _now()
