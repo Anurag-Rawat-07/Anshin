@@ -339,6 +339,8 @@ async def ready_to_book(call) -> None:
     call.p.ctx_engine.journey = pl.replace(
         call.p.ctx_engine.journey, state=JourneyState.OFFER_AND_BOOK
     )
+    # the caller heard the times before this turn, so they can choose one now
+    call.p.ctx_engine.slots_heard = dict.fromkeys(call.hospital.slots, -1)
 
 
 async def test_a_real_booking_is_announced(call):

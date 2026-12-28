@@ -15,7 +15,7 @@ from anshin_core.session import ConversationState
 from anshin_core.tools.common import now_ist
 from anshin_core.tools.registry import run_tool
 from anshin_core.visit_reason import department_for
-from fakes import FakeHospital, make_ctx
+from fakes import FakeHospital, heard, make_ctx
 
 TOMORROW = now_ist().date() + timedelta(days=1)
 
@@ -154,6 +154,7 @@ async def test_a_moved_visit_stays_with_its_doctor():
     h = FakeHospital()
     aid = visit(h, "prac_patil")
     ctx = ravi(h, S.REMIND_RESCHEDULE)
+    heard(ctx, h)
     other = h.slot_id("prac_rao", TOMORROW, 11, 0)
     move = {"patient_id": "pat_ravi", "appointment_id": aid}
     for claim in ({}, {"change_doctor": True}, {"change_doctor": True}):  # all in one turn
@@ -171,6 +172,7 @@ async def test_another_doctor_after_the_caller_said_yes():
     h = FakeHospital()
     aid = visit(h, "prac_patil")
     ctx = ravi(h, S.REMIND_RESCHEDULE)
+    heard(ctx, h)
     slot = h.slot_id("prac_rao", TOMORROW, 11, 0)
     move = {"patient_id": "pat_ravi", "appointment_id": aid, "new_slot_id": slot}
     await run(ctx, "reschedule", **move)
@@ -181,6 +183,27 @@ async def test_another_doctor_after_the_caller_said_yes():
     res = await run(later, "reschedule", **move, change_doctor=True)
     assert res.ok, res.reason
     assert later.doctor_change is None and h.appointments[aid]["status"] == "cancelled"
+
+
+async def test_a_visit_is_not_moved_to_a_time_the_caller_did_not_choose():
+    """The call lab, rs-07: "cancel my appointment", and the LLM looked for times and moved the
+    visit in one turn, without a word to the caller."""
+    h = FakeHospital()
+    aid = visit(h, "prac_patil")
+    ctx = ravi(h, S.REMIND_RESCHEDULE)
+    found = await run(ctx, "check_slots", practitioner_id="prac_patil")
+    slot = found.result["options"][0]["slot_id"]
+    move = {"patient_id": "pat_ravi", "appointment_id": aid, "new_slot_id": slot}
+    res = await run(ctx, "reschedule", **move)
+    assert not res.ok and "has not chosen this time" in res.reason
+    assert h.appointments[aid]["status"] == "booked" and len(h.appointments) == 1
+
+    later = make_ctx(h, lang="en")  # the next message of the same chat: "the first one"
+    ConversationState.from_ctx(ctx).apply(later)
+    later.caller_turns += 1
+    await run(later, "check_slots", practitioner_id="prac_patil")  # looking again changes nothing
+    res = await run(later, "reschedule", **move)
+    assert res.ok, res.reason
 
 
 def test_a_clinic_brings_departments_that_the_demo_hospital_does_not_have():

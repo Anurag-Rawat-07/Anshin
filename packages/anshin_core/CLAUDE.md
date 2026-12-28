@@ -10,7 +10,8 @@ The shared engine, installed into the api, agent and safety images. Every channe
   2. the caller was verified *in this call*;
   3. the caller may book for this patient (self, or `family_link.can_book`);
   4. the idempotency key is new (a repeat returns the earlier result, never runs twice);
-  5. the slot is still free in FHIR.
+  5. the caller heard this time in an earlier turn (`ctx.slots_heard`): the LLM may not look for times and take one in the same turn;
+  6. the slot is still free in FHIR.
   A failed check returns a `reason` that goes back to the LLM so it asks instead of guessing. `run_tool` never raises.
 - **Urgency only rises** within a call (`safety/scorer.py`, `journey.machine.raise_urgency`). HIGH → `ESCALATED`, bookings paused. Only `Actor.STAFF` leaves `ESCALATED`.
 - **The LLM is silent while a journey is `ESCALATED`.** `handle_turn` answers with the fixed lines in `prompts/holding_lines.yaml` (`waiting_*`, picked by `handoff/waiting.py`). They never promise a time.

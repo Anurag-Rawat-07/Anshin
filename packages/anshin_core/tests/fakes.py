@@ -285,6 +285,12 @@ def make_ctx(hospital: FakeHospital, store: InMemoryStore | None = None, **kw: A
     return CallContext(**base)
 
 
+def heard(ctx: CallContext, hospital: FakeHospital) -> CallContext:
+    """The caller heard every time of the hospital in an earlier turn and may choose now."""
+    ctx.slots_heard = dict.fromkeys(hospital.slots, ctx.caller_turns - 1)
+    return ctx
+
+
 Round = list[LLMChunk] | Callable[[list], list[LLMChunk]]
 
 

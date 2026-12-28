@@ -97,6 +97,9 @@ async def tools_against_mocks() -> None:
         check("check_slots (FHIR Slot search)", r.ok and len(opts) > 0, r.reason or "")
         ctx.journey = replace(ctx.journey, state=S.OFFER_AND_BOOK)
         r = await run("book_slot", patient_id="pat_lakshmi", slot_id=opts[-1]["slot_id"])
+        check("book_slot before the caller chose is refused", not r.ok, r.reason or "")
+        ctx.caller_turns += 1  # the caller heard the times and answers
+        r = await run("book_slot", patient_id="pat_lakshmi", slot_id=opts[-1]["slot_id"])
         check("book_slot (FHIR Appointment, guards)", r.ok, r.reason or "")
         aid = r.result["appointment_id"]
         r2 = await run("book_slot", patient_id="pat_lakshmi", slot_id=opts[-1]["slot_id"])

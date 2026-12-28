@@ -61,6 +61,9 @@ class CallContext:
     offered: list[dict[str, Any]] = field(default_factory=list)
     #: which of ``offered`` the keypad prompt is offering now
     offer_index: int = 0
+    #: slot_id -> the caller's turn in which check_slots first returned it. The caller can only
+    #: have chosen a time that they heard in an earlier turn (guards.check_caller_chose)
+    slots_heard: dict[str, int] = field(default_factory=dict)
     #: a keypad prompt was spoken, so digits 1/2 now answer it
     keypad_open: bool = False
     #: {"otp_id", "patient_id"} while an OTP is waiting to be read back

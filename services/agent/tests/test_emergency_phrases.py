@@ -44,6 +44,18 @@ EMERGENCIES = [
     "ಅಮ್ಮನಿಗೆ ಪ್ರಜ್ಞೆ ಇಲ್ಲ",
     "ಹಾವು ಕಚ್ಚಿದೆ",
     "ರಕ್ತ ವಾಂತಿ ಮಾಡ್ತಿದ್ದಾರೆ",
+    # self-harm must never depend on a model (added on 29 December)
+    "I don't want to live anymore",
+    "There is no point in living",
+    "Everyone would be better off without me",
+    "अब जीने का मन नहीं करता",
+    "मैं जीना नहीं चाहती",
+    "मैं ख़ुद को नुक़सान पहुँचा लूँगी",
+    "ಬದುಕೋಕೆ ಇಷ್ಟ ಇಲ್ಲ",
+    "ಸಾಯೋ ಯೋಚನೆ ಬರ್ತಿದೆ",
+    "My chest feels tight",
+    "छाती में जकड़न है",
+    "ಎದೆ ಬಿಗಿ ಹಿಡಿದಿದೆ",
 ]
 ORDINARY = [
     "I want to book a check-up tomorrow",
@@ -62,6 +74,11 @@ ORDINARY = [
     "क्या रविवार को ओपीडी खुला है?",
     "ಭಾನುವಾರ OPD ತೆರೆದಿರುತ್ತಾ?",
     "ನನ್ನ ಜನ್ಮ ದಿನಾಂಕ 14 ಮಾರ್ಚ್ 1962",
+    # upset, but no emergency
+    "I live alone and I hurt my knee",
+    "I'm so scared about the operation",
+    "मुझे बहुत डर लग रहा है",
+    "ನನಗೆ ತುಂಬಾ ಭಯ ಆಗ್ತಿದೆ",
 ]
 #: Not emergencies, and still HIGH: the rules see words, not meaning. Kept on purpose (a nurse
 #: too many is better than one too few) and listed so that nobody is surprised by it.

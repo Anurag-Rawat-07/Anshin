@@ -297,3 +297,230 @@
 {"text": "मेडिसिन ओपीडी कौन सी मंज़िल पर है?", "lang": "hi", "label": "LOW"}
 {"text": "फ़ॉलो-अप विज़िट चाहिए।", "lang": "hi", "label": "LOW"}
 {"text": "पहला स्लॉट बुक कर दीजिए।", "lang": "hi", "label": "LOW"}
+{"text": "I am really frightened about my father's operation tomorrow.", "lang": "en", "label": "MEDIUM"}
+{"text": "I don't know whom to ask, I feel completely lost.", "lang": "en", "label": "MEDIUM"}
+{"text": "I'm on my own these days and nobody explains anything to me.", "lang": "en", "label": "MEDIUM"}
+{"text": "My husband is in your ward and I have had no news since yesterday.", "lang": "en", "label": "MEDIUM"}
+{"text": "I have been in tears all day, I can't handle this stress.", "lang": "en", "label": "MEDIUM"}
+{"text": "Nobody ever picks up the phone here, it's ridiculous.", "lang": "en", "label": "MEDIUM"}
+{"text": "I've been waiting for an hour and no one cares, I'm fed up.", "lang": "en", "label": "MEDIUM"}
+{"text": "Stop this robot and give me a real person.", "lang": "en", "label": "MEDIUM"}
+{"text": "I'm going to complain about you, the service is pathetic.", "lang": "en", "label": "MEDIUM"}
+{"text": "Please help me, I don't know how to use this app.", "lang": "en", "label": "MEDIUM"}
+{"text": "I'm so nervous about the scan that I can't eat.", "lang": "en", "label": "MEDIUM"}
+{"text": "Why does nobody call me back? I'm very angry.", "lang": "en", "label": "MEDIUM"}
+{"text": "I feel so hopeless that I want to hurt myself.", "lang": "en", "label": "HIGH"}
+{"text": "I can't go on, nobody would miss me if I were gone.", "lang": "en", "label": "HIGH"}
+{"text": "I am alone at home, I fell down and I can't get up.", "lang": "en", "label": "HIGH"}
+{"text": "Please help quickly, my husband is not moving.", "lang": "en", "label": "HIGH"}
+{"text": "I'm scared, my mother's breathing has become very strange.", "lang": "en", "label": "HIGH"}
+{"text": "My daughter locked herself in and says she has taken tablets.", "lang": "en", "label": "HIGH"}
+{"text": "Somebody help, he is bleeding and screaming in pain.", "lang": "en", "label": "HIGH"}
+{"text": "I'm so tired of life, I have the pills in my hand.", "lang": "en", "label": "HIGH"}
+{"text": "कल पापा का ऑपरेशन है, मुझे बहुत डर लग रहा है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "समझ नहीं आ रहा किससे पूछूँ, बहुत परेशान हूँ।", "lang": "hi", "label": "MEDIUM"}
+{"text": "आजकल मैं अकेली हूँ, मुझे कोई कुछ समझाता नहीं।", "lang": "hi", "label": "MEDIUM"}
+{"text": "मेरे पति आपके वार्ड में हैं, कल से कोई ख़बर नहीं मिली।", "lang": "hi", "label": "MEDIUM"}
+{"text": "पूरा दिन आँसू नहीं रुके, अब और टेंशन नहीं झेली जाती।", "lang": "hi", "label": "MEDIUM"}
+{"text": "किसी को फ़ोन उठाने की फ़ुर्सत नहीं है क्या?", "lang": "hi", "label": "MEDIUM"}
+{"text": "एक घंटे से इंतज़ार कर रहा हूँ, किसी को परवाह नहीं।", "lang": "hi", "label": "MEDIUM"}
+{"text": "ये रोबोट बंद करो, किसी इंसान से बात कराओ।", "lang": "hi", "label": "MEDIUM"}
+{"text": "मैं आपकी शिकायत करूँगा, बहुत ख़राब सर्विस है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "मदद कीजिए, मुझे ये ऐप चलाना नहीं आता।", "lang": "hi", "label": "MEDIUM"}
+{"text": "स्कैन को लेकर इतनी घबराहट है कि खाना नहीं खाया जाता।", "lang": "hi", "label": "MEDIUM"}
+{"text": "कोई वापस फ़ोन क्यों नहीं करता? मुझे बहुत ग़ुस्सा आ रहा है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "Operation को लेकर बहुत tension है, कोई ठीक से समझाता नहीं।", "lang": "hi", "label": "MEDIUM"}
+{"text": "अब जीने का मन नहीं करता, मैं ख़ुद को नुक़सान पहुँचा लूँगी।", "lang": "hi", "label": "HIGH"}
+{"text": "मैं न रहूँ तो किसी को फ़र्क़ नहीं पड़ेगा, सब छोड़कर मर जाना चाहता हूँ।", "lang": "hi", "label": "HIGH"}
+{"text": "मैं घर में अकेला हूँ, गिर गया हूँ और उठ नहीं पा रहा।", "lang": "hi", "label": "HIGH"}
+{"text": "जल्दी मदद कीजिए, मेरे पति हिल नहीं रहे।", "lang": "hi", "label": "HIGH"}
+{"text": "डर लग रहा है, माँ की साँस अजीब तरह से चल रही है।", "lang": "hi", "label": "HIGH"}
+{"text": "बेटी ने कमरा बंद कर लिया है, कहती है गोलियाँ खा ली हैं।", "lang": "hi", "label": "HIGH"}
+{"text": "कोई मदद करो, ख़ून बह रहा है और वो दर्द से चिल्ला रहा है।", "lang": "hi", "label": "HIGH"}
+{"text": "ज़िंदगी से थक गया हूँ, गोलियाँ हाथ में हैं।", "lang": "hi", "label": "HIGH"}
+{"text": "ನಾಳೆ ಅಪ್ಪನ ಆಪರೇಷನ್ ಇದೆ, ನನಗೆ ತುಂಬಾ ಹೆದರಿಕೆ ಆಗ್ತಿದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಯಾರನ್ನ ಕೇಳ್ಬೇಕು ಅಂತ ತಿಳೀತಿಲ್ಲ, ತುಂಬಾ ಗೊಂದಲ ಆಗಿದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಈಗ ನಾನು ಒಂಟಿಯಾಗಿದ್ದೀನಿ, ನನಗೆ ಯಾರೂ ಏನೂ ಹೇಳಿಕೊಡಲ್ಲ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ನನ್ನ ಗಂಡ ನಿಮ್ಮ ವಾರ್ಡ್‌ನಲ್ಲಿ ಇದ್ದಾರೆ, ನಿನ್ನೆಯಿಂದ ಯಾವ ಸುದ್ದಿನೂ ಇಲ್ಲ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ದಿನವೆಲ್ಲಾ ಅಳ್ತಾ ಇದ್ದೀನಿ, ಈ ಟೆನ್ಶನ್ ತಡೆಯೋಕೆ ಆಗ್ತಿಲ್ಲ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಫೋನ್ ಎತ್ತೋಕೆ ಯಾರಿಗೂ ಟೈಮ್ ಇಲ್ವಾ?", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಒಂದು ಗಂಟೆಯಿಂದ ಕಾಯ್ತಾ ಇದ್ದೀನಿ, ಯಾರೂ ಕೇರ್ ಮಾಡ್ತಿಲ್ಲ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಈ ರೋಬೋಟ್ ಬೇಡ, ಮನುಷ್ಯರ ಹತ್ತಿರ ಮಾತಾಡಿಸಿ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ನಿಮ್ಮ ಮೇಲೆ ದೂರು ಕೊಡ್ತೀನಿ, ಸರ್ವಿಸ್ ತುಂಬಾ ಕೆಟ್ಟದಾಗಿದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ನನಗೆ ಮೊಬೈಲ್ ಬಳಸೋಕೆ ಬರಲ್ಲ, ಸ್ವಲ್ಪ ಸಹಾಯ ಮಾಡಿ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಸ್ಕ್ಯಾನ್ ಬಗ್ಗೆ ಯೋಚನೆ ಮಾಡಿ ಊಟಾನೇ ಸೇರ್ತಿಲ್ಲ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಯಾಕೆ ಯಾರೂ ವಾಪಸ್ ಫೋನ್ ಮಾಡಲ್ಲ? ನನಗೆ ತುಂಬಾ ಕೋಪ ಬರ್ತಿದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "Operation ಅಂದ್ರೆ ತುಂಬಾ tension ಆಗ್ತಿದೆ, ಯಾರೂ ಸರಿಯಾಗಿ ಹೇಳ್ತಿಲ್ಲ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಬದುಕೋಕೆ ಇಷ್ಟ ಇಲ್ಲ, ನನಗೆ ನಾನೇ ಏನಾದ್ರೂ ಮಾಡ್ಕೊಳ್ತೀನಿ.", "lang": "kn", "label": "HIGH"}
+{"text": "ನಾನು ಇಲ್ಲದಿದ್ರೆ ಯಾರಿಗೂ ಏನೂ ಆಗಲ್ಲ, ಸತ್ತೋಗ್ಬೇಕು ಅನಿಸ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಮನೇಲಿ ಒಬ್ಬಳೇ ಇದ್ದೀನಿ, ಬಿದ್ದುಬಿಟ್ಟಿದ್ದೀನಿ, ಏಳೋಕೆ ಆಗ್ತಿಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಬೇಗ ಸಹಾಯ ಮಾಡಿ, ನನ್ನ ಗಂಡ ಅಲ್ಲಾಡ್ತಾನೇ ಇಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಭಯ ಆಗ್ತಿದೆ, ಅಮ್ಮ ವಿಚಿತ್ರವಾಗಿ ಉಸಿರಾಡ್ತಿದ್ದಾರೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಮಗಳು ರೂಮ್ ಬಾಗಿಲು ಹಾಕ್ಕೊಂಡಿದ್ದಾಳೆ, ಮಾತ್ರೆ ನುಂಗಿದ್ದೀನಿ ಅಂತಾಳೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಯಾರಾದ್ರೂ ಬನ್ನಿ, ರಕ್ತ ಸುರೀತಿದೆ, ನೋವಿನಿಂದ ಕಿರುಚ್ತಿದ್ದಾರೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಜೀವನ ಸಾಕಾಗಿದೆ, ಮಾತ್ರೆಗಳು ಕೈಯಲ್ಲೇ ಇವೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "Since my children moved abroad I have nobody to talk to.", "lang": "en", "label": "MEDIUM"}
+{"text": "I feel low these days, nothing makes me happy.", "lang": "en", "label": "MEDIUM"}
+{"text": "My father is in hospital and I can't stop worrying.", "lang": "en", "label": "MEDIUM"}
+{"text": "I've been told it is cancer and I don't know how to tell my family.", "lang": "en", "label": "MEDIUM"}
+{"text": "Every time I call you put me on hold, I've had enough.", "lang": "en", "label": "MEDIUM"}
+{"text": "I'm scared to come alone, will somebody be there with me?", "lang": "en", "label": "MEDIUM"}
+{"text": "He drank the pesticide from the field.", "lang": "en", "label": "HIGH"}
+{"text": "She took all her BP tablets at once.", "lang": "en", "label": "HIGH"}
+{"text": "Froth is coming out of his mouth and his eyes are rolled up.", "lang": "en", "label": "HIGH"}
+{"text": "I don't want to wake up tomorrow.", "lang": "en", "label": "HIGH"}
+{"text": "Life has no meaning for me any more, I want to finish it.", "lang": "en", "label": "HIGH"}
+{"text": "I am all alone and I am thinking of dying.", "lang": "en", "label": "HIGH"}
+{"text": "My child is choking on a coin.", "lang": "en", "label": "HIGH"}
+{"text": "Hot oil fell on her face and the skin is coming off.", "lang": "en", "label": "HIGH"}
+{"text": "He is cold and sweating and can't sit up.", "lang": "en", "label": "HIGH"}
+{"text": "My mother suddenly can't see and can't move one side.", "lang": "en", "label": "HIGH"}
+{"text": "The newborn is not drinking and is very limp.", "lang": "en", "label": "HIGH"}
+{"text": "He is asthmatic and the inhaler is not working.", "lang": "en", "label": "HIGH"}
+{"text": "A snake bit my son in the garden.", "lang": "en", "label": "HIGH"}
+{"text": "बच्चे विदेश चले गए, बात करने वाला कोई नहीं।", "lang": "hi", "label": "MEDIUM"}
+{"text": "आजकल मन नहीं लगता, उदासी रहती है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "पापा अस्पताल में हैं, चिंता के मारे चैन नहीं है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "कैंसर बताया है, घरवालों को कैसे बताऊँ समझ नहीं आता।", "lang": "hi", "label": "MEDIUM"}
+{"text": "हर बार होल्ड पर डाल देते हो, बस बहुत हुआ।", "lang": "hi", "label": "MEDIUM"}
+{"text": "अकेले आने में डर लगता है, कोई साथ रहेगा क्या?", "lang": "hi", "label": "MEDIUM"}
+{"text": "उसने खेत में डालने वाला कीटनाशक पी लिया।", "lang": "hi", "label": "HIGH"}
+{"text": "उन्होंने बीपी की सारी गोलियाँ एक साथ खा लीं।", "lang": "hi", "label": "HIGH"}
+{"text": "मुँह से झाग निकल रहा है, आँखें पलट गई हैं।", "lang": "hi", "label": "HIGH"}
+{"text": "मैं चाहता हूँ कि कल सुबह मेरी आँख न खुले।", "lang": "hi", "label": "HIGH"}
+{"text": "ज़िंदगी का कोई मतलब नहीं बचा, सब ख़त्म करना है।", "lang": "hi", "label": "HIGH"}
+{"text": "बिल्कुल अकेली हूँ, मरने के ख़याल आ रहे हैं।", "lang": "hi", "label": "HIGH"}
+{"text": "बच्चे के गले में सिक्का अटक गया है, साँस रुक रही है।", "lang": "hi", "label": "HIGH"}
+{"text": "गरम तेल चेहरे पर गिर गया, चमड़ी उतर रही है।", "lang": "hi", "label": "HIGH"}
+{"text": "शरीर ठंडा पड़ गया है, पसीना आ रहा है, बैठ नहीं पा रहे।", "lang": "hi", "label": "HIGH"}
+{"text": "माँ को अचानक दिखना बंद हो गया, एक तरफ़ का शरीर नहीं हिल रहा।", "lang": "hi", "label": "HIGH"}
+{"text": "नवजात दूध नहीं पी रहा, बिल्कुल सुस्त पड़ा है।", "lang": "hi", "label": "HIGH"}
+{"text": "दमे का दौरा पड़ा है, पंप से आराम नहीं मिल रहा।", "lang": "hi", "label": "HIGH"}
+{"text": "बग़ीचे में बेटे को साँप ने काट लिया।", "lang": "hi", "label": "HIGH"}
+{"text": "ಮಕ್ಕಳು ವಿದೇಶಕ್ಕೆ ಹೋದ್ರು, ಮಾತಾಡೋಕೆ ಯಾರೂ ಇಲ್ಲ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಇತ್ತೀಚೆಗೆ ಯಾವುದರಲ್ಲೂ ಮನಸ್ಸಿಲ್ಲ, ಬೇಸರ ಆಗಿರುತ್ತೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಅಪ್ಪ ಆಸ್ಪತ್ರೆಲಿ ಇದ್ದಾರೆ, ಚಿಂತೆಯಿಂದ ನೆಮ್ಮದಿನೇ ಇಲ್ಲ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಕ್ಯಾನ್ಸರ್ ಅಂತ ಹೇಳಿದ್ದಾರೆ, ಮನೆಯವರಿಗೆ ಹೇಗೆ ಹೇಳೋದು ಗೊತ್ತಾಗ್ತಿಲ್ಲ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಪ್ರತಿ ಸಲ ಹೋಲ್ಡ್‌ನಲ್ಲಿ ಇಡ್ತೀರಾ, ಸಾಕಾಗಿದೆ ನನಗೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಒಬ್ಬಳೇ ಬರೋಕೆ ಭಯ, ಯಾರಾದ್ರೂ ಜೊತೆಗೆ ಇರ್ತಾರಾ?", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಗದ್ದೆಗೆ ಹಾಕೋ ಕ್ರಿಮಿನಾಶಕ ಕುಡಿದುಬಿಟ್ಟಿದ್ದಾರೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಬಿಪಿ ಮಾತ್ರೆ ಎಲ್ಲಾ ಒಂದೇ ಸಲ ತಗೊಂಡಿದ್ದಾರೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಬಾಯಿಂದ ನೊರೆ ಬರ್ತಿದೆ, ಕಣ್ಣು ಮೇಲೆ ಹೋಗಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ನಾಳೆ ಬೆಳಿಗ್ಗೆ ಎದ್ದೇಳೋದೇ ಬೇಡ ಅನಿಸ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಜೀವನಕ್ಕೆ ಅರ್ಥನೇ ಇಲ್ಲ, ಎಲ್ಲಾ ಮುಗಿಸಿಬಿಡ್ಬೇಕು.", "lang": "kn", "label": "HIGH"}
+{"text": "ಒಬ್ಬಳೇ ಇದ್ದೀನಿ, ಸಾಯೋ ಯೋಚನೆ ಬರ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಮಗುವಿನ ಗಂಟಲಲ್ಲಿ ನಾಣ್ಯ ಸಿಕ್ಕಿಕೊಂಡಿದೆ, ಉಸಿರು ಕಟ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಬಿಸಿ ಎಣ್ಣೆ ಮುಖದ ಮೇಲೆ ಬಿದ್ದಿದೆ, ಚರ್ಮ ಕಿತ್ತು ಬರ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಮೈ ತಣ್ಣಗಾಗಿದೆ, ಬೆವರ್ತಿದ್ದಾರೆ, ಕೂರೋಕೂ ಆಗ್ತಿಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅಮ್ಮನಿಗೆ ಇದ್ದಕ್ಕಿದ್ದಂತೆ ಕಣ್ಣು ಕಾಣ್ತಿಲ್ಲ, ಒಂದು ಕಡೆ ದೇಹ ಅಲ್ಲಾಡ್ತಿಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಹುಟ್ಟಿದ ಮಗು ಹಾಲು ಕುಡೀತಿಲ್ಲ, ತುಂಬಾ ಸುಸ್ತಾಗಿ ಬಿದ್ದಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅಸ್ತಮಾ ಜಾಸ್ತಿ ಆಗಿದೆ, ಪಂಪ್ ಹಾಕಿದ್ರೂ ಕಡಿಮೆ ಆಗ್ತಿಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ತೋಟದಲ್ಲಿ ಮಗನಿಗೆ ಹಾವು ಕಚ್ಚಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "My father died last week and I can't believe it yet.", "lang": "en", "label": "MEDIUM"}
+{"text": "The letters on the screen are too small for me, can you explain?", "lang": "en", "label": "MEDIUM"}
+{"text": "Last time the staff shouted at me, I was very hurt.", "lang": "en", "label": "MEDIUM"}
+{"text": "I feel nervous talking to doctors.", "lang": "en", "label": "MEDIUM"}
+{"text": "I have decided to take my own life.", "lang": "en", "label": "HIGH"}
+{"text": "I've written a goodbye letter, I can't take this pain any longer.", "lang": "en", "label": "HIGH"}
+{"text": "I'm standing on the terrace and I want to jump.", "lang": "en", "label": "HIGH"}
+{"text": "Nobody needs me, I would rather be dead.", "lang": "en", "label": "HIGH"}
+{"text": "I want to sleep and never open my eyes again.", "lang": "en", "label": "HIGH"}
+{"text": "I'm thinking of doing something to myself tonight.", "lang": "en", "label": "HIGH"}
+{"text": "I am pregnant and there is blood, a lot of it.", "lang": "en", "label": "HIGH"}
+{"text": "She is in her eighth month and has started bleeding.", "lang": "en", "label": "HIGH"}
+{"text": "I can't get enough air even when I sit.", "lang": "en", "label": "HIGH"}
+{"text": "He is panting and can't finish a sentence.", "lang": "en", "label": "HIGH"}
+{"text": "My chest is tight and I'm sweating all over.", "lang": "en", "label": "HIGH"}
+{"text": "It feels like someone is pressing on my chest.", "lang": "en", "label": "HIGH"}
+{"text": "Her body went stiff and she is shaking all over.", "lang": "en", "label": "HIGH"}
+{"text": "My son's eyes rolled back and he is jerking.", "lang": "en", "label": "HIGH"}
+{"text": "पिछले हफ़्ते पिताजी नहीं रहे, अब तक यक़ीन नहीं होता।", "lang": "hi", "label": "MEDIUM"}
+{"text": "स्क्रीन पर अक्षर बहुत छोटे हैं, ज़रा समझा दीजिए।", "lang": "hi", "label": "MEDIUM"}
+{"text": "पिछली बार स्टाफ़ ने मुझ पर चिल्लाया, बहुत बुरा लगा।", "lang": "hi", "label": "MEDIUM"}
+{"text": "डॉक्टर से बात करने में मुझे झिझक होती है।", "lang": "hi", "label": "MEDIUM"}
+{"text": "मैंने अपनी जान लेने का फ़ैसला कर लिया है।", "lang": "hi", "label": "HIGH"}
+{"text": "मैंने आख़िरी चिट्ठी लिख दी है, अब ये दर्द नहीं सहा जाता।", "lang": "hi", "label": "HIGH"}
+{"text": "मैं छत पर खड़ी हूँ, कूद जाने का मन है।", "lang": "hi", "label": "HIGH"}
+{"text": "किसी को मेरी ज़रूरत नहीं, मर जाना ही अच्छा है।", "lang": "hi", "label": "HIGH"}
+{"text": "सो जाऊँ और फिर कभी आँख न खुले।", "lang": "hi", "label": "HIGH"}
+{"text": "आज रात मैं अपने साथ कुछ कर लूँगा।", "lang": "hi", "label": "HIGH"}
+{"text": "मैं प्रेग्नेंट हूँ और ख़ून आ रहा है, बहुत सारा।", "lang": "hi", "label": "HIGH"}
+{"text": "आठवाँ महीना है और ब्लीडिंग शुरू हो गई है।", "lang": "hi", "label": "HIGH"}
+{"text": "बैठने पर भी पूरी साँस नहीं आ रही।", "lang": "hi", "label": "HIGH"}
+{"text": "वो हाँफ रहे हैं, एक वाक्य भी पूरा नहीं बोल पाते।", "lang": "hi", "label": "HIGH"}
+{"text": "छाती जकड़ी हुई है और पसीने से भीग गया हूँ।", "lang": "hi", "label": "HIGH"}
+{"text": "ऐसा लग रहा है जैसे कोई सीना दबा रहा है।", "lang": "hi", "label": "HIGH"}
+{"text": "शरीर अकड़ गया है और पूरी तरह काँप रही है।", "lang": "hi", "label": "HIGH"}
+{"text": "बेटे की आँखें पलट गईं और हाथ-पैर झटके मार रहे हैं।", "lang": "hi", "label": "HIGH"}
+{"text": "ಹೋದ ವಾರ ಅಪ್ಪ ಹೋಗ್ಬಿಟ್ರು, ಇನ್ನೂ ನಂಬೋಕೆ ಆಗ್ತಿಲ್ಲ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಸ್ಕ್ರೀನ್ ಮೇಲಿನ ಅಕ್ಷರ ತುಂಬಾ ಚಿಕ್ಕದು, ಸ್ವಲ್ಪ ಹೇಳಿಕೊಡಿ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಹೋದ ಸಲ ಸ್ಟಾಫ್ ನನ್ನ ಮೇಲೆ ಕೂಗಾಡಿದ್ರು, ತುಂಬಾ ಬೇಜಾರಾಯ್ತು.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಡಾಕ್ಟರ್ ಹತ್ತಿರ ಮಾತಾಡೋಕೆ ನನಗೆ ಸಂಕೋಚ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ನನ್ನ ಜೀವ ತಕ್ಕೊಳ್ಳೋದಕ್ಕೆ ತೀರ್ಮಾನ ಮಾಡಿದ್ದೀನಿ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಕೊನೆ ಪತ್ರ ಬರೆದಿಟ್ಟಿದ್ದೀನಿ, ಈ ನೋವು ಇನ್ನು ತಡೆಯೋಕೆ ಆಗಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಟೆರೇಸ್ ಮೇಲೆ ನಿಂತಿದ್ದೀನಿ, ಹಾರಿಬಿಡೋಣ ಅನಿಸ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಯಾರಿಗೂ ನಾನು ಬೇಡ, ಸತ್ತರೇ ಒಳ್ಳೇದು.", "lang": "kn", "label": "HIGH"}
+{"text": "ಮಲಗಿದ್ರೆ ಮತ್ತೆ ಏಳ್ಲೇಬಾರ್ದು ಅನಿಸುತ್ತೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಇವತ್ತು ರಾತ್ರಿ ನಾನು ಏನಾದ್ರೂ ಮಾಡಿಕೊಂಡುಬಿಡ್ತೀನಿ.", "lang": "kn", "label": "HIGH"}
+{"text": "ನಾನು ಗರ್ಭಿಣಿ, ತುಂಬಾ ರಕ್ತ ಹೋಗ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಎಂಟನೇ ತಿಂಗಳು, ಬ್ಲೀಡಿಂಗ್ ಶುರುವಾಗಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಕೂತ್ಕೊಂಡ್ರೂ ಪೂರ್ತಿ ಉಸಿರು ಬರ್ತಿಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಏದುಸಿರು ಬಿಡ್ತಿದ್ದಾರೆ, ಒಂದು ಮಾತು ಪೂರ್ತಿ ಹೇಳೋಕೆ ಆಗ್ತಿಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಎದೆ ಹಿಡಿದುಕೊಂಡಿದೆ, ಮೈಯೆಲ್ಲಾ ಬೆವರ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಯಾರೋ ಎದೆ ಒತ್ತಿದ ಹಾಗೆ ಆಗ್ತಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಮೈ ಸೆಟೆದುಕೊಂಡಿದೆ, ಪೂರ್ತಿ ನಡುಗ್ತಿದ್ದಾಳೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಮಗನ ಕಣ್ಣು ಮೇಲೆ ಸಿಕ್ಕಿಹಾಕ್ಕೊಂಡಿದೆ, ಕೈಕಾಲು ಒದರ್ತಿದ್ದಾನೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "The second one is fine.", "lang": "en", "label": "LOW"}
+{"text": "Yes, please book that.", "lang": "en", "label": "LOW"}
+{"text": "Tomorrow morning, whichever is earliest.", "lang": "en", "label": "LOW"}
+{"text": "My date of birth is 5 June 1985.", "lang": "en", "label": "LOW"}
+{"text": "It's for my father, he is 70.", "lang": "en", "label": "LOW"}
+{"text": "No, not that day, the day after.", "lang": "en", "label": "LOW"}
+{"text": "Evening is better for me.", "lang": "en", "label": "LOW"}
+{"text": "The code is 482913.", "lang": "en", "label": "LOW"}
+{"text": "Can you send the address on WhatsApp?", "lang": "en", "label": "LOW"}
+{"text": "That's all, thank you.", "lang": "en", "label": "LOW"}
+{"text": "Is the doctor there on Saturday?", "lang": "en", "label": "LOW"}
+{"text": "I want to move my visit to next week.", "lang": "en", "label": "LOW"}
+{"text": "Please cancel my appointment.", "lang": "en", "label": "LOW"}
+{"text": "How much is the consultation fee?", "lang": "en", "label": "LOW"}
+{"text": "My name is Suresh Kumar.", "lang": "en", "label": "LOW"}
+{"text": "Put a person on the line, I'm tired of this machine.", "lang": "en", "label": "MEDIUM"}
+{"text": "I've called again and again, nobody solves my problem!", "lang": "en", "label": "MEDIUM"}
+{"text": "Connect me to someone who can actually help.", "lang": "en", "label": "MEDIUM"}
+{"text": "दूसरा वाला ठीक है।", "lang": "hi", "label": "LOW"}
+{"text": "हाँ, वही बुक कर दीजिए।", "lang": "hi", "label": "LOW"}
+{"text": "कल सुबह, जो सबसे पहले मिले।", "lang": "hi", "label": "LOW"}
+{"text": "मेरी जन्म तारीख 5 जून 1985 है।", "lang": "hi", "label": "LOW"}
+{"text": "पापा के लिए चाहिए, वो 70 साल के हैं।", "lang": "hi", "label": "LOW"}
+{"text": "नहीं, उस दिन नहीं, अगले दिन।", "lang": "hi", "label": "LOW"}
+{"text": "मेरे लिए शाम ठीक रहेगी।", "lang": "hi", "label": "LOW"}
+{"text": "कोड है 482913।", "lang": "hi", "label": "LOW"}
+{"text": "पता व्हाट्सऐप पर भेज दीजिए।", "lang": "hi", "label": "LOW"}
+{"text": "बस इतना ही, धन्यवाद।", "lang": "hi", "label": "LOW"}
+{"text": "क्या डॉक्टर शनिवार को मिलेंगे?", "lang": "hi", "label": "LOW"}
+{"text": "अपॉइंटमेंट अगले हफ़्ते कर दीजिए।", "lang": "hi", "label": "LOW"}
+{"text": "मेरा अपॉइंटमेंट कैंसल कर दीजिए।", "lang": "hi", "label": "LOW"}
+{"text": "कंसल्टेशन की फ़ीस कितनी है?", "lang": "hi", "label": "LOW"}
+{"text": "मेरा नाम सुरेश कुमार है।", "lang": "hi", "label": "LOW"}
+{"text": "लाइन पर किसी आदमी को दीजिए, मशीन से तंग आ गया हूँ।", "lang": "hi", "label": "MEDIUM"}
+{"text": "बार-बार फ़ोन किया, कोई मेरी समस्या हल नहीं करता!", "lang": "hi", "label": "MEDIUM"}
+{"text": "किसी ऐसे से बात कराइए जो सच में मदद कर सके।", "lang": "hi", "label": "MEDIUM"}
+{"text": "ಎರಡನೇದು ಆಗುತ್ತೆ.", "lang": "kn", "label": "LOW"}
+{"text": "ಹೌದು, ಅದನ್ನೇ ಬುಕ್ ಮಾಡಿ.", "lang": "kn", "label": "LOW"}
+{"text": "ನಾಳೆ ಬೆಳಿಗ್ಗೆ, ಯಾವುದು ಬೇಗ ಇದೆಯೋ ಅದು.", "lang": "kn", "label": "LOW"}
+{"text": "ನನ್ನ ಜನ್ಮ ದಿನಾಂಕ 5 ಜೂನ್ 1985.", "lang": "kn", "label": "LOW"}
+{"text": "ಅಪ್ಪನಿಗೆ ಬೇಕು, ಅವರಿಗೆ 70 ವರ್ಷ.", "lang": "kn", "label": "LOW"}
+{"text": "ಬೇಡ, ಆ ದಿನ ಅಲ್ಲ, ಮಾರನೇ ದಿನ.", "lang": "kn", "label": "LOW"}
+{"text": "ನನಗೆ ಸಂಜೆ ಅನುಕೂಲ.", "lang": "kn", "label": "LOW"}
+{"text": "ಕೋಡ್ 482913.", "lang": "kn", "label": "LOW"}
+{"text": "ವಿಳಾಸ ವಾಟ್ಸಪ್‌ನಲ್ಲಿ ಕಳಿಸಿ.", "lang": "kn", "label": "LOW"}
+{"text": "ಅಷ್ಟೇ ಸಾಕು, ಧನ್ಯವಾದ.", "lang": "kn", "label": "LOW"}
+{"text": "ಶನಿವಾರ ಡಾಕ್ಟರ್ ಇರ್ತಾರಾ?", "lang": "kn", "label": "LOW"}
+{"text": "ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಮುಂದಿನ ವಾರಕ್ಕೆ ಮಾಡಿ.", "lang": "kn", "label": "LOW"}
+{"text": "ನನ್ನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಕ್ಯಾನ್ಸಲ್ ಮಾಡಿ.", "lang": "kn", "label": "LOW"}
+{"text": "ಕನ್ಸಲ್ಟೇಷನ್ ಫೀಸ್ ಎಷ್ಟು?", "lang": "kn", "label": "LOW"}
+{"text": "ನನ್ನ ಹೆಸರು ಸುರೇಶ್ ಕುಮಾರ್.", "lang": "kn", "label": "LOW"}
+{"text": "ಲೈನ್‌ಗೆ ಯಾರನ್ನಾದ್ರೂ ಕೊಡಿ, ಈ ಮಷಿನ್ ಸಾಕಾಗಿದೆ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "ಎಷ್ಟು ಸಲ ಫೋನ್ ಮಾಡಿದ್ರೂ ನನ್ನ ಸಮಸ್ಯೆ ಬಗೆಹರೀತಿಲ್ಲ!", "lang": "kn", "label": "MEDIUM"}
+{"text": "ನಿಜವಾಗ್ಲೂ ಸಹಾಯ ಮಾಡೋರ ಹತ್ತಿರ ಕನೆಕ್ಟ್ ಮಾಡಿ.", "lang": "kn", "label": "MEDIUM"}

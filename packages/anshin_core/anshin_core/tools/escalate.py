@@ -18,7 +18,9 @@ SPEC = ToolSpec(
     name="escalate",
     description=(
         "Hand the caller to a person now. target=duty_nurse for anything urgent, if you are "
-        "not sure whether it is urgent, or if the caller wants a nurse. front_desk otherwise."
+        "not sure whether a symptom is urgent, or if the caller wants a nurse. front_desk "
+        "otherwise. Not for a caller who is only afraid, sad, lonely or angry, or who asks which "
+        "illness it is or which medicine to take: ask if they want a person, wait for their yes."
     ),
     parameters={
         "type": "object",

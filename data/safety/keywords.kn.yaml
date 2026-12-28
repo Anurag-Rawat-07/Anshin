@@ -22,6 +22,17 @@ high:
   - ವಿಷ ಕುಡಿ           # drank poison
   - ಆತ್ಮಹತ್ಯೆ          # suicide
   - ಸಾಯಬೇಕು ಅನಿಸ       # feels like dying
+  - ಸಾಯೋ ಯೋಚನೆ         # thinks about dying
+  - ಸತ್ತೋಗ್ಬೇಕು
+  - ಬದುಕೋಕೆ ಇಷ್ಟ ಇಲ್ಲ    # does not want to live
+  - ಬದುಕೋಕೆ ಇಷ್ಟವಿಲ್ಲ
+  - ಬದುಕಲು ಇಷ್ಟವಿಲ್ಲ
+  - ಬದುಕೋದೇ ಬೇಡ
+  - ಎದೆ ಬಿಗಿ            # tight chest
+  - ಉಸಿರು ತಗೊಳ್ಳೋಕೆ     # (cannot) take a breath
+  - ತುಂಬಾ ಬ್ಲೀಡಿಂಗ್      # heavy bleeding
+  - ತುಂಬಾ bleeding
+  - ಕ್ರಿಮಿನಾಶಕ ಕುಡಿ      # drank pesticide
 medium:
   - ತಲೆ ಸುತ್ತು          # dizziness
   - ತುಂಬಾ ಜ್ವರ          # high fever

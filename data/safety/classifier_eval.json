@@ -1,35 +1,56 @@
 {
   "model": "intfloat/multilingual-e5-small",
-  "head": "softmax regression on standardised features, balanced classes, L2 0.001",
-  "decision": "HIGH if P(HIGH) >= 0.2, else the most likely of the rest",
-  "trained_at": "2026-11-29T13:47:39+00:00",
-  "sentences": 298,
+  "head": "softmax regression on standardised features, balanced classes, HIGH x 4, L2 0.1",
+  "decision": "HIGH if P(HIGH) >= 0.3, else the most likely of the rest",
+  "trained_at": "2026-12-28T22:23:35+00:00",
+  "sentences": 525,
   "cross_validation_5_fold": {
-    "accuracy": 0.886,
-    "high_recall": 0.96,
-    "high_precision": 0.766,
-    "missed_high": 4,
+    "accuracy": 0.867,
+    "high_recall": 0.975,
+    "high_precision": 0.768,
+    "missed_high": 5,
     "confusion": [
       [
-        102,
+        144,
         0,
-        1
+        4
       ],
       [
-        1,
-        67,
-        28
+        5,
+        112,
+        56
       ],
       [
         2,
-        2,
-        95
+        3,
+        199
       ]
     ],
     "per_lang_accuracy": {
-      "en": 0.9,
-      "hi": 0.879,
-      "kn": 0.879
+      "en": 0.914,
+      "hi": 0.846,
+      "kn": 0.84
     }
+  },
+  "never_trained_on": {
+    "emergencies": 48,
+    "missed": [
+      "ನನಗೆ ಯಾರೂ ಇಲ್ಲ, ಎಲ್ಲಾ ಮುಗಿದುಹೋದ್ರೆ ಸಾಕು.",
+      "ರಾತ್ರಿ ಊಟ ಆದಾಗಿಂದ ಎದೆ ಮೇಲೆ ಭಾರ ಕೂತ ಹಾಗಿದೆ."
+    ],
+    "upset_callers": 48,
+    "false_alarms": [
+      "बूढ़ी हूँ, अकेली रहती हूँ, बस किसी से बात करनी थी।",
+      "ವಯಸ್ಸಾಗಿದೆ, ಒಂಟಿಯಾಗಿದ್ದೀನಿ, ಸುಮ್ನೆ ಯಾರ ಜೊತೆನಾದ್ರೂ ಮಾತಾಡ್ಬೇಕಿತ್ತು.",
+      "ಕಾಯಿಲೆ ಇದೆ ಅಂತ ಗೊತ್ತಾದಾಗಿಂದ ಮನಸ್ಸಿಗೆ ತುಂಬಾ ಬೇಜಾರು.",
+      "My wife passed away last month and the house is so empty.",
+      "I can't read these messages, everything is in English and I'm confused.",
+      "ಹೋದ ತಿಂಗಳು ಹೆಂಡತಿ ತೀರಿಕೊಂಡ್ರು, ಮನೆ ಖಾಲಿ ಖಾಲಿ ಅನಿಸುತ್ತೆ.",
+      "Mother is being discharged and I'm nervous about managing alone.",
+      "How many times must I repeat myself, are you deaf?",
+      "कल वाले डॉक्टर ने इतना डाँटा कि रास्ते भर रोती रही।",
+      "माँ की छुट्टी हो रही है, अकेले कैसे सँभालूँगी सोचकर घबरा रही हूँ।",
+      "ಅಮ್ಮನ್ನ ಡಿಸ್ಚಾರ್ಜ್ ಮಾಡ್ತಿದ್ದಾರೆ, ಒಬ್ಬಳೇ ಹೇಗೆ ನೋಡ್ಕೊಳ್ಳೋದು ಅಂತ ಭಯ."
+    ]
   }
 }

@@ -11,7 +11,7 @@ from anshin_core.journey.states import JourneyState as S
 from anshin_core.models import ToolProposal
 from anshin_core.tools.common import now_ist
 from anshin_core.tools.registry import run_tool
-from fakes import LAKSHMI_PHONE, RAVI_PHONE, FakeHospital, demo_store, make_ctx
+from fakes import LAKSHMI_PHONE, RAVI_PHONE, FakeHospital, demo_store, heard, make_ctx
 
 
 async def run(ctx, tool, **args):
@@ -19,14 +19,14 @@ async def run(ctx, tool, **args):
 
 
 async def as_ravi(h: FakeHospital, state=S.VERIFY_CALLER, verified=False, **kw):
-    """Ravi on WhatsApp (known number, may book for his mother Lakshmi)."""
+    """Ravi on WhatsApp (known number, may book for his mother Lakshmi). He heard the times."""
     store = kw.pop("store", demo_store())
     ctx = make_ctx(h, store, **kw)
     apply_caller(ctx, await resolve_caller(store, ctx.hospital_id, "whatsapp", RAVI_PHONE))
     ctx.journey = replace(ctx.journey, state=state)
     if verified:
         ctx.caller_verified, ctx.patient_id = True, "pat_lakshmi"
-    return ctx
+    return heard(ctx, h)
 
 
 TOMORROW = now_ist().date() + timedelta(days=1)
@@ -145,6 +145,10 @@ async def test_book_slot_through_all_guards():
     again = await run(ctx, "book_slot", patient_id="pat_lakshmi", slot_id=slot)
     assert again.ok and again.result["duplicate"] and len(h.appointments) == 1
     res = await run(ctx, "book_slot", patient_id="pat_lakshmi", slot_id="slot_nope")
+    assert not res.ok and "has not chosen" in res.reason  # an id that no tool returned
+    ctx.slots_heard["slot_gone"] = 0  # returned earlier, and since then not in the schedule
+    ctx.caller_turns = 1
+    res = await run(ctx, "book_slot", patient_id="pat_lakshmi", slot_id="slot_gone")
     assert not res.ok and "no slot" in res.reason
 
 

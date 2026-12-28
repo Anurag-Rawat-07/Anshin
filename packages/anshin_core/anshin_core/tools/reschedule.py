@@ -16,7 +16,8 @@ SPEC = ToolSpec(
     name="reschedule",
     description=(
         "Move an existing appointment to a new slot (from check_slots) with the same doctor. "
-        "The old one is cancelled only after the new one is booked."
+        "The old one is cancelled only after the new one is booked. Only after the caller chose "
+        "the new time, and never for a caller who wants to cancel."
     ),
     parameters={
         "type": "object",

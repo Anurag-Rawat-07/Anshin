@@ -224,6 +224,7 @@ async def reschedule(
     ctx = await _session(p, body.lang)
     redis = get_redis()
     ctx.booking_failures = int(await redis.get(FAILURES_KEY + p.id) or 0)
+    ctx.slots_heard[body.slot_id] = ctx.caller_turns - 1  # the patient tapped this time
     res = await _act(
         ctx,
         "reschedule",

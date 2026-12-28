@@ -5,7 +5,10 @@
   2. caller verified *in this call*
   3. caller may book for this patient (self, or ``family_link.can_book``)
   4. not a repeat (idempotency key) -> return the earlier result instead of re-running
-  5. slot still free in FHIR
+  5. the caller can have chosen this time: ``check_slots`` returned it in an earlier turn
+  6. slot still free in FHIR
+
+``reschedule`` has the same checks.
 
 A failed check returns a ``reason`` that goes back to the LLM so it asks a question
 instead of guessing.
@@ -75,6 +78,18 @@ async def check_idempotent(ctx: CallContext, tool: str, args: dict[str, Any]) ->
     return GuardResult(ok=True, idempotency_key=key)
 
 
+def check_caller_chose(ctx: CallContext, slot_id: str) -> GuardResult:
+    """The LLM may not look for times and take one in the same turn: the caller has not heard
+    them yet. (The call lab: a caller asked to cancel, and the visit was moved to another day.)"""
+    if ctx.slots_heard.get(slot_id, ctx.caller_turns) < ctx.caller_turns:
+        return GuardResult(ok=True)
+    return GuardResult.deny(
+        "Nothing was booked or moved: the caller has not chosen this time. Say the times that "
+        "check_slots returned, ask which one they want, and call this only after their answer. "
+        "If they did not ask for a new time, do not look for one."
+    )
+
+
 async def _fhir_slot_is_free(ctx: CallContext, slot_id: str) -> bool:
     from . import fhir  # local import: fhir -> common -> context, no cycle at import time
 
@@ -114,6 +129,9 @@ async def guard_book_slot(ctx: CallContext, patient_id: str, slot_id: str) -> Gu
     idem = await check_idempotent(ctx, "book_slot", {"patient_id": patient_id, "slot_id": slot_id})
     if idem.duplicate_result is not None:
         return idem
+    chosen = check_caller_chose(ctx, slot_id)
+    if not chosen.ok:
+        return chosen
     slot = await check_slot_free(ctx, slot_id)
     if not slot.ok:
         return slot
@@ -141,5 +159,8 @@ async def guard_reschedule(
     )
     if idem.duplicate_result is not None:
         return idem
+    chosen = check_caller_chose(ctx, new_slot_id)
+    if not chosen.ok:
+        return chosen
     slot = await check_slot_free(ctx, new_slot_id)
     return slot if not slot.ok else GuardResult(ok=True, idempotency_key=idem.idempotency_key)

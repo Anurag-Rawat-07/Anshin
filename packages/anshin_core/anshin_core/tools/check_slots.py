@@ -150,6 +150,8 @@ async def handler(
         }
         for s in found[:MAX_OPTIONS]
     ]
+    for o in options:  # the caller can choose one from their next turn on (guards.py)
+        ctx.slots_heard.setdefault(o["slot_id"], ctx.caller_turns)
     result: dict[str, Any] = {
         "options": options,
         "searched": {"from": first.isoformat(), "to": last.isoformat(), "part_of_day": part_of_day},
