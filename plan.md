@@ -164,9 +164,9 @@ task the session stops and reports, and Jiten commits and merges.
 | 1 | [C-04](tasks/C-04-silence-after-escalation.md) | C | No LLM replies after an escalation | C-00 | Merged |
 | 2 | [B-06](tasks/B-06-patient-mock-and-unknown-callers.md) | B | FHIR `POST /Patient` mock; chats from unknown numbers | C-00 | Merged |
 | 3 | [C-05](tasks/C-05-register-patient.md) | C | `register_patient` tool with a forced read-back | B-06 | Merged |
-| 4 | [B-07](tasks/B-07-handoff-ladder.md) | B | Handoff ladder: nurse, backup, urgent callback | C-04 | In review |
-| 5 | [B-03](tasks/B-03-meta-app-and-webhook.md), [B-04](tasks/B-04-whatsapp-send.md), [B-05](tasks/B-05-whatsapp-receive.md) | B | WhatsApp webhook, send and receive on Meta's real API | Meta keys | In review (the real-phone checks need the server) |
-| 6 | [C-06](tasks/C-06-report-status-and-bill.md) | C | Report-status and bill-estimate tools | C-04 | To do |
+| 4 | [B-07](tasks/B-07-handoff-ladder.md) | B | Handoff ladder: nurse, backup, urgent callback | C-04 | Merged |
+| 5 | [B-03](tasks/B-03-meta-app-and-webhook.md), [B-04](tasks/B-04-whatsapp-send.md), [B-05](tasks/B-05-whatsapp-receive.md) | B | WhatsApp webhook, send and receive on Meta's real API | Meta keys | Merged. On a real phone: calls and incoming messages work; Meta does not deliver our replies yet (its account check) |
+| 6 | [C-06](tasks/C-06-report-status-and-bill.md) | C | Report-status and bill-estimate tools | C-04 | In review |
 | 7 | [C-07](tasks/C-07-engine-speed.md) | C | Faster engine; Sarvam's LLM against Gemini | C-05 | To do |
 | 8 | [C-08](tasks/C-08-approved-documents.md) | C | Ten approved documents instead of three | — | To do |
 | 9 | [C-09](tasks/C-09-call-lab.md) | C | Call lab: 60 scenarios, 16 as noisy audio calls | C-04 to C-08, B-07 | To do |
