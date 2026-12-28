@@ -152,3 +152,11 @@ def test_every_waiting_line_exists_and_passes_the_output_filter(lang):
 def test_waiting_line_is_recorded_in_the_history():
     _, _, ctx = lakshmi(S.ESCALATED, Urgency.LOW)
     assert next_waiting_line(ctx) == ctx.history[-1].content
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_no_waiting_line_gives_an_emergency_number(lang):
+    """The team's decision (DECISIONS 45): the nurse decides what to advise, not Anshin."""
+    numbers = ("112", "108", "೧೧೨", "११२", "one one two", "ಒಂದು ಒಂದು ಎರಡ", "एक एक दो")
+    for key in WAITING_KEYS:
+        assert not any(n in load_holding_line(key, lang) for n in numbers), key

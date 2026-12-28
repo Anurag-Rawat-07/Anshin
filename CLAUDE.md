@@ -49,6 +49,7 @@ make mock-smoke                    # J1.1: curl every /mock endpoint (FHIR, ABHA
 make migrate-check                 # J1.2: Alembic upgrade/check/downgrade/upgrade on a throwaway DB
 make outbox-smoke                  # J4.2: WhatsApp down -> exactly one SMS fallback; toggle off -> no duplicates
 make whatsapp-smoke                # B-04, B-05: real WhatsApp messages against a fake Meta (throwaway DB)
+make whatsapp-tunnel               # real WhatsApp on your computer: ngrok, Meta's webhook only (docs/WORKSTREAM_A.md)
 make ladder-smoke                  # B-07: nurse, backup, urgent callback with real LiveKit participants (throwaway DB)
 make test-services                 # agent and api tests with fakes
 make chat ARGS="--phone 9845045567 --lang kn"   # terminal WhatsApp simulator (same endpoint) + live tool/state events

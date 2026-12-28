@@ -1,4 +1,4 @@
-.PHONY: safety-train call-smoke replay up down logs ps seed lint format test test-services test-web clean engine-e2e chat migrate-check mock-smoke outbox-smoke whatsapp-smoke ladder-smoke llm-smoke stt-eval eval-conversations
+.PHONY: safety-train call-smoke replay up down logs ps seed lint format test test-services test-web clean engine-e2e chat migrate-check mock-smoke outbox-smoke whatsapp-smoke whatsapp-tunnel ladder-smoke llm-smoke stt-eval eval-conversations
 
 up:            ## Build and start everything (no .env needed)
 	docker compose up --build -d
@@ -52,6 +52,9 @@ outbox-smoke:  ## J4.2: WhatsApp toggle off/on -> one SMS fallback, no duplicate
 
 whatsapp-smoke: ## B-04, B-05: real WhatsApp messages against a fake Meta, throwaway database (stack up)
 	bash services/api/scripts/whatsapp_smoke.sh
+
+whatsapp-tunnel: ## Real WhatsApp on this computer: a public address for Meta's webhook only (ngrok; Ctrl+C closes it)
+	ngrok http 8000 --traffic-policy-file infra/ngrok-webhook-only.yml --inspect=false
 
 ladder-smoke:  ## B-07: the handoff ladder with real participants in local LiveKit calls, throwaway database (stack up)
 	bash services/api/scripts/ladder_smoke.sh

@@ -54,6 +54,7 @@ make eval-conversations CASES="06 07"
 - The keypad prompt after a failed transcript no longer offers a slot to an escalated caller.
 - The lines are in `holding_lines.yaml` (`waiting_*`), marked as **demo text**: no clinician has
   approved them, and no Kannada or Hindi speaker has read them yet.
+- **28 December: all advice to call 112 is removed** (DECISIONS 45). The next two notes are history.
 - **Checked against public guidance instead (27 December), and corrected.** The first version said
   "if it gets worse, call 112". That tells a caller with chest pain to wait, which is wrong:
   [American Heart Association](https://www.heart.org/en/health-topics/heart-attack/warning-signs-of-a-heart-attack):
