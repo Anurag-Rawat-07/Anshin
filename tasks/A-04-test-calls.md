@@ -1,7 +1,8 @@
 # A-04: 10 test calls on the AWS link
 
 **Owner:** Role A (name: Monalisha)  **Size:** M  **Needs:** A-01, A-03, B-02  **Due:** 22:30 IST
-**Status:** To do
+**Status:** In progress (2026-12-27): scripted rehearsal done, 12 of 13 pass, **0 of the 10 real calls made**.
+Real calls: steps in `services/agent/eval/campaign/README.md`
 
 ## Goal
 Real reply-time numbers and a pass/fail result for 10 calls on the AWS link (5 browser calls and

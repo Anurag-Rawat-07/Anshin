@@ -63,11 +63,11 @@ when you finish.
 | [S-01](tasks/S-01-accounts-and-keys.md) | All | Accounts and keys; agree the 5 WhatsApp test numbers | — | 15:30 | To do |
 | [A-01](tasks/A-01-sarvam-speech.md) | A | Sarvam STT + TTS behind the speech interfaces; Sarvam in `make stt-eval` (the tag and the removal of the local service were done on 12 Dec) | S-01 | 17:30 | In review |
 | [A-02](tasks/A-02-livekit-cloud.md) | A | LiveKit Cloud for the agent, token endpoint and web call page; drop the LiveKit container | S-01 | 18:30 | In review |
-| [A-03](tasks/A-03-whatsapp-call-bridge.md) | A | WhatsApp call bridge: connect webhook → pre_accept + accept → audio both ways via a LiveKit room → terminate | A-02, B-03, B-02 | 21:30 | To do |
-| [A-04](tasks/A-04-test-calls.md) | A | 10 test calls on the AWS link (5 browser, 5 WhatsApp); results table | A-01, A-03, B-02 | 22:30 | To do |
+| [A-03](tasks/A-03-whatsapp-call-bridge.md) | A | WhatsApp call bridge: connect webhook → pre_accept + accept → audio both ways via a LiveKit room → terminate | A-02, B-03, B-02 | 21:30 | In progress |
+| [A-04](tasks/A-04-test-calls.md) | A | 10 test calls on the AWS link (5 browser, 5 WhatsApp); results table | A-01, A-03, B-02 | 22:30 | In progress |
 | [B-01](tasks/B-01-aws-server.md) | B | AWS: budget alert, security group, EC2 in Mumbai with Docker, Elastic IP, DuckDNS hostname, Caddy HTTPS | S-01 | 17:00 | To do |
 | [B-02](tasks/B-02-prod-compose-and-deploy.md) | B | `docker-compose.prod.yml` + `infra/deploy.sh` + `infra/AWS.md`; first deploy; health green | B-01 | 18:30 | To do |
-| [B-03](tasks/B-03-meta-app-and-webhook.md) | B | Meta app and test number; webhook (verify, signature); routes messages, statuses, calls; calling on; `calls` field subscribed | B-02 | 19:30 | To do |
+| [B-03](tasks/B-03-meta-app-and-webhook.md) | B | Meta app and test number; webhook (verify, signature); routes messages, statuses, calls; calling on; `calls` field subscribed | B-02 | 19:30 | In progress |
 | [B-04](tasks/B-04-whatsapp-send.md) | B | WhatsApp send: outbox → Cloud API (text in 24 h, template outside); status webhooks; SMS fallback; template submitted | B-03 | 21:00 | To do |
 | [B-05](tasks/B-05-whatsapp-receive.md) | B | WhatsApp receive: inbound message → identity → engine → reply, deduped | B-04 | 22:00 | To do |
 | [C-01](tasks/C-01-test-conversations.md) | C | 10 test conversations + `make eval-conversations` + results table | — | 22:30 | In progress |

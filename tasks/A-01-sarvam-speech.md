@@ -134,6 +134,9 @@ Done 12 Dec by Jiten (Role C) for Role A, at the user's request.
 - **Gemini key:** during the test the Gemini key in `.env` was refused ("Invalid Auth key"),
   so the live booking test used the demo script.
 
+- **27 Dec, Role A:** speech now starts after about 0.25 s instead of 0.93 s (streaming).
+  Results: `evals/results/calls-scripted-2026-12-27.md`. Still open: a real microphone, and AWS.
+
 ## Hand-off
 Tell Role B: add `SPEECH_PROVIDER` and `SARVAM_API_KEY` to the
 server `.env` and `docker-compose.prod.yml`, then redeploy. Tell Role C: the STT results file is
