@@ -412,11 +412,8 @@ async def create_appointment(
     if await is_failing(get_redis(), FailureFlag.BOOKING):
         return outcome(503, "transient", "Simulated outage (Dev / Failure toggles: booking)")
     key = if_none_exist.split("|")[-1] if if_none_exist else None
-    if key and (
-        existing := await db.scalar(
-            select(MockAppointment).where(MockAppointment.idempotency_key == key)
-        )
-    ):
+    same_key = select(MockAppointment).where(MockAppointment.idempotency_key == key)
+    if key and (existing := await db.scalar(same_key)):
         return _r(fhir_appointment(existing), 200)
     try:
         slot_id = body["slot"][0]["reference"].split("/")[-1]
@@ -433,6 +430,9 @@ async def create_appointment(
     if not slot:
         return outcome(400, "invalid", f"Slot/{slot_id} not found")
     if slot.status != "free":
+        # This request waited for the lock: the one before it can be the same booking, sent twice.
+        if key and (existing := await db.scalar(same_key)):
+            return _r(fhir_appointment(existing), 200)
         return outcome(409, "conflict", "Slot is not free")
     slot.status = "busy"
     a = MockAppointment(
@@ -457,14 +457,16 @@ async def update_appointment(
 ) -> JSONResponse:
     """Minimal patch: ``{"status": "cancelled"}`` frees the slot (reschedule = cancel the
     old appointment, then book the new slot)."""
-    a = await db.get(MockAppointment, aid)
+    # The lock: cancelled twice at once, only the first frees the slot. Without it the second one
+    # could free a slot that somebody else has booked in between.
+    a = await db.get(MockAppointment, aid, with_for_update=True)
     if not a:
         return not_found("Appointment", aid)
     if body.get("status") not in (None, "cancelled"):
         return outcome(400, "not-supported", "only status=cancelled can be patched")
     if body.get("status") == "cancelled" and a.status != "cancelled":
         a.status = "cancelled"
-        if a.slot_id and (slot := await db.get(MockSlot, a.slot_id)):
+        if a.slot_id and (slot := await db.get(MockSlot, a.slot_id, with_for_update=True)):
             slot.status = "free"
     await db.commit()
     return _r(fhir_appointment(a))

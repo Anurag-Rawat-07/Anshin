@@ -1,4 +1,4 @@
-.PHONY: safety-train call-smoke replay up down logs ps seed lint format test test-services test-web clean engine-e2e chat migrate-check mock-smoke outbox-smoke whatsapp-smoke whatsapp-tunnel ladder-smoke pii-smoke clinic-smoke llm-smoke stt-eval eval-conversations call-lab
+.PHONY: safety-train call-smoke replay up down logs ps seed lint format test test-services test-web clean engine-e2e chat migrate-check mock-smoke outbox-smoke whatsapp-smoke whatsapp-tunnel ladder-smoke pii-smoke clinic-smoke race-smoke llm-smoke stt-eval eval-conversations call-lab
 
 up:            ## Build and start everything (no .env needed)
 	docker compose up --build -d
@@ -58,6 +58,9 @@ whatsapp-tunnel: ## Real WhatsApp on this computer: a public address for Meta's 
 
 clinic-smoke:  ## Clinic setup: upload a list of doctors, book with them, go back; throwaway database (stack up)
 	bash services/api/scripts/clinic_smoke.sh
+
+race-smoke:    ## 40 callers want one slot at the same moment: one visit; throwaway database (stack up)
+	bash services/api/scripts/race_smoke.sh
 
 pii-smoke:     ## Patient data is encrypted in the database, and ABHA plugs in; throwaway database (stack up)
 	bash services/api/scripts/pii_smoke.sh
