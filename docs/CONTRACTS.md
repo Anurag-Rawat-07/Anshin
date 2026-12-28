@@ -32,14 +32,15 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 
 | Method | Path | Response |
 |---|---|---|
-| GET | `/stats` | `{calls_today, live_calls, bookings_today, sent_to_nurse_today, open_escalations, open_callbacks, p50_turn_ms, p95_turn_ms, budget_ms, window_hours}` |
+| GET | `/stats` | `{calls_today, live_calls, bookings_today, sent_to_nurse_today, open_escalations, open_callbacks, urgent_cases, median_time_to_person_s, dropped_handoffs, p50_turn_ms, p95_turn_ms, budget_ms, window_hours}`. `dropped_handoffs`: urgent cases past their time with no person and no callback; must be 0 |
 | GET | `/calls?limit=50` | `CallSummary[]`: `{id, journey_id, channel, lang, status: "live"\|"ended", outcome, started_at, duration_s, caller_relation, patient_masked, state, urgency}` |
 | GET | `/calls/{call_id}` | `CallDetail`: `{call, journey: {id, state, urgency, version, summary, lang}, patient (masked), transcript[], tools[], events[], timings[], escalation}` |
-| GET | `/nurse-queue` | `Escalation[]` (open first) |
-| POST | `/escalations/{id}/accept` | body `{staff}` → `Escalation` (writes `audit_log`) |
+| GET | `/nurse-queue` | `Escalation[]` (open first). `journey_id` is null for a caller who was not identified. The ladder (B-07): `ringing`, `ringing_since`, `ladder_step` (0 not rung, 1 nurse, 2 backup, 3 callback open), `rung_to: [{to: "duty_nurse"\|"backup_nurse", first_at, last_at, times}]`, `joined_at`, `call_live`, `phone_masked`, `callback: {id, status, due_at}\|null`. `summary.said_while_waiting[]`: what the caller said after the handoff |
+| POST | `/escalations/{id}/accept` | body `{staff}` → `Escalation` (writes `audit_log`). Gives the nurse `HANDOFF_GRACE_S` to join a live call; it does not stop the ringing. 409 if the case is closed |
 | POST | `/escalations/{id}/join` | body `{staff}` → `StaffJoinResponse` `{token, room, identity: "staff-…", url}` for the live call's LiveKit room (`url` as in `/api/livekit/token`); marks the escalation accepted, writes `audit_log`. 409 if the call has ended. The agent stops speaking and stays silent once a `staff-` participant joins |
-| POST | `/escalations/{id}/resolve` | body `{staff, resume: "previous"\|"close", note?}` → `Escalation & {result}`. Status `closed`. `previous`: the journey leaves `ESCALATED` (actor `staff`) to the state it was escalated from, urgency back to `LOW`; `close`: the journey ends (`is_active=false`), the next contact starts a new one. Publishes `journey.state_changed` / `urgency.changed`, writes `audit_log` |
-| GET | `/callbacks` | `CallbackTicket[]`: `{id, journey_id, call_id, patient_id, patient_masked, phone_masked, lang, reason, details, status, due_at, created_at}`, open first, the soonest `due_at` on top. `patient_*` and `lang` are null when the caller was never identified |
+| POST | `/escalations/{id}/resolve` | body `{staff, resume: "previous"\|"close", note?}` → `Escalation & {result}`. Status `closed`. `previous`: the journey leaves `ESCALATED` (actor `staff`) to the state it was escalated from, urgency back to `LOW`; `close`: the journey ends (`is_active=false`), the next contact starts a new one. Publishes `journey.state_changed` / `urgency.changed`, writes `audit_log`. Stops the ladder. Closes the urgent callback only if a person was in the call. Without a journey, `resume` changes nothing |
+| GET | `/callbacks` | `CallbackTicket[]`: `{id, journey_id, call_id, escalation_id, patient_id, patient_masked, phone_masked, lang, reason, details, status, due_at, created_at}`, open first, urgent cases on top, then the soonest `due_at`. `patient_*` and `lang` are null when the caller was never identified; `phone_masked` is then the number they called from. `escalation_id`: the urgent case, one ticket per case |
+| POST | `/callbacks/{id}/close` | body `{staff}` → `{id, status: "closed"}`. Staff have called back: the number is removed from the ticket, an urgent case counts as accepted, writes `audit_log` |
 | GET | `/outbox?limit=20` | `OutboxItem[]`: `{id, journey_id, channel: "whatsapp"\|"sms", template, status: "pending"\|"sent"\|"delivered"\|"read"\|"failed", fallback_of, attempts, last_error, patient_masked, created_at, sent_at}`, newest first. An SMS with `fallback_of` replaced the WhatsApp row it names (the dashboard's "SMS fallback" badge) |
 | GET | `/latency?limit=200` | `{target_ms, budget_ms, p50_ms, p95_ms, within_budget_pct, turns: StageTimings[]}` |
 
@@ -74,7 +75,7 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | POST | `/api/dashboard/journeys/{journey_id}/visit-notes` | A5.1. Body `{doctor, medicines: [{name, instructions, times: ["morning"\|"afternoon"\|"night"], days}], note?, staff?}` → `{journey_id, state: "FOLLOW_UP", messages}`. Moves the journey to `FOLLOW_UP` (through `QUEUE_VISIT_DAY`), publishes `visit.notes`, sends the notes summary on WhatsApp in the patient's language, and replaces the patient app's medicine list. Reminders follow at each time. 409 if the journey cannot take notes (e.g. `ESCALATED`: staff resolve it first) |
 | GET | `/api/chaos` | `{flags: {flag: bool}, info: {flag: text}}` |
 | PUT | `/api/chaos/{flag}` | body `{enabled}`; flags: `stt`, `llm`, `booking`, `whatsapp`, `safety_classifier` |
-| POST | `/api/audit/reveal` | body `{patient_id, field: "name"\|"phone"\|"dob"\|"abha_number", staff, reason}` → `{value, logged: true}` |
+| POST | `/api/audit/reveal` | body `{patient_id, field: "name"\|"phone"\|"dob"\|"abha_number", staff, reason}`, or `escalation_id` / `callback_id` with `field: "phone"` (the number to call) → `{value, logged: true}` |
 | GET | `/api/audit` | recent audit rows |
 
 Patient app (demo): the patient picked on screen counts as signed in (verified). Its actions are tool proposals from the caller on channel `app`; `tool.proposed`, `tool.result` and `journey.state_changed` are published like any channel's.
@@ -116,6 +117,7 @@ Server → client only. Every message uses this envelope:
 | `journey.state_changed` | `{"from": "OFFER_AND_BOOK", "to": "CONFIRM_WHATSAPP", "version": 4, "actor": "system", "reason": "book_slot succeeded"}` |
 | `urgency.changed` | `{"from": "LOW", "to": "HIGH", "reason": "chest pain", "signals": [{"source": "keyword", "urgency": "HIGH", "detail": "ಎದೆ ನೋವು", "lang": "kn"}]}` |
 | `escalation.created` | `{"escalation_id": "esc_lakshmi", "urgency": "HIGH", "target": "duty_nurse", "summary": "64 F, Kannada. Chest pain since morning..."}` |
+| `escalation.updated` | `{"escalation_id": "esc_1", "action": "ringing", "ringing": ["duty_nurse"], "ladder_step": 1, "urgency": "HIGH", "target": "duty_nurse", "callback_id": null, "summary": "..."}`. The handoff ladder (B-07). `action` ∈ ringing, callback (it opened, and people are rung again), accepted, waiting, joined, words (the caller said something), stopped, closed. `ringing` = who was rung just now. Only first rings, the callback and the join are in the journey log |
 | `stage.timing` | `{"turn": 3, "end_of_turn_ms": 220, "transcript_ms": 280, "safety_ms": 25, "llm_first_sentence_ms": 610, "filter_first_audio_ms": 150, "total_ms": 1285, "budget_ms": 1500}` |
 | `whatsapp.message` | `{"direction": "out", "thread": "••••5567", "body": "✅ ...", "status": "delivered"}` |
 | `outbox.sent` | `{"outbox_id": "obx_2", "channel": "sms", "status": "sent", "fallback_of": "obx_1"}`. A WhatsApp row that is not delivered (failure toggle `whatsapp`) publishes `status: "failed"` and is never retried on WhatsApp; its one SMS row (`fallback_of` = that row) follows within about a second. A real message also publishes `delivered` and `read` when Meta reports them; those two, and every chat reply, are live only (`journey_id` null, not in the journey log) |
@@ -161,7 +163,7 @@ The caller joins room `anshin-wa-<hash>` as `caller-wa-<hash>` with metadata `{"
 
 ## Agent ↔ browser (LiveKit)
 
-Mirrored as `DATA_TOPICS` in `models.py` and `DtmfMessage` / `CaptionMessage` / `AgentStatusMessage` in `types.ts`.
+Mirrored as `DATA_TOPICS` in `models.py` and `DtmfMessage` / `CaptionMessage` / `AgentStatusMessage` / `HandoffMessage` in `types.ts`.
 
 
 - Room name: `anshin-call-<hex>`. The participant metadata is `{"lang": "kn", "caller_hash"?: "<HMAC of the phone number>", "caller_masked"?: "R•••• M•••• ••••2233"}`. Caller ID arrives only as the hash (like `channel_identity.value_hash`), never the raw number; the agent resolves it like a WhatsApp number (A2.2).
@@ -169,5 +171,6 @@ Mirrored as `DATA_TOPICS` in `models.py` and `DtmfMessage` / `CaptionMessage` / 
 - Keypad: data packets on topic **`dtmf`** with payload `{"digit": "1"}`. `0` means "a person, please".
 - Captions (agent → browser): topic **`captions`**, `{"speaker": "caller"|"agent", "text": "...", "final": false}`. Partials arrive about every second while the caller speaks.
 - Agent status (agent → browser): topic **`agent_status`**, `{"voice": "loading"|"ready"|"down", "llm": true, "lang": "kn"|"hi"|"en"|null, "lang_locked": false, "message": "Voice models loading…"|null}`.
+- Handoff (api → browser and agent, sent by the server, so without a sender): topic **`handoff`**, `{"state": "ringing_nurse"|"ringing_backup"|"late"|"joined"|"closed"}`, at each ring of an urgent case. `late` = the urgent callback is open and both are still being rung. During the first three, the agent tells a quiet caller every 10 seconds that it is still with them; `joined` and `closed` end that.
 - Language choice: the agent speaks a menu after the greeting ("1 ಕನ್ನಡ, 2 हिंदी, 3 English"). Keypad `1`/`2`/`3` choose it at any point in the call (except while a keypad prompt is open, when `1`/`2` answer it); with no key press, the first utterance's detected language is used. It is never re-detected: only a key press changes it, and `agent_status` then reports the new `lang`. It is stored on the journey (`journey.lang`).
 - Agent heartbeat: Redis key `anshin:agent:heartbeat` = `{"ts", "mode": "ready"|"demo_script"|"listen_only"|"error", "missing_keys"}`.

@@ -67,6 +67,8 @@ class CallContext:
     pending_registration: dict[str, Any] | None = None
     #: how many turns the caller has had in this call or chat
     caller_turns: int = 0
+    #: the case that staff have for this caller (``escalate``)
+    case_id: str | None = None
     #: set by a tool: code says this line and the turn ends, so the LLM cannot reword it
     closing_line: str | None = None
 

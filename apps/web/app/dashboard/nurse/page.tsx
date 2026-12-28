@@ -5,24 +5,34 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   ArrowRight,
+  BellRing,
   CheckCircle2,
   Headphones,
   HeartPulse,
   Languages,
+  PhoneOutgoing,
   UserCheck,
 } from "lucide-react";
+import { MaskedField } from "@/components/MaskedField";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Segmented } from "@/components/ui/card";
 import { LIVEKIT_URL, api } from "@/lib/api";
 import { useArrivals, useNow } from "@/lib/hooks";
-import { isSample } from "@/lib/labels";
-import type { Escalation, ResolveMode, StaffJoinResponse } from "@/lib/types";
+import { isSample, rungText } from "@/lib/labels";
+import type { Escalation, EventType, ResolveMode, StaffJoinResponse } from "@/lib/types";
 import { LANG_LABEL, clock, cn, lowerFirst, waited } from "@/lib/utils";
 import { useLiveEvents } from "@/lib/ws";
 
 // livekit-client touches browser APIs; load it on the client only.
 const StaffCallRoom = dynamic(() => import("@/components/StaffCallRoom"), { ssr: false });
+
+const RELOAD_ON = new Set<EventType>([
+  "escalation.created",
+  "escalation.updated",
+  "journey.state_changed",
+  "call.ended",
+]);
 
 function errorText(err: unknown): string {
   const raw = String(err).replace(/^Error: \d+ /, "");
@@ -42,12 +52,12 @@ function UrgencyLabel({ e }: { e: Escalation }) {
 }
 
 /** The caller's last words, with an English view for staff who don't read the language. */
-function LastWords({ lines }: { lines: string[] }) {
+function LastWords({ title, lines }: { title: string; lines: string[] }) {
   const [en, setEn] = useState<(string | null)[] | null>(null);
   const [show, setShow] = useState(false);
   const needsEnglish = lines.some((l) => /[ऀ-ॿಀ-೿]/.test(l));
   const toggle = async () => {
-    if (!show && en === null) {
+    if (!show && en?.length !== lines.length) {
       try {
         const r = await api.translate(lines);
         setEn(r.items.map((i) => i.en));
@@ -60,7 +70,7 @@ function LastWords({ lines }: { lines: string[] }) {
   return (
     <div className="rounded-lg bg-muted/60 px-3 py-2">
       <div className="mb-1 flex items-center justify-between">
-        <p className="text-xs font-medium text-muted-foreground">What the caller said last</p>
+        <p className="text-xs font-medium text-muted-foreground">{title}</p>
         {needsEnglish && (
           <button
             onClick={toggle}
@@ -74,12 +84,76 @@ function LastWords({ lines }: { lines: string[] }) {
         {lines.map((u, i) => (
           <p key={i}>
             “{show && en?.[i] ? en[i] : u}”
-            {show && en && !en[i] && (
+            {show && en && en[i] === null && (
               <span className="ml-1 text-xs text-muted-foreground">(no English copy)</span>
             )}
           </p>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** B-07: who was rung, and the urgent callback when nobody joined in time. */
+function Ladder({
+  e,
+  busy,
+  onCalledBack,
+}: {
+  e: Escalation;
+  busy: boolean;
+  onCalledBack: () => void;
+}) {
+  const callback = e.callback?.status === "open" ? e.callback : null;
+  if (!e.rung_to.length && !callback) return null;
+  return (
+    <div className="space-y-2 rounded-lg border border-border px-3 py-2 text-sm">
+      {e.rung_to.length > 0 && (
+        <p className="flex items-center gap-2">
+          <BellRing
+            className={cn(
+              "h-4 w-4 shrink-0",
+              e.ringing ? "text-destructive motion-safe:animate-pulse" : "text-muted-foreground",
+            )}
+          />
+          <span>
+            {rungText(e.rung_to)}
+            {e.joined_at
+              ? `. A person joined at ${clock(e.joined_at)}.`
+              : e.ringing && e.call_live
+                ? ". Rings until someone joins the call."
+                : ""}
+          </span>
+        </p>
+      )}
+      {callback && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <PhoneOutgoing className="h-4 w-4 shrink-0 text-destructive" />
+          <span className="font-medium">
+            Call back{callback.due_at ? ` by ${clock(callback.due_at)}` : " now"}
+          </span>
+          {e.phone_masked ? (
+            <MaskedField
+              label="Phone"
+              masked={e.phone_masked}
+              of={{ escalation_id: e.id }}
+              field="phone"
+              compact
+            />
+          ) : (
+            <span className="text-muted-foreground">No number: the call did not show one</span>
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            className="ml-auto"
+            onClick={onCalledBack}
+            disabled={busy}
+          >
+            I called back
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -114,6 +188,7 @@ function CaseCard({
   };
   const join = () => act(async () => setJoined(await api.joinEscalation(e.id)));
   const accept = () => act(() => api.acceptEscalation(e.id));
+  const calledBack = () => act(async () => e.callback && (await api.closeCallback(e.callback.id)));
   const resolve = (mode: ResolveMode) =>
     act(async () => {
       await api.resolveEscalation(e.id, mode);
@@ -176,8 +251,13 @@ function CaseCard({
           )}
         </div>
 
+        <Ladder e={e} busy={busy} onCalledBack={calledBack} />
+
         {s.last_utterances && s.last_utterances.length > 0 && (
-          <LastWords lines={s.last_utterances} />
+          <LastWords title="What the caller said last" lines={s.last_utterances} />
+        )}
+        {s.said_while_waiting && s.said_while_waiting.length > 0 && (
+          <LastWords title="Said while waiting" lines={s.said_while_waiting} />
         )}
 
         {joined && (
@@ -189,7 +269,7 @@ function CaseCard({
         )}
 
         <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-          {e.call_id && !joined && (
+          {e.call_live && !joined && (
             <Button
               size="sm"
               variant={e.urgency === "HIGH" ? "destructive" : "default"}
@@ -212,25 +292,39 @@ function CaseCard({
             </Button>
           )}
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted-foreground">Close the case:</span>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => resolve("previous")}
-              disabled={busy}
-              title="Bookings resume and Anshin picks up where she stopped"
-            >
-              <CheckCircle2 className="h-4 w-4 text-success" /> Anshin can carry on
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => resolve("close")}
-              disabled={busy}
-              title="Nothing more for Anshin to do on this patient's journey"
-            >
-              Close the journey
-            </Button>
+            {e.journey_id ? (
+              <>
+                <span className="text-xs text-muted-foreground">Close the case:</span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => resolve("previous")}
+                  disabled={busy}
+                  title="Bookings resume and Anshin picks up where she stopped"
+                >
+                  <CheckCircle2 className="h-4 w-4 text-success" /> Anshin can carry on
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => resolve("close")}
+                  disabled={busy}
+                  title="Nothing more for Anshin to do on this patient's journey"
+                >
+                  Close the journey
+                </Button>
+              </>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => resolve("close")}
+                disabled={busy}
+                title="The caller was not identified, so there is no journey to change"
+              >
+                <CheckCircle2 className="h-4 w-4 text-success" /> Close the case
+              </Button>
+            )}
           </div>
         </div>
         {msg && <p className="text-sm text-destructive">{msg}</p>}
@@ -282,8 +376,7 @@ export default function NurseQueuePage() {
     if (focus) document.getElementById(focus)?.scrollIntoView({ block: "center" });
   }, [focus, items.length]);
   useLiveEvents((e) => {
-    if ((e.type === "escalation.created" || e.type === "journey.state_changed") && !e.replay)
-      load();
+    if (!e.replay && RELOAD_ON.has(e.type)) load();
   });
 
   const open = items

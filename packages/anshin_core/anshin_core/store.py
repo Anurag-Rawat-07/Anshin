@@ -127,17 +127,31 @@ class EngineStore(Protocol):
         reason: str,
         details: str,
         due_at: datetime,
-    ) -> str: ...
+        phone: str | None = None,
+    ) -> str:
+        """``phone``: the number to call, for somebody who is not on record. A second
+        ``URGENT`` ticket for the same case is the same ticket (B-07)."""
+        ...
+
     async def create_escalation(
         self,
         hospital_id: str,
-        journey_id: str,
+        journey_id: str | None,
         call_id: str | None,
         urgency: str,
         target: str,
         reason: str,
         summary: dict[str, Any],
-    ) -> str: ...
+        phone: str | None = None,
+    ) -> str:
+        """A case in the nurse queue. ``journey_id`` is None for a caller who is not
+        identified. An urgent case starts the handoff ladder (``handoff/ladder.py``)."""
+        ...
+
+    async def case_closed(self, escalation_id: str) -> bool:
+        """Staff have closed the case."""
+        ...
+
     async def enqueue_outbox(self, row: OutboxRow) -> tuple[str, bool]:
         """Insert unless the idempotency key exists. Returns ``(outbox_id, created)``."""
         ...
@@ -251,26 +265,42 @@ class InMemoryStore:
         reason: str,
         details: str,
         due_at: datetime,
+        phone: str | None = None,
     ) -> str:
         tid = _id("cb")
-        self.callbacks[tid] = {"journey_id": journey_id, "reason": reason, "details": details}
+        self.callbacks[tid] = {
+            "journey_id": journey_id,
+            "reason": reason,
+            "details": details,
+            "phone": phone,
+        }
         return tid
 
     async def create_escalation(
         self,
         hospital_id: str,
-        journey_id: str,
+        journey_id: str | None,
         call_id: str | None,
         urgency: str,
         target: str,
         reason: str,
         summary: dict[str, Any],
+        phone: str | None = None,
     ) -> str:
-        if journey_id not in self.journeys:
+        if journey_id is not None and journey_id not in self.journeys:
             raise LookupError(f"journey {journey_id} not found")
         eid = _id("esc")
-        self.escalations[eid] = {"journey_id": journey_id, "target": target, "summary": summary}
+        self.escalations[eid] = {
+            "journey_id": journey_id,
+            "target": target,
+            "summary": summary,
+            "phone": phone,
+            "status": "open",
+        }
         return eid
+
+    async def case_closed(self, escalation_id: str) -> bool:
+        return self.escalations[escalation_id]["status"] == "closed"
 
     async def enqueue_outbox(self, row: OutboxRow) -> tuple[str, bool]:
         if row.idempotency_key in self.outbox:

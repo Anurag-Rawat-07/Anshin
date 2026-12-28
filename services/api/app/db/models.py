@@ -185,8 +185,9 @@ class Escalation(Base):
     __tablename__ = "escalation"
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     hospital_id: Mapped[str] = _hid()
-    journey_id: Mapped[str] = mapped_column(ForeignKey("journey.id"), index=True)
-    call_id: Mapped[str | None] = mapped_column(ForeignKey("call.id"))
+    #: empty for a caller who was not identified yet
+    journey_id: Mapped[str | None] = mapped_column(ForeignKey("journey.id"), index=True)
+    call_id: Mapped[str | None] = mapped_column(ForeignKey("call.id"), index=True)
     urgency: Mapped[str] = mapped_column(String(8))
     target: Mapped[str] = mapped_column(String(16), default="duty_nurse")
     status: Mapped[str] = mapped_column(String(16), default="open")  # open|accepted|closed
@@ -194,6 +195,18 @@ class Escalation(Base):
     summary: Mapped[dict[str, Any]] = mapped_column(default=dict)
     accepted_by: Mapped[str | None] = mapped_column(String(80))
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # --- handoff ladder (B-07, app/handoff_ladder.py)
+    #: when the ringing began; empty = never on the ladder (front desk, all seeded rows)
+    ringing_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ladder_step: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    #: when the worker looks at it next; empty = not ringing now
+    next_action_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    #: [{to, first_at, last_at, times}]
+    rung_to: Mapped[list[Any]] = mapped_column(default=list, server_default="[]")
+    #: a person was in the call
+    joined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: the caller's own number until the callback ticket has it, or the case is closed
+    caller_number: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = _now()
 
 
@@ -207,6 +220,10 @@ class CallbackTicket(Base):
     details: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(16), default="open")
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: the urgent callback of this case: one per case
+    escalation_id: Mapped[str | None] = mapped_column(ForeignKey("escalation.id"), unique=True)
+    #: the number they called from, only while the ticket is open
+    phone: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = _now()
 
 

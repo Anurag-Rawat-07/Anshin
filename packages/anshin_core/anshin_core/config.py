@@ -98,6 +98,13 @@ class Settings(BaseSettings):
     booking_max_failures: int = 2
     # Voice: nobody from staff joins a handed-over call within this -> tell the caller, callback
     staff_wait_s: int = 45
+    # Handoff ladder (B-07), seconds after an urgent case opens: the nurse is rung at 0, then
+    # the backup, then an urgent callback opens. REPEAT = ring again until somebody comes;
+    # GRACE = the time "I'll take this" gives a nurse to join the call.
+    handoff_backup_s: int = 20
+    handoff_callback_s: int = 40
+    handoff_repeat_s: int = 20
+    handoff_grace_s: int = 15
     # Silence that ends the caller's turn. Shorter answers sooner but cuts off slow speakers.
     vad_min_silence_ms: int = 550
 

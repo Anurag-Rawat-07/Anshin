@@ -20,19 +20,24 @@ class Page(BaseModel):
     message: str
     journey_id: str | None = None
     urgency: str = "HIGH"
+    #: a page with a ref that was seen before is not sent again
+    ref: str | None = None
 
 
 @router.post("/page")
 async def page(req: Page) -> dict:
-    """Page staff (``duty_nurse`` or ``front_desk``) about a journey."""
+    """Page staff (``duty_nurse``, ``backup_nurse`` or ``front_desk``)."""
+    redis = get_redis()
+    if req.ref and not await redis.set(f"{KEY}:{req.ref}", "1", nx=True, ex=3600):
+        return req.model_dump() | {"delivered": True, "duplicate": True}
     item = {
         "page_id": f"pg_{secrets.token_hex(4)}",
         "ts": time.time(),
         **req.model_dump(),
         "delivered": True,
     }
-    await get_redis().lpush(KEY, json.dumps(item))
-    await get_redis().ltrim(KEY, 0, 99)
+    await redis.lpush(KEY, json.dumps(item))
+    await redis.ltrim(KEY, 0, 99)
     return item
 
 

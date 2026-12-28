@@ -45,8 +45,8 @@ async def _patient_label(ctx: CallContext) -> str:
 async def handler(ctx: CallContext, target: str, reason: str) -> dict[str, Any]:
     """Nurse / front-desk handoff: escalation row with a summary, plus a staff page.
 
-    The page goes out even if the escalation row cannot be written (for example an
-    unidentified caller has no journey yet), so a person is always alerted.
+    A caller who is not identified yet gets a row too, without a journey. The page goes out
+    even if the row cannot be written, so a person is always alerted.
     """
     if target not in ("duty_nurse", "front_desk"):
         raise ToolError("target must be 'duty_nurse' or 'front_desk'.")
@@ -63,16 +63,21 @@ async def handler(ctx: CallContext, target: str, reason: str) -> dict[str, Any]:
         caller_relation=ctx.relations.get(pid, "unknown") if pid else "unknown",
     )
     escalation_id = None
-    if ctx.store is not None and ctx.journey_persisted:
-        escalation_id = await ctx.store.create_escalation(
-            ctx.hospital_id,
-            ctx.journey.journey_id,
-            ctx.call_id,
-            ctx.journey.urgency.value,
-            target,
-            reason,
-            summary.model_dump(),
-        )
+    if ctx.store is not None:
+        try:
+            escalation_id = await ctx.store.create_escalation(
+                ctx.hospital_id,
+                ctx.journey.journey_id if ctx.journey_persisted else None,
+                ctx.call_id,
+                ctx.journey.urgency.value,
+                target,
+                reason,
+                summary.model_dump(),
+                phone=None if pid else ctx.caller_phone,
+            )
+            ctx.case_id = escalation_id
+        except Exception as exc:  # noqa: BLE001 - still page staff
+            log.error("the case could not be saved: %r", exc)
     paged = False
     try:
         async with http(ctx) as client:
@@ -83,6 +88,8 @@ async def handler(ctx: CallContext, target: str, reason: str) -> dict[str, Any]:
                     "message": f"{summary.patient_label}: {reason}",
                     "journey_id": ctx.journey.journey_id if ctx.journey_persisted else None,
                     "urgency": ctx.journey.urgency.value,
+                    # the ladder's first ring has the same ref, so it is one page (B-07)
+                    "ref": f"{escalation_id}:{target}:1" if escalation_id else None,
                 },
             )
             paged = r.status_code == 200

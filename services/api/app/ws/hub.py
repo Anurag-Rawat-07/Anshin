@@ -22,6 +22,7 @@ from ..db.models import JourneyEvent
 from ..db.session import SessionLocal
 from ..deps import HOSPITAL_ID, get_redis
 from ..events_store import apply_call_event, apply_timing_event, persist_event
+from ..handoff_cases import case_event, note_words
 
 log = logging.getLogger("anshin.ws")
 router = APIRouter()
@@ -59,6 +60,25 @@ class Hub:
         except Exception as exc:  # noqa: BLE001
             log.warning("persist failed: %s", exc)
         await self.broadcast(event.model_dump(mode="json", by_alias=True))
+        if event.type == "turn.transcript" and event.payload.get("final", True):
+            await self._to_the_nurse(event)
+
+    async def _to_the_nurse(self, event: Event) -> None:
+        """What a caller says while they wait goes on the nurse's card (B-07)."""
+        try:
+            async with SessionLocal() as session:
+                case = await note_words(
+                    session,
+                    str(event.payload.get("text") or ""),
+                    at=event.ts,
+                    call_id=event.call_id,
+                    journey_id=event.journey_id,
+                )
+        except Exception as exc:  # noqa: BLE001
+            log.warning("the caller's words did not reach the case: %s", type(exc).__name__)
+            return
+        if case is not None:
+            await self.broadcast(case_event(case, "words").model_dump(mode="json"))
 
     async def _heartbeat(self) -> None:
         while True:

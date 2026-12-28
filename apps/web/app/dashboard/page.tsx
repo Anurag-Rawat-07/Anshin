@@ -37,6 +37,7 @@ const RELOAD_ON = new Set<EventType>([
   "call.started",
   "call.ended",
   "escalation.created",
+  "escalation.updated",
   "journey.state_changed",
   "tool.result",
   "turn.reply",
@@ -87,6 +88,36 @@ function LiveIndicator({ connected, updatedAt }: { connected: boolean; updatedAt
   );
 }
 
+/** B-07: how fast a person came to an urgent case. "Dropped" must stay 0. */
+function Handoffs({ stats }: { stats: Stats | null }) {
+  if (!stats?.urgent_cases) return null;
+  const median = stats.median_time_to_person_s;
+  return (
+    <p className="flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-sm text-muted-foreground">
+      <span>
+        Urgent calls <b className="font-semibold text-foreground">{stats.urgent_cases}</b>
+      </span>
+      <span>
+        Median time to a person{" "}
+        <b className="font-semibold tabular-nums text-foreground">
+          {median == null ? "nobody has joined yet" : duration(median)}
+        </b>
+      </span>
+      <span className={cn(stats.dropped_handoffs > 0 && "font-medium text-destructive")}>
+        Dropped handoffs{" "}
+        <b
+          className={cn(
+            "font-semibold",
+            stats.dropped_handoffs > 0 ? "text-destructive" : "text-foreground",
+          )}
+        >
+          {stats.dropped_handoffs}
+        </b>
+      </span>
+    </p>
+  );
+}
+
 function Summary({ stats, openCases }: { stats: Stats | null; openCases: number }) {
   const items: { label: string; value: number | string; hint: string }[] = [
     {
@@ -129,10 +160,12 @@ function NeedsYou({
   cases,
   callbacks,
   fresh,
+  reload,
 }: {
   cases: Escalation[];
   callbacks: CallbackTicket[];
   fresh: Set<string>;
+  reload: () => void;
 }) {
   const now = useNow(30000);
   if (cases.length === 0 && callbacks.length === 0)
@@ -237,12 +270,12 @@ function NeedsYou({
                       : `by ${clock(c.due_at)}`
                     : ""}
                 </span>
-                {c.patient_id && c.phone_masked ? (
+                {c.phone_masked ? (
                   <div>
                     <MaskedField
                       label="Phone"
                       masked={c.phone_masked}
-                      patientId={c.patient_id}
+                      of={{ callback_id: c.id }}
                       field="phone"
                       compact
                     />
@@ -254,6 +287,13 @@ function NeedsYou({
                     </Button>
                   )
                 )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => api.closeCallback(c.id, "front-desk-1").finally(reload)}
+                >
+                  Called back
+                </Button>
               </div>
             </div>
           </li>
@@ -427,10 +467,13 @@ export default function DashboardPage() {
       </div>
 
       <KeyNotSetBanner keys={["LLM"]} />
-      <Summary stats={stats} openCases={openCases.length} />
+      <div className="space-y-2">
+        <Summary stats={stats} openCases={openCases.length} />
+        <Handoffs stats={stats} />
+      </div>
 
       <Section title="Needs you now" count={openCases.length + openCallbacks.length || undefined}>
-        <NeedsYou cases={openCases} callbacks={openCallbacks} fresh={fresh} />
+        <NeedsYou cases={openCases} callbacks={openCallbacks} fresh={fresh} reload={load} />
       </Section>
 
       <Section title="On the line" count={live.length || undefined}>

@@ -1,4 +1,4 @@
-.PHONY: safety-train call-smoke replay up down logs ps seed lint format test test-services test-web clean engine-e2e chat migrate-check mock-smoke outbox-smoke whatsapp-smoke llm-smoke stt-eval eval-conversations
+.PHONY: safety-train call-smoke replay up down logs ps seed lint format test test-services test-web clean engine-e2e chat migrate-check mock-smoke outbox-smoke whatsapp-smoke ladder-smoke llm-smoke stt-eval eval-conversations
 
 up:            ## Build and start everything (no .env needed)
 	docker compose up --build -d
@@ -52,6 +52,9 @@ outbox-smoke:  ## J4.2: WhatsApp toggle off/on -> one SMS fallback, no duplicate
 
 whatsapp-smoke: ## B-04, B-05: real WhatsApp messages against a fake Meta, throwaway database (stack up)
 	bash services/api/scripts/whatsapp_smoke.sh
+
+ladder-smoke:  ## B-07: the handoff ladder with real participants in local LiveKit calls, throwaway database (stack up)
+	bash services/api/scripts/ladder_smoke.sh
 
 llm-smoke:     ## A0.1: stream one reply + one tool call, or print "Key not set: LLM" (stack up)
 	docker compose exec -T api python -m anshin_core.llm

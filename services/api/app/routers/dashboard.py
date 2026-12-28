@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from statistics import median
 
+from anshin_core.handoff.ladder import is_dropped
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -23,8 +25,11 @@ from ..db.models import (
 )
 from ..db.session import get_session
 from ..deps import HOSPITAL_ID, IST, settings
+from ..handoff_cases import case_event
+from ..handoff_ladder import times
 from ..masking import age, mask_name, mask_phone
 from ..outbox_dispatcher import CHAT_REPLY
+from ..ws.hub import hub
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
 
@@ -95,9 +100,43 @@ async def stats(db: AsyncSession = Depends(get_session)) -> dict:
         "sent_to_nurse_today": nurse or 0,
         "open_escalations": open_nurse or 0,
         "open_callbacks": callbacks or 0,
+        **await _handoffs(db, window),
         "p50_turn_ms": _pct(totals, 0.5),
         "p95_turn_ms": _pct(totals, 0.95),
         "budget_ms": settings.latency_budget_ms,
+    }
+
+
+async def _handoffs(db: AsyncSession, since: datetime) -> dict:
+    """How fast a person came to urgent cases (B-07). Sample rows never rang, so they do not
+    count. ``dropped_handoffs`` must stay 0: past its time, no person and no callback."""
+    rows = (
+        await db.execute(
+            select(Escalation, CallbackTicket.id)
+            .join(CallbackTicket, CallbackTicket.escalation_id == Escalation.id, isouter=True)
+            .where(Escalation.hospital_id == HOSPITAL_ID, Escalation.ringing_since >= since)
+        )
+    ).all()
+    waits = [(e.joined_at - e.ringing_since).total_seconds() for e, _ in rows if e.joined_at]
+    now, limits = datetime.now(UTC), times()
+    dropped = [
+        e.id
+        for e, ticket_id in rows
+        if is_dropped(
+            {
+                "status": e.status,
+                "joined_at": e.joined_at,
+                "has_callback": ticket_id is not None,
+                "created_at": e.ringing_since,
+            },
+            now,
+            limits,
+        )
+    ]
+    return {
+        "urgent_cases": len(rows),
+        "median_time_to_person_s": round(median(waits)) if waits else None,
+        "dropped_handoffs": len(dropped),
     }
 
 
@@ -149,7 +188,7 @@ async def call_detail(call_id: str, db: AsyncSession = Depends(get_session)) -> 
             select(TurnTiming).where(TurnTiming.call_id == call_id).order_by(TurnTiming.turn)
         )
     ).all()
-    escalation = await db.scalar(select(Escalation).where(Escalation.call_id == call_id))
+    [escalation] = await escalations(db, Escalation.call_id == call_id, limit=1) or [None]
 
     transcript, tools = [], {}
     for e in events:
@@ -233,7 +272,7 @@ async def call_detail(call_id: str, db: AsyncSession = Depends(get_session)) -> 
             for e in events
         ],
         "timings": [_timing(t) for t in timings],
-        "escalation": escalation and _escalation(escalation),
+        "escalation": escalation,
     }
 
 
@@ -251,7 +290,26 @@ def _timing(t: TurnTiming) -> dict:
     }
 
 
-def _escalation(e: Escalation) -> dict:
+async def escalations(db: AsyncSession, *where, limit: int | None = None) -> list[dict]:
+    """Cases as the nurse page shows them, open ones first, the newest on top."""
+    rows = await db.execute(
+        select(Escalation, CallbackTicket, Call, Patient)
+        .join(CallbackTicket, CallbackTicket.escalation_id == Escalation.id, isouter=True)
+        .join(Call, Escalation.call_id == Call.id, isouter=True)
+        .join(Journey, Escalation.journey_id == Journey.id, isouter=True)
+        .join(Patient, Journey.patient_id == Patient.id, isouter=True)
+        .where(Escalation.hospital_id == HOSPITAL_ID, *where)
+        .order_by(Escalation.status != "open", Escalation.created_at.desc())
+        .limit(limit)
+    )
+    return [_escalation(*row) for row in rows]
+
+
+def _escalation(
+    e: Escalation, ticket: CallbackTicket | None, call: Call | None, patient: Patient | None
+) -> dict:
+    phone = (ticket.phone if ticket else None) or e.caller_number
+    phone = phone or (patient.phone if patient else None)
     return {
         "id": e.id,
         "journey_id": e.journey_id,
@@ -264,19 +322,20 @@ def _escalation(e: Escalation) -> dict:
         "created_at": e.created_at,
         "accepted_by": e.accepted_by,
         "accepted_at": e.accepted_at,
+        "ringing": e.next_action_at is not None,
+        "ringing_since": e.ringing_since,
+        "ladder_step": e.ladder_step,
+        "rung_to": e.rung_to,
+        "joined_at": e.joined_at,
+        "call_live": call is not None and call.status == "live",
+        "phone_masked": mask_phone(phone) if phone else None,
+        "callback": ticket and {"id": ticket.id, "status": ticket.status, "due_at": ticket.due_at},
     }
 
 
 @router.get("/nurse-queue")
 async def nurse_queue(db: AsyncSession = Depends(get_session)) -> list[dict]:
-    rows = (
-        await db.scalars(
-            select(Escalation)
-            .where(Escalation.hospital_id == HOSPITAL_ID)
-            .order_by(Escalation.status != "open", Escalation.created_at.desc())
-        )
-    ).all()
-    return [_escalation(e) for e in rows]
+    return await escalations(db)
 
 
 class AcceptBody(BaseModel):
@@ -287,11 +346,14 @@ class AcceptBody(BaseModel):
 async def accept_escalation(
     esc_id: str, body: AcceptBody, db: AsyncSession = Depends(get_session)
 ) -> dict:
-    """Rule 3: a person confirms. Records who accepted (audit_log). Joining the live call
-    and resolving are in routers/escalations.py."""
-    e = await db.get(Escalation, esc_id)
-    if not e:
-        raise HTTPException(404)
+    """Rule 3: a person confirms. Records who accepted (audit_log). This does not stop the
+    ladder of a live call, it only gives them time to join (B-07). Joining the live call and
+    resolving are in routers/escalations.py."""
+    e = await db.get(Escalation, esc_id, with_for_update=True)
+    if not e or e.hospital_id != HOSPITAL_ID:
+        raise HTTPException(404, "escalation not found")
+    if e.status == "closed":
+        raise HTTPException(409, "This case is closed already.")
     e.status, e.accepted_by, e.accepted_at = "accepted", body.staff, datetime.now(IST)
     db.add(
         AuditLog(
@@ -303,12 +365,14 @@ async def accept_escalation(
         )
     )
     await db.commit()
-    return _escalation(e)
+    await hub.publish(case_event(e, "accepted"))
+    return (await escalations(db, Escalation.id == esc_id))[0]
 
 
 @router.get("/callbacks")
 async def callbacks(db: AsyncSession = Depends(get_session)) -> list[dict]:
-    """The front desk's work list (J4.3): open tickets first, the soonest due on top."""
+    """The front desk's work list (J4.3): open tickets first, then urgent cases (B-07), then
+    the soonest due."""
     rows = (
         await db.execute(
             select(CallbackTicket, Journey, Patient)
@@ -317,6 +381,7 @@ async def callbacks(db: AsyncSession = Depends(get_session)) -> list[dict]:
             .where(CallbackTicket.hospital_id == HOSPITAL_ID)
             .order_by(
                 CallbackTicket.status != "open",
+                CallbackTicket.escalation_id.is_(None),
                 CallbackTicket.due_at.asc().nulls_last(),
                 CallbackTicket.created_at.desc(),
             )
@@ -329,7 +394,8 @@ async def callbacks(db: AsyncSession = Depends(get_session)) -> list[dict]:
             "call_id": c.call_id,
             "patient_id": p.id if p else None,
             "patient_masked": mask_name(p.name) if p else None,
-            "phone_masked": mask_phone(p.phone) if p else None,
+            "phone_masked": mask_phone(c.phone or p.phone) if c.phone or p else None,
+            "escalation_id": c.escalation_id,
             "lang": (j.lang if j else None) or (p.preferred_lang if p else None),
             "reason": c.reason,
             "details": c.details,

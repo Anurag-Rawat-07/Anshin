@@ -17,8 +17,8 @@ import httpx
 import pytest
 import pytest_asyncio
 from anshin_core.identity.hashing import hash_identity
+from app import handoff_cases, whatsapp_cloud
 from app import whatsapp_calls as wa
-from app import whatsapp_cloud
 from app.routers import whatsapp_webhook as hook
 from fastapi import FastAPI
 from livekit import api as lk
@@ -97,6 +97,7 @@ def redis(monkeypatch):
     r = fakeredis.aioredis.FakeRedis(decode_responses=True)
     monkeypatch.setattr(wa, "get_redis", lambda: r)
     monkeypatch.setattr(whatsapp_cloud, "get_redis", lambda: r)
+    monkeypatch.setattr(handoff_cases, "get_redis", lambda: r)
     return r
 
 
@@ -239,6 +240,9 @@ async def test_accepted_without_exposing_the_number(lkit, redis, caplog):
     caplog.set_level(logging.DEBUG)
     assert await wa.on_call_event(connect(), CONTACTS) == "accepted"
     (req,) = lkit.accepted
+    # staff need the number to call back; it is kept for two hours (B-07)
+    key = f"anshin:caller-number:{req.room_name}"
+    assert await redis.get(key) == NUMBER and 0 < await redis.ttl(key) <= 2 * 3600
     assert req.sdp.type == "offer" and req.whatsapp_call_id == CALL_ID
     assert req.participant_identity.startswith("caller-wa-")
     assert req.room_name.startswith("anshin-wa-") and not req.wait_until_answered

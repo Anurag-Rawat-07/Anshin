@@ -85,7 +85,7 @@ from .replies import (
     words,
 )
 from .speaker import Speaker
-from .staff import StaffHandoff, is_staff
+from .staff import HANDOFF_TOPIC, StaffHandoff, is_staff
 from .streaming_tts import get_agent_tts
 
 log = logging.getLogger("anshin.pipeline")
@@ -392,6 +392,13 @@ class CallPipeline:
         """The caller is speaking, or has said something that is not dealt with yet."""
         return self._in_speech or self._busy or not self._turns.empty()
 
+    def quiet_for(self) -> float:
+        """Seconds since anybody spoke."""
+        return time.monotonic() - self._last_activity
+
+    def touch(self) -> None:
+        self._last_activity = time.monotonic()
+
     def no_more_prompts(self) -> None:
         self._silence_prompts = MAX_REPROMPTS
 
@@ -608,6 +615,10 @@ class CallPipeline:
                 await self._data("captions", {"speaker": "caller", "text": t.text, "final": False})
 
     def _on_data(self, packet: rtc.DataPacket) -> None:
+        if packet.topic == HANDOFF_TOPIC and packet.participant is None:  # only our api
+            with contextlib.suppress(ValueError, AttributeError):
+                self.staff.ladder(str(json.loads(packet.data).get("state")))
+            return
         if packet.topic != DTMF_TOPIC:
             return
         digit = parse_keypad(packet.data)

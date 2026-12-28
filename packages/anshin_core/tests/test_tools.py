@@ -247,7 +247,9 @@ async def test_escalate_pages_staff_and_writes_row_when_possible(persisted):
     res = await run(ctx, "escalate", target="duty_nurse", reason="chest pain")
     assert res.ok and res.result["paged"] and h.pages[-1]["target"] == "duty_nurse"
     assert res.result["summary"]["patient_label"].startswith("L•••• M••••, ")
-    assert (res.result["escalation_id"] is not None) is persisted
+    row = store.escalations[res.result["escalation_id"]]  # also for a caller without a journey
+    assert row["journey_id"] == (ctx.journey.journey_id if persisted else None)
+    assert ctx.case_id == res.result["escalation_id"]
 
 
 def test_spoken_labels_are_localized():

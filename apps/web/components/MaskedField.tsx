@@ -2,7 +2,7 @@
 
 import { Eye } from "lucide-react";
 import { useState } from "react";
-import { api } from "@/lib/api";
+import { api, type RevealTarget } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 /**
@@ -13,13 +13,13 @@ import { cn } from "@/lib/utils";
 export function MaskedField({
   label,
   masked,
-  patientId,
+  of,
   field,
   compact = false,
 }: {
   label: string;
   masked: string;
-  patientId: string;
+  of: RevealTarget;
   field: "name" | "phone" | "dob" | "abha_number";
   compact?: boolean;
 }) {
@@ -28,7 +28,7 @@ export function MaskedField({
   const reveal = async () => {
     setBusy(true);
     try {
-      const r = await api.reveal(patientId, field);
+      const r = await api.reveal(of, field);
       setValue(r.value ?? "—");
     } finally {
       setBusy(false);

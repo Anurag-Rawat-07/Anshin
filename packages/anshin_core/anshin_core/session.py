@@ -41,6 +41,7 @@ class ConversationState(BaseModel):
     caller_turns: int = 0
     verify_attempts: int = 0
     booking_failures: int = 0
+    case_id: str | None = None
     history: list[dict[str, Any]] = Field(default_factory=list)
 
     @classmethod
@@ -65,6 +66,7 @@ class ConversationState(BaseModel):
             caller_turns=ctx.caller_turns,
             verify_attempts=ctx.verify_attempts,
             booking_failures=ctx.booking_failures,
+            case_id=ctx.case_id,
             history=[m.model_dump(exclude_none=True) for m in trim_history(ctx.history)],
         )
 
@@ -92,6 +94,7 @@ class ConversationState(BaseModel):
         ctx.caller_turns = self.caller_turns
         ctx.verify_attempts = self.verify_attempts
         ctx.booking_failures = self.booking_failures
+        ctx.case_id = self.case_id
         ctx.history = [LLMMessage.model_validate(m) for m in self.history]
         ctx.session_started = True
 

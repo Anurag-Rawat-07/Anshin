@@ -86,6 +86,7 @@ def test_data_topics_documented_and_mirrored() -> None:
             "dtmf": "DtmfMessage",
             "captions": "CaptionMessage",
             "agent_status": "AgentStatusMessage",
+            "handoff": "HandoffMessage",
         }[topic]
         m = re.search(rf"export interface {iface} \{{(.*?)\n\}}", ts, re.S)
         assert m, iface

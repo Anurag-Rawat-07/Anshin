@@ -35,7 +35,7 @@ from pydantic import BaseModel
 
 from .config import Settings, get_settings, key_status
 from .handoff.waiting import next_waiting_line
-from .journey.machine import apply_tool_result, raise_urgency
+from .journey.machine import JourneySnapshot, apply_tool_result, raise_urgency
 from .journey.states import Actor, Channel, JourneyState, Urgency
 from .keypad import keypad_accept_text, keypad_prompt, remember_offers
 from .llm import KeyNotSet, LLMError, LLMMessage, get_llm
@@ -140,8 +140,18 @@ async def save_journey(ctx: CallContext) -> None:
 
 
 async def refresh_journey(ctx: CallContext) -> None:
-    """Reload a persisted journey at the start of a text turn (staff may have changed it)."""
-    if ctx.store is None or not ctx.journey_persisted:
+    """Reload a persisted journey at the start of a text turn (staff may have changed it).
+    A caller who was never identified has no journey: when staff close their case, they start
+    again as a new caller."""
+    if ctx.store is None:
+        return
+    if not ctx.journey_persisted:
+        with_staff = ctx.journey.state is JourneyState.ESCALATED and ctx.case_id
+        if with_staff and await ctx.store.case_closed(ctx.case_id):
+            ctx.journey, ctx.case_id = (
+                JourneySnapshot(ctx.journey.journey_id, lang=ctx.lang),
+                None,
+            )
         return
     fresh = await ctx.store.get_journey(ctx.journey.journey_id)
     if fresh is not None:

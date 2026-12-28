@@ -10,6 +10,7 @@ import secrets
 from datetime import UTC, date, datetime
 from typing import Any
 
+from anshin_core.handoff.ladder import on_ladder
 from anshin_core.journey.machine import JourneySnapshot
 from anshin_core.journey.states import JourneyState, Urgency
 from anshin_core.rag.retrieve import Passage
@@ -25,6 +26,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from .db.models import (
+    Call,
     CallbackTicket,
     ChannelIdentity,
     Escalation,
@@ -37,6 +39,7 @@ from .db.models import (
     SimMessage,
 )
 from .db.session import SessionLocal
+from .handoff_cases import URGENT, clean_number, known_number, urgent_case_of, urgent_ticket
 
 
 def _new_id(prefix: str) -> str:
@@ -229,8 +232,15 @@ class SqlEngineStore:
         reason: str,
         details: str,
         due_at: datetime,
+        phone: str | None = None,
     ) -> str:
         async with SessionLocal() as s:
+            if call_id and reason.startswith(URGENT):
+                case = await urgent_case_of(s, call_id)
+                if case is not None:  # the ladder opens the same one (B-07)
+                    ticket_id = await urgent_ticket(s, case, reason, details, due_at)
+                    await s.commit()
+                    return ticket_id
             t = CallbackTicket(
                 id=_new_id("cb"),
                 hospital_id=hospital_id,
@@ -240,6 +250,7 @@ class SqlEngineStore:
                 details=details,
                 status="open",
                 due_at=due_at,
+                phone=clean_number(phone) or await known_number(s, call_id),
             )
             s.add(t)
             await s.commit()
@@ -248,14 +259,19 @@ class SqlEngineStore:
     async def create_escalation(
         self,
         hospital_id: str,
-        journey_id: str,
+        journey_id: str | None,
         call_id: str | None,
         urgency: str,
         target: str,
         reason: str,
         summary: dict[str, Any],
+        phone: str | None = None,
     ) -> str:
+        now = datetime.now(UTC)
+        rings = now if on_ladder(target, urgency) else None
         async with SessionLocal() as s:
+            if call_id and await s.get(Call, call_id) is None:
+                call_id = None  # the row is late or lost: the case matters more than the link
             e = Escalation(
                 id=_new_id("esc"),
                 hospital_id=hospital_id,
@@ -266,10 +282,21 @@ class SqlEngineStore:
                 status="open",
                 reason=reason,
                 summary=summary,
+                created_at=now,
+                ringing_since=rings,
+                next_action_at=rings,  # handoff_ladder.py takes it from here
+                caller_number=(
+                    None if journey_id else clean_number(phone) or await known_number(s, call_id)
+                ),
             )
             s.add(e)
             await s.commit()
             return e.id
+
+    async def case_closed(self, escalation_id: str) -> bool:
+        async with SessionLocal() as s:
+            status = await s.scalar(select(Escalation.status).where(Escalation.id == escalation_id))
+            return status == "closed"
 
     async def enqueue_outbox(self, row: OutboxRow) -> tuple[str, bool]:
         new_id = _new_id("obx")

@@ -12,11 +12,12 @@ import logging
 import re
 import secrets
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from anshin_core.identity.hashing import hash_identity, last4
 from anshin_core.identity.resolver import ResolvedCaller, apply_caller, resolve_caller
 from anshin_core.journey import JourneySnapshot
-from anshin_core.journey.states import Channel
+from anshin_core.journey.states import Channel, JourneyState
 from anshin_core.models import Event, Turn
 from anshin_core.orchestrator import handle_turn, refresh_journey
 from anshin_core.prompts import load_holding_line
@@ -28,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .db.models import Outbox, SimMessage
 from .deps import HOSPITAL_ID, get_redis
 from .engine_store import SqlEngineStore
+from .handoff_cases import case_event, note_words
 from .masking import mask_phone
 from .outbox_dispatcher import CHAT_REPLY
 from .whatsapp_cloud import is_phone
@@ -156,6 +158,13 @@ async def run_whatsapp_turn(
         await refresh_journey(ctx)
     if state is None or (caller.known and not ctx.caller_known):
         apply_caller(ctx, caller)  # new session, or the number was linked in the meantime
+    if ctx.journey.state is JourneyState.ESCALATED:
+        journey_id = ctx.journey.journey_id if ctx.journey_persisted else None
+        case = await note_words(
+            db, body, at=datetime.now(UTC), journey_id=journey_id, case_id=ctx.case_id
+        )
+        if case is not None:
+            await hub.publish(case_event(case, "words"))
     if fixed_reply:
         answer = load_holding_line(fixed_reply, ctx.lang)
     else:

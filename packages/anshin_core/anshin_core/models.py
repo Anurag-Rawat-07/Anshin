@@ -120,6 +120,7 @@ EventType = Literal[
     "journey.state_changed",
     "urgency.changed",
     "escalation.created",
+    "escalation.updated",
     "stage.timing",
     "whatsapp.message",
     "outbox.sent",
@@ -210,6 +211,28 @@ class EscalationCreated(BaseModel):
     summary: str
 
 
+class EscalationUpdated(BaseModel):
+    """The handoff ladder (B-07). ``ringing``: who was rung just now."""
+
+    escalation_id: str
+    action: Literal[
+        "ringing",
+        "callback",  # the urgent callback opened (and people are rung again)
+        "accepted",  # "I'll take this": a short grace time
+        "waiting",  # the grace time runs
+        "joined",
+        "words",  # the caller said something: ``summary.said_while_waiting``
+        "stopped",
+        "closed",
+    ]
+    ringing: list[Literal["duty_nurse", "backup_nurse"]] = Field(default_factory=list)
+    ladder_step: int
+    urgency: Urgency
+    target: Literal["duty_nurse", "front_desk"]
+    callback_id: str | None = None
+    summary: str
+
+
 class WhatsAppMessage(BaseModel):
     direction: Literal["in", "out"]
     thread: str  # masked number
@@ -258,6 +281,7 @@ PAYLOADS: dict[str, type[BaseModel]] = {
     "journey.state_changed": StateChanged,
     "urgency.changed": UrgencyChanged,
     "escalation.created": EscalationCreated,
+    "escalation.updated": EscalationUpdated,
     "stage.timing": StageTimings,
     "whatsapp.message": WhatsAppMessage,
     "outbox.sent": OutboxSent,
@@ -294,8 +318,15 @@ class AgentStatusMessage(BaseModel):
     message: str | None = None
 
 
+class HandoffMessage(BaseModel):
+    """Topic ``handoff`` (api -> browser and agent), during an urgent case (B-07)."""
+
+    state: Literal["ringing_nurse", "ringing_backup", "late", "joined", "closed"]
+
+
 DATA_TOPICS: dict[str, type[BaseModel]] = {
     "dtmf": DtmfMessage,
     "captions": CaptionMessage,
     "agent_status": AgentStatusMessage,
+    "handoff": HandoffMessage,
 }

@@ -32,6 +32,7 @@ from livekit import api as lk
 from livekit.protocol.rtc import SessionDescription
 
 from .deps import get_redis, settings
+from .handoff_cases import remember_number
 from .whatsapp_cloud import open_window
 
 log = logging.getLogger("anshin.whatsapp_calls")
@@ -155,15 +156,17 @@ async def _connect(call_id: str, ref: str, call: dict[str, Any], contacts: list[
     if not await _mark(ref, "claim"):
         return "duplicate"
     await _mark(ref, "tried")
+    room = f"anshin-wa-{ref}"
     if number := caller_number(call, contacts):
         await open_window(number)  # a call lets us write to them, also if it is not answered
+        await remember_number(room, number)  # so that staff can call back
     request = lk.AcceptWhatsAppCallRequest(
         whatsapp_phone_number_id=settings.whatsapp_phone_number_id,
         whatsapp_api_key=settings.whatsapp_token,
         whatsapp_cloud_api_version=settings.whatsapp_cloud_api_version,
         whatsapp_call_id=call_id,
         sdp=SessionDescription(type="offer", sdp=sdp),
-        room_name=f"anshin-wa-{ref}",
+        room_name=room,
         # never the default, which is the caller's phone number; the nurse's page finds the
         # caller by the "caller" prefix
         participant_identity=f"caller-wa-{ref[:12]}",

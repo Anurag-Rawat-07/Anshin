@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
+from agent import staff as staff_mod
 from agent.lines import LINES
 from anshin_core.journey.states import JourneyState, Urgency
+from anshin_core.prompts import load_holding_line
 from anshin_core.store_http import StoreUnavailable
 
 EMERGENCY = {
@@ -39,10 +43,24 @@ async def test_known_caller_emergency_reaches_the_queue_with_their_words(call):
 
 
 @pytest.mark.parametrize("lang", ["en", "kn", "hi"])
-async def test_unidentified_emergency_gives_staff_an_urgent_ticket(call, lang):
+async def test_unidentified_emergency_reaches_the_queue_too(call, lang):
     await emergency(call, known=False, text=EMERGENCY[lang])
+    (case,) = call.store.escalations.values()
+    assert case["journey_id"] is None and EMERGENCY[lang] in str(case["summary"])
+    assert not call.store.callbacks  # the ladder opens it if nobody comes (B-07)
+    await call.hang_up()
     (ticket,) = call.store.callbacks.values()
     assert ticket["reason"].startswith("URGENT") and EMERGENCY[lang] in ticket["details"]
+
+
+async def test_no_case_could_be_saved_gives_staff_an_urgent_ticket(call, monkeypatch):
+    async def down(*_a, **_k):
+        raise StoreUnavailable("api down")
+
+    monkeypatch.setattr(call.store, "create_escalation", down)
+    await emergency(call, known=False)
+    (ticket,) = call.store.callbacks.values()
+    assert ticket["reason"].startswith("URGENT") and EMERGENCY["en"] in ticket["details"]
 
 
 async def test_store_down_in_an_emergency_never_claims_staff_know(call, monkeypatch):
@@ -183,6 +201,53 @@ async def test_emergency_while_waiting_for_the_front_desk_still_reaches_the_nurs
     call.says(EMERGENCY["en"])
     await call.until(lambda: len(call.store.escalations) == 2)
     assert {e["target"] for e in call.store.escalations.values()} == {"front_desk", "duty_nurse"}
+
+
+def ladder(call, state: str, sender=None) -> None:
+    """The api's message about who is being rung."""
+    data = json.dumps({"state": state}).encode()
+    call.room.fire("data_received", SimpleNamespace(topic="handoff", data=data, participant=sender))
+
+
+def still_here(call) -> int:
+    lines = [load_holding_line(f"waiting_nurse_voice_{n}", "en") for n in (1, 2)]
+    return sum(call.heard.count(line) for line in lines)
+
+
+async def test_a_quiet_caller_is_not_left_in_silence_while_people_are_rung(call, monkeypatch):
+    monkeypatch.setattr(staff_mod, "STILL_TRYING_S", 0.1)
+    await emergency(call)
+    ladder(call, "ringing_nurse")
+    await call.until(lambda: still_here(call) >= 2)
+    assert load_holding_line("waiting_nurse_voice_2", "en") in call.heard  # they take turns
+    call.room.join("staff-nurse-1")
+    await call.idle()
+    before = still_here(call)
+    await asyncio.sleep(0.3)
+    assert still_here(call) == before
+
+
+async def test_only_the_api_can_say_who_is_being_rung(call, monkeypatch):
+    monkeypatch.setattr(staff_mod, "STILL_TRYING_S", 0.05)
+    await emergency(call)
+    ladder(call, "ringing_nurse", sender=SimpleNamespace(identity="caller-1"))
+    await asyncio.sleep(0.2)
+    assert not call.p.staff.ringing and not still_here(call)
+
+
+async def test_staff_close_the_case_of_an_unidentified_caller(call):
+    await emergency(call, known=False)
+    ladder(call, "closed")  # a stray message: the case is still open
+    await call.idle()
+    assert call.p.staff.waiting
+    (case,) = call.store.escalations.values()
+    case["status"] = "closed"
+    ladder(call, "closed")
+    await call.until(lambda: call.spoken("anshin_back") == 1)
+    assert not call.p.staff.waiting
+    assert call.p.ctx_engine.journey.state is JourneyState.VERIFY_CALLER
+    await call.hang_up()
+    assert not call.store.callbacks
 
 
 def test_every_line_exists_in_three_languages():

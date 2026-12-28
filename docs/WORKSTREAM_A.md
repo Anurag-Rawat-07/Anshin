@@ -67,8 +67,9 @@ native Kannada and Hindi speakers, and neither have the new lines in `lines.py`.
 ## What happens on a handoff
 
 1. The engine escalates; the caller hears the nurse line at once.
-2. No nurse-queue case could be saved → an urgent callback ticket (due in 5 minutes). This is a
-   stopgap for unidentified callers until the engine can save a case without a journey.
+2. The api rings the nurse, then the backup, then opens an urgent callback (B-07). Meanwhile a
+   quiet caller hears a waiting line every 10 seconds. If no nurse-queue case could be saved, the
+   agent opens the urgent callback itself (due in 5 minutes).
 3. Nobody joins within `STAFF_WAIT_S` (45 s) → a ticket, and the caller is told what staff know.
    A call back is promised only if the caller's number is on record. If nothing could be saved,
    the caller is told that staff could not be reached.
@@ -158,8 +159,7 @@ Never send them the API secret or the WhatsApp token.
 
 Not built: ending a call from our side. If the agent crashes, the caller has to hang up.
 
-- Role B, then Role C: an escalation without a journey, so an unidentified emergency is a real
-  nurse-queue case with a Join button instead of a callback ticket.
+- Done in B-07: an unidentified emergency is a real nurse-queue case with a Join button.
 
 ## When this branch meets `main`
 

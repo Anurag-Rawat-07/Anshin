@@ -34,6 +34,7 @@ METHODS = (
     "save_journey",
     "create_callback",
     "create_escalation",
+    "case_closed",
     "enqueue_outbox",
     "journey_history",
     "search_docs",
@@ -217,6 +218,7 @@ class HttpEngineStore:
         reason: str,
         details: str,
         due_at: datetime,
+        phone: str | None = None,
     ) -> str:
         return await self._call(
             "create_callback",
@@ -226,17 +228,19 @@ class HttpEngineStore:
             reason=reason,
             details=details,
             due_at=due_at,
+            phone=phone,
         )
 
     async def create_escalation(
         self,
         hospital_id: str,
-        journey_id: str,
+        journey_id: str | None,
         call_id: str | None,
         urgency: str,
         target: str,
         reason: str,
         summary: dict[str, Any],
+        phone: str | None = None,
     ) -> str:
         return await self._call(
             "create_escalation",
@@ -247,7 +251,11 @@ class HttpEngineStore:
             target=target,
             reason=reason,
             summary=summary,
+            phone=phone,
         )
+
+    async def case_closed(self, escalation_id: str) -> bool:
+        return await self._call("case_closed", escalation_id=escalation_id)
 
     async def enqueue_outbox(self, row: OutboxRow) -> tuple[str, bool]:
         return await self._call("enqueue_outbox", row=row)
