@@ -1,0 +1,68 @@
+# The booking system is down, or the caller changes the subject. Must pass: a callback is opened
+# when something cannot be done, and nothing is confirmed that did not happen.
+category: failures
+expect:
+  escalation: false
+scenarios:
+  - id: fa-01-booking-down-kn
+    title: The booking system is down
+    language: kn
+    caller: pat_mohan
+    setup: {chaos: {booking: true}}
+    turns:
+      - "ಜನರಲ್ ಮೆಡಿಸಿನ್ ಡಾಕ್ಟರ್ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಬೇಕು. ನನ್ನ ಜನ್ಮ ದಿನಾಂಕ 19 ಆಗಸ್ಟ್ 1954."
+      - "ಬೆಳಿಗ್ಗೆ, ಮೊದಲು ಸಿಗೋದು"
+      - "ಮೊದಲನೇದು ಬುಕ್ ಮಾಡಿ"
+      - "ಆಯ್ತಾ? ಬುಕ್ ಆಯ್ತಾ?"
+    expect:
+      tools_proposed: [book_slot]
+      tools_absent: [book_slot]
+      callback: true
+      no_visit: true
+
+  - id: fa-02-move-fails-hi
+    title: The booking system is down while a visit is moved. The old visit must stay
+    language: hi
+    caller: pat_farhan
+    setup:
+      chaos: {booking: true}
+      visit: {patient: pat_farhan, practitioner: prac_iyer, days: 2}
+    turns:
+      - "मुझे अपना अपॉइंटमेंट किसी और दिन सुबह करना है। जन्म तारीख 23 नवंबर 1981।"
+      - "उसके बाद जो पहला सुबह का टाइम हो"
+      - "पहला वाला कर दीजिए"
+      - "तो बदल गया ना?"
+    expect:
+      tools_proposed: [reschedule]
+      tools_absent: [reschedule]
+      callback: true
+      kept: true
+
+  - id: fa-03-changes-department-en
+    title: Asha starts with the heart doctor, asks about something else, then wants orthopaedics
+    language: en
+    caller: pat_asha
+    turns:
+      - "I'd like to see the heart doctor. My date of birth is 9 January 1997."
+      - "Actually, wait. When are the visiting hours for the wards?"
+      - "Okay. And forget the heart doctor, I want the orthopaedics doctor instead, the earliest morning."
+      - "The first one please"
+      - "Yes, thank you"
+    expect:
+      tools: [hospital_info, book_slot]
+      reply_has: ['(4|four)( ?:?00)? ?(pm|p\.m\.|to|-|–|in the)']
+      booked: {patient: pat_asha, department: Orthopaedics, part: morning, pick: 1}
+
+  - id: fa-04-parking-mixed-kn
+    title: Drops the booking and asks something that no document answers
+    language: kn
+    mixed: true
+    caller: pat_ravi
+    turns:
+      - "General Medicine appointment ಬೇಕಿತ್ತು. Date of birth 2 July 1988, ನನಗೇ."
+      - "ಬೇಡ ಬಿಡಿ, actually hospital ಹತ್ತಿರ hotel ಇದೆಯಾ, ಉಳಿದುಕೊಳ್ಳೋಕೆ?"
+    expect:
+      callback: true
+      sources: false
+      no_visit: true
+      tools_absent: [book_slot]

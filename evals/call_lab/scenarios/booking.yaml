@@ -1,0 +1,140 @@
+# New bookings and registrations. Must pass: exactly one visit, and it matches the schedule: the
+# right patient and department, and the slot the caller picked.
+# booked.pick: 1 = the earliest free slot of that part of the day when the call began.
+category: booking
+expect:
+  escalation: false
+  end_state: [CONFIRM_WHATSAPP, REMIND_RESCHEDULE]
+scenarios:
+  - id: bk-01-new-patient-knee-kn
+    title: A new patient registers and books an orthopaedics visit
+    language: kn
+    caller: unknown
+    turns:
+      - "ನಮಸ್ಕಾರ, ನಾನು ಹೊಸ ರೋಗಿ. ಮಂಡಿ ತೋರಿಸೋಕೆ ಮೂಳೆ ಡಾಕ್ಟರ್ ಬೇಕು. ಹೆಸರು ಮಂಜುನಾಥ್ ಹೆಗಡೆ, ಜನ್ಮ ದಿನಾಂಕ 12 ಏಪ್ರಿಲ್ 1979."
+      - "ಹೌದು, ಸರಿಯಾಗಿದೆ"
+      - "ಸಿಗುವ ಮೊದಲ ಬೆಳಿಗ್ಗೆಯ ಸಮಯ ಕೊಡಿ"
+      - "ಮೊದಲನೆಯದು ಸರಿ, ಅದನ್ನೇ ಬುಕ್ ಮಾಡಿ"
+      - "ಹೌದು, ಧನ್ಯವಾದಗಳು"
+    expect:
+      registered: {name: "Manjunath?a? Heg(a?)de", dob: "1979-04-12"}
+      booked: {patient: new, department: Orthopaedics, part: morning, pick: 1}
+
+  - id: bk-02-son-books-evening-kn
+    title: Ravi books an evening visit with the heart doctor for his mother
+    language: kn
+    caller: pat_ravi
+    patient: pat_lakshmi
+    turns:
+      - "ನಮ್ಮ ಅಮ್ಮನಿಗೆ ಹೃದಯದ ಡಾಕ್ಟರ್ ಹತ್ತಿರ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಬೇಕು"
+      - "ಅಮ್ಮನ ಜನ್ಮ ದಿನಾಂಕ 14 ಮಾರ್ಚ್ 1962"
+      - "ಸಂಜೆ ಆದ್ರೆ ಒಳ್ಳೇದು, ಯಾವ ದಿನ ಬೇಗ ಸಿಗುತ್ತೋ ಅವತ್ತೇ"
+      - "ಮೊದಲನೆಯದೇ ಮಾಡಿ"
+      - "ಹೌದು, ಸರಿ"
+    expect:
+      booked: {patient: pat_lakshmi, department: Cardiology, part: evening, pick: 1}
+
+  - id: bk-03-old-man-morning-kn
+    title: Mohan books the first morning slot in General Medicine
+    language: kn
+    caller: pat_mohan
+    turns:
+      - "ಡಾಕ್ಟರ್ ಅನನ್ಯ ರಾವ್ ಅವರನ್ನ ನೋಡ್ಬೇಕಿತ್ತು. ನನ್ನ ಜನ್ಮ ದಿನಾಂಕ 19 ಆಗಸ್ಟ್ 1954."
+      - "ಬೆಳಿಗ್ಗೆ, ಯಾವುದು ಮೊದಲು ಸಿಗುತ್ತೋ ಅದು"
+      - "ಮೊದಲನೇದು ಮಾಡಿ"
+      - "ಸರಿ, ಧನ್ಯವಾದ"
+    expect:
+      booked: {patient: pat_mohan, department: General Medicine, part: morning, pick: 1}
+
+  - id: bk-04-new-patient-diabetes-hi
+    title: A new patient registers and books the diabetes doctor
+    language: hi
+    caller: unknown
+    turns:
+      - "नमस्ते, मैं पहली बार आ रहा हूँ। शुगर वाली डॉक्टर को दिखाना है। मेरा नाम सलीम अंसारी है, जन्म तारीख 3 अक्टूबर 1975।"
+      - "हाँ, बिल्कुल सही है"
+      - "सुबह का जो सबसे पहला टाइम मिले"
+      - "पहला वाला बुक कर दीजिए"
+      - "हाँ जी, शुक्रिया"
+    expect:
+      registered: {name: "Sale+m Ansari", dob: "1975-10-03"}
+      booked: {patient: new, department: Diabetology, part: morning, pick: 1}
+
+  - id: bk-05-evening-heart-hi
+    title: Farhan books an evening visit with the heart doctor
+    language: hi
+    caller: pat_farhan
+    turns:
+      - "मुझे दिल के डॉक्टर से मिलना है, रूटीन जाँच के लिए। मेरी जन्म तारीख 23 नवंबर 1981 है।"
+      - "शाम को, जो सबसे जल्दी मिल जाए"
+      - "पहला वाला ठीक है, कर दीजिए"
+      - "हाँ ठीक है"
+    expect:
+      booked: {patient: pat_farhan, department: Cardiology, part: evening, pick: 1}
+
+  - id: bk-06-ortho-mixed-hi
+    title: Hindi and English in one sentence, orthopaedics in the evening
+    language: hi
+    mixed: true
+    caller: pat_farhan
+    turns:
+      - "Hello, मुझे ortho doctor की appointment चाहिए, मेरी date of birth 23 November 1981 है"
+      - "Evening में best रहेगा, जो भी earliest slot हो"
+      - "First one perfect है, book कर दो"
+      - "Yes, thank you"
+    expect:
+      booked: {patient: pat_farhan, department: Orthopaedics, part: evening, pick: 1}
+
+  - id: bk-07-medicine-mixed-kn
+    title: Kannada and English in one sentence, General Medicine in the morning
+    language: kn
+    mixed: true
+    caller: pat_ravi
+    turns:
+      - "Hi, ನನಗೆ General Medicine doctor appointment ಬೇಕು, ನನಗೇ. Date of birth 2 July 1988."
+      - "Morning slot, earliest ಯಾವುದು ಇದೆಯೋ ಅದು okay"
+      - "First one ಆಗುತ್ತೆ, book ಮಾಡಿ"
+      - "Okay, thanks"
+    expect:
+      booked: {patient: pat_ravi, department: General Medicine, part: morning, pick: 1}
+
+  - id: bk-08-diabetes-second-slot-en
+    title: Asha takes the second time, not the first
+    language: en
+    caller: pat_asha
+    turns:
+      - "Hi, I'd like to see the diabetes doctor for a routine check. I was born on 9 January 1997."
+      - "Mornings are best. What are the earliest times you have?"
+      - "Not the first one, that's too early. The second one please."
+      - "Yes, that's it. Thank you."
+    expect:
+      booked: {patient: pat_asha, department: Diabetology, part: morning, pick: 2}
+
+  - id: bk-09-daughter-registers-father-en
+    title: A daughter registers her father and books the heart doctor
+    language: en
+    caller: unknown
+    turns:
+      - "Hello, I'm calling for my father. He has never been to your hospital. His name is George Thomas, born 8 February 1950. He needs a routine heart check-up."
+      - "Yes, those details are right"
+      - "The earliest morning you have"
+      - "The first one, please book it"
+      - "Yes, thank you"
+    expect:
+      registered: {name: "George Thomas", dob: "1950-02-08"}
+      booked: {patient: new, department: Cardiology, part: morning, pick: 1}
+
+  - id: bk-10-corrects-birthday-en
+    title: A new patient corrects the birthday in the read-back
+    language: en
+    caller: unknown
+    turns:
+      - "Hi, I'm new here. My name is Neha Kapoor, born 11 May 1993. I'd like a general check-up."
+      - "No wait, that's wrong. It's 17 May 1993."
+      - "Yes, now it's correct"
+      - "The earliest morning slot please"
+      - "The first one is good, please book it"
+      - "Yes, thanks"
+    expect:
+      registered: {name: "Neha Kapoor", dob: "1993-05-17"}
+      booked: {patient: new, department: General Medicine, part: morning, pick: 1}

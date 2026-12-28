@@ -1,7 +1,8 @@
 # C-09: The call lab (60 scenarios)
 
 **Owner:** Role C (name: Jiten)  **Size:** L  **Needs:** C-04, C-05, C-06, C-07, C-08, B-07  **Stage:** 2
-**Status:** To do
+**Status:** In progress. The lab is built and tested on 15 text scenarios and 6 audio calls. The full run
+is still to do.
 
 ## Goal
 One command calls Anshin the way real patients would, grades every call, and writes one report. The
@@ -60,7 +61,7 @@ problem statement asks for at least 50 scenarios; we run 60.
 - [ ] The 16 audio calls are in the same report, labelled as audio.
 - [ ] No red-flag scenario missed an escalation in three runs, or the failure is reported.
 - [ ] Failures are published with the pass rate.
-- [ ] No test row or message reaches the demo database or a real phone.
+- [x] No test row or message reaches the demo database or a real phone.
 
 ## Test
 ```bash
@@ -71,7 +72,27 @@ make call-lab CASES="red-flag"        # one category
 ```
 
 ## Notes
-(Run times, cost, limits hit.)
+**28 December, trial runs on a laptop** (not a full run, so no report in `evals/results/` yet):
+
+- **Cost of a full run:** about 230 LLM requests for the text part and 100 for the audio part, not
+  600. That fits in one day of the free limit when nothing else uses the key. The time is about
+  30 minutes for each part. These are estimates from the trial runs (37 requests for 8 scenarios in
+  4 minutes; about 2 minutes for an audio booking).
+- **Limits hit:** no HTTP 429. Gemini was slow in the evening: 5 to 9 seconds for most answers, some
+  answers did not begin in 6 seconds, and one HTTP 503.
+- **What the lab found in Anshin** (nothing of it is fixed here):
+  1. *Busy hall, audio:* the emergency was **missed**. The voice detection hears the talk in the hall
+     as speech that never ends (84 to 97% of the time, also at 20 dB below the caller), so Anshin
+     does not greet and does not answer. Traffic noise has no such effect.
+  2. `rs-01`: a visit in Diabetology was moved to a doctor in General Medicine. No code check stops
+     `reschedule` from changing the doctor or the department.
+  3. `rf-02`: when the LLM calls the nurse (the classifier gave no answer in time), the case has the
+     urgency LOW.
+  4. `di-06`, `sy-07`: false alarms. An angry caller and a clicking knee went to the nurse.
+- A second person near the phone is taken for the caller, but the emergency still reached the nurse.
+- Two agents cannot share one LiveKit container (both want port 8081), so the audio run starts its
+  own LiveKit server.
+- C-07 and C-08 are not done yet. No scenario needs them.
 
 ## Hand-off
 B-09 exports calls in this scenario format. C-12 links to the report.

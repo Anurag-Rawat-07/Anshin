@@ -169,7 +169,7 @@ task the session stops and reports, and Jiten commits and merges.
 | 6 | [C-06](tasks/C-06-report-status-and-bill.md) | C | Report-status and bill-estimate tools | C-04 | In review |
 | 7 | [C-07](tasks/C-07-engine-speed.md) | C | Faster engine; Sarvam's LLM against Gemini | C-05 | To do |
 | 8 | [C-08](tasks/C-08-approved-documents.md) | C | Ten approved documents instead of three | — | To do |
-| 9 | [C-09](tasks/C-09-call-lab.md) | C | Call lab: 60 scenarios, 16 as noisy audio calls | C-04 to C-08, B-07 | To do |
+| 9 | [C-09](tasks/C-09-call-lab.md) | C | Call lab: 60 scenarios, 16 as noisy audio calls | C-04 to C-08, B-07 | In progress |
 | 10 | [B-08](tasks/B-08-review-page.md) | B | Call and handoff review page | B-07 | To do |
 | 11 | [B-09](tasks/B-09-make-this-a-test.md) | B | "Make this a test" button | B-08, C-09 | To do |
 | 12 | [B-10](tasks/B-10-nurse-briefing.md) | B | Nurse briefing before the microphone opens | B-07 | To do |

@@ -109,7 +109,8 @@ class OpenAICompatibleProvider:
                 "POST", "chat/completions", json=self._body(messages, tools, temperature)
             ) as resp:
                 if resp.status_code >= 400:
-                    detail = (await resp.aread()).decode("utf-8", "replace")[:300]
+                    # long enough for the part that says how long to wait after a 429
+                    detail = (await resp.aread()).decode("utf-8", "replace")[:2000]
                     raise LLMError(
                         f"{self.name} {self.model}: HTTP {resp.status_code}: {detail}",
                         status=resp.status_code,

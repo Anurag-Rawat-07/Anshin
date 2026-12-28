@@ -37,3 +37,7 @@ venv/
 # Claude Code: personal, never shared
 CLAUDE.local.md
 .claude/settings.local.json
+
+# Call lab: saved calls and the synthetic caller's voice (evals/call_lab)
+evals/call_lab/runs/
+evals/call_lab/voices/

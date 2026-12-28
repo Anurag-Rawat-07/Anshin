@@ -1,4 +1,4 @@
-.PHONY: safety-train call-smoke replay up down logs ps seed lint format test test-services test-web clean engine-e2e chat migrate-check mock-smoke outbox-smoke whatsapp-smoke whatsapp-tunnel ladder-smoke llm-smoke stt-eval eval-conversations
+.PHONY: safety-train call-smoke replay up down logs ps seed lint format test test-services test-web clean engine-e2e chat migrate-check mock-smoke outbox-smoke whatsapp-smoke whatsapp-tunnel ladder-smoke llm-smoke stt-eval eval-conversations call-lab
 
 up:            ## Build and start everything (no .env needed)
 	docker compose up --build -d
@@ -71,6 +71,12 @@ eval-conversations: ## C-01: the 10 test conversations on a throwaway DB -> eval
 	@# Some cases: make eval-conversations CASES="06 07". On AWS: COMPOSE_FILE=docker-compose.prod.yml EVAL_SERVER=AWS
 	CASES="$(CASES)" EVAL_SERVER="$(EVAL_SERVER)" TURN_GAP_S="$(TURN_GAP_S)" \
 		COMPOSE_FILE="$(or $(COMPOSE_FILE),docker-compose.yml)" bash evals/run_conversations.sh
+
+call-lab: ## C-09: 60 simulated callers, graded by code -> evals/results/call-lab-<date>.html (stack up, GEMINI_API_KEY)
+	@# Goes on where it stopped. BATCH=1/4, CASES="red-flag bk-03", MAX_REQUESTS=150, AUDIO=1 (16 calls with sound), TEST=1
+	CASES="$(CASES)" BATCH="$(BATCH)" AUDIO="$(AUDIO)" REPORT="$(REPORT)" AGAIN="$(AGAIN)" TEST="$(TEST)" \
+		LLM_RPM="$(LLM_RPM)" MAX_REQUESTS="$(MAX_REQUESTS)" JUDGE="$(or $(JUDGE),1)" EVAL_SERVER="$(EVAL_SERVER)" \
+		COMPOSE_FILE="$(or $(COMPOSE_FILE),docker-compose.yml)" bash evals/call_lab/run.sh
 
 replay:        ## J0.2 dev: replay the seeded demo events over /ws/dashboard (SPEED=4)
 	curl -s -X POST localhost:8000/api/dev/replay -H 'Content-Type: application/json' -d '{"speed": $(or $(SPEED),4)}'; echo

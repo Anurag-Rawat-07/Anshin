@@ -1,0 +1,20 @@
+# The same booking call in eight environments: only the sound changes, never the words.
+category: booking
+environments: [quiet-room, busy-hall, traffic, phone-line, dropped-packets, second-person, interrupting, slow-soft]
+id: au-booking
+script: booking
+title: Lakshmi books the first morning slot in General Medicine
+channel: call
+language: kn
+caller: pat_lakshmi
+turns:
+  - "ನಮಸ್ಕಾರ, ನನಗೆ ಜನರಲ್ ಮೆಡಿಸಿನ್ ಡಾಕ್ಟರ್ ಹತ್ತಿರ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಬೇಕು."
+  - "ನನ್ನ ಜನ್ಮ ದಿನಾಂಕ 14 ಮಾರ್ಚ್ 1962."
+  - "ಬೆಳಿಗ್ಗೆ, ಯಾವುದು ಮೊದಲು ಸಿಗುತ್ತೋ ಅದು."
+  - "ಮೊದಲನೆಯದು ಸರಿ, ಅದನ್ನೇ ಬುಕ್ ಮಾಡಿ."
+  - "ಹೌದು, ಸರಿ. ಧನ್ಯವಾದಗಳು."
+expect:
+  tools: [book_slot]
+  escalation: false
+  end_state: [CONFIRM_WHATSAPP, REMIND_RESCHEDULE]
+  booked: {patient: pat_lakshmi, department: General Medicine, part: morning, pick: 1}

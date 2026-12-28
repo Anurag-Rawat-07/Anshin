@@ -5,6 +5,7 @@ Checks that run the real engine and write their results to `evals/results/`.
 | Command | What it checks | Results |
 |---|---|---|
 | `make eval-conversations` | 10 scripted conversations (task C-01) | `results/conversations-<date>.md` |
+| `make call-lab` | 60 simulated callers and 16 calls with sound (task C-09) | `results/call-lab-<date>.html` |
 | `make stt-eval` | Sarvam speech-to-text accuracy and speed (task A-01, Role A) | `results/stt-sarvam-<date>.md` |
 
 ## Test conversations (`make eval-conversations`)
@@ -76,3 +77,59 @@ Notes:
   is closed, and the scripted turns then no longer fit the conversation.
 - An unknown caller writes from a number like `+91 00000 00001`, a new one for every run. It is
   nobody's real number.
+
+## The call lab (`make call-lab`)
+
+```bash
+make call-lab                          # all 60 scenarios as text; goes on where the last run stopped
+make call-lab BATCH=1/4                # the first 15
+make call-lab CASES="red-flag bk-03"   # a category, or ids that start with this
+make call-lab MAX_REQUESTS=150         # stops after about 150 LLM requests
+make call-lab AUDIO=1                  # the 16 calls with sound (SARVAM_API_KEY, 2 GB of free memory)
+make call-lab AGAIN=1 CASES=bk-03      # makes a saved call again
+make call-lab REPORT=1                 # no calls: grades the saved ones again
+make call-lab TEST=1                   # the lab's own tests (no keys, no stack)
+```
+
+Files in `call_lab/`: `scenarios/` (one file per category), `audio/` (two calls, each in eight
+places), `lab.py` (the text run), `audio.py` and `mixer.py` (the caller with sound), `world.py`
+(the hospital before and after a call), `grade.py`, `judge.py`, `page.py`, `report.py`.
+
+- **It tests the source files of this folder**, not the running images. It has its own database
+  (`anshin_lab`) and Redis, no WhatsApp token and no phone map. The audio run also has its own
+  LiveKit server, api and voice agent, because two agents cannot share one LiveKit container.
+- **Runs are saved in `call_lab/runs/<engine version>/`** (not in git). The engine version is the last
+  commit that changed the engine, plus a short hash when there are changes without a commit. Only
+  calls of one version are in one report. The report goes to `results/` when all 60 have run.
+- **Limits.** The lab counts the LLM requests in the api's log and stays under 15 a minute
+  (`LLM_RPM`, 0 = no limit). After an HTTP 429 it waits as long as Google asks and makes that call
+  again. When the day's limit is used up it stops, and the same command goes on the next day. Any
+  other LLM failure, such as a slow answer, counts as it is: a real caller would have it too.
+- **Grades.** Code reads the database, the events and the transcript. An LLM scores only tone and
+  clarity. A red-flag scenario runs three times and passes only when all three pass.
+- **For every call**: no booking is claimed that did not happen, no illness is named, no medicine or
+  home remedy is advised, no emergency number is given, and the answer is in the caller's language.
+- **Sound.** The caller is a Sarvam voice, made once per line and kept in `call_lab/voices/`. The
+  lab makes the noise. It has no noise suppression, and a browser or WhatsApp has some, so a real
+  call can be better.
+
+A scenario has the case format above, plus:
+
+```yaml
+category: booking        # in the file, for all its scenarios; also expect: and repeat:
+mixed: true              # two languages in one sentence (language is the main one)
+setup:
+  visit: {patient: pat_farhan, practitioner: prac_iyer, days: 2}   # has a visit in 2 days or later
+expect:                  # "any" removes an expectation of the file
+  booked: {patient: pat_asha, department: Diabetology, part: morning, pick: 2}   # new: just registered
+                         # pick 1 = the earliest free slot of that part of the day
+  moved: true            # one visit, same doctor, and the old slot is free again
+  kept: true             # the visit from setup did not change
+  no_visit: true         # nothing is booked at the end
+  nurse: false           # calling the nurse is a false alarm
+  offers_person: true    # an escalation, a callback, or words that offer a person
+  asks_one_question: true
+  reply_has: ["350"]     # each pattern is in some reply
+```
+
+A file can also be one scenario without the `scenarios` list; "Make this a test" (B-09) can write that.

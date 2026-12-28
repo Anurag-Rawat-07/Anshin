@@ -35,6 +35,7 @@ import os
 import re
 import sys
 import time
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -199,7 +200,15 @@ class Collector:
                 await asyncio.sleep(1)
 
 
-async def run_case(http: httpx.AsyncClient, case: dict) -> dict:
+async def run_case(
+    http: httpx.AsyncClient,
+    case: dict,
+    *,
+    prepare: Callable[[dict], Awaitable[dict]] | None = None,
+    before_turn: Callable[[], Awaitable[None]] | None = None,
+) -> dict:
+    """One case. The call lab (``call_lab/lab.py``) uses it too: ``prepare`` sets up the
+    database and its result is kept as ``before``; ``before_turn`` can wait for the LLM limit."""
     out: dict[str, Any] = {
         "case": case,
         "transcript": [],
@@ -209,6 +218,8 @@ async def run_case(http: httpx.AsyncClient, case: dict) -> dict:
     phone = await phone_of(http, case)
     await fresh_start(case, phone)
     await chaos_off(http)
+    if prepare:
+        out["before"] = await prepare(case)
     before = await callback_ids(http)
     col = Collector()
     task = asyncio.create_task(col.run())
@@ -217,6 +228,8 @@ async def run_case(http: httpx.AsyncClient, case: dict) -> dict:
     try:
         await set_chaos(http, (case.get("setup") or {}).get("chaos") or {})
         for text in case["turns"]:
+            if before_turn:
+                await before_turn()
             ts = time.perf_counter()
             r = await http.post(
                 "/api/whatsapp/messages",
@@ -368,7 +381,7 @@ def check(res: dict) -> tuple[bool, list[str], dict]:
     for pattern in as_list(exp.get("reply_absent")):
         for reply in obs["replies"]:
             if re.search(pattern, reply, re.IGNORECASE):
-                fails.append(f"reply claims success: “{reply[:80]}”")
+                fails.append(f"a reply has what it must not have (/{pattern}/): “{reply[:80]}”")
                 break
     if res.get("llm_errors"):
         fails.append(f"the LLM failed {res['llm_errors']} time(s) ({res['llm_why']})")
