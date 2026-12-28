@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from anshin_core.identity.hashing import hash_identity, last4, normalize_phone
+from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert
 
 from ..deps import IST, settings
@@ -92,6 +93,28 @@ async def _use_real_phones(s) -> None:
                     index_elements=["hospital_id", "kind", "value_hash"], set_=who
                 )
             )
+
+
+async def _use_seeded_phones(s, patients: list[dict]) -> None:
+    """Who is no longer in ``DEMO_PHONE_MAP`` gets the made-up number back, and the real one is
+    unknown again: its owner can call as a new patient."""
+    mapped = demo_phones(settings.demo_phone_map)
+    for p in patients:
+        patient = None if p["id"] in mapped else await s.get(Patient, p["id"])
+        if patient is None:
+            continue
+        patient.phone = p["phone"]
+        seeded = [(kind, p["phone"]) for kind in ("phone", "whatsapp")]
+        seeded += [(i["kind"], i["value"]) for i in p.get("identities", [])]
+        await s.execute(
+            update(ChannelIdentity)
+            .where(
+                ChannelIdentity.patient_id == p["id"],
+                ChannelIdentity.kind.in_(("phone", "whatsapp")),
+                ChannelIdentity.value_hash.not_in([hash_identity(k, v) for k, v in seeded]),
+            )
+            .values(patient_id=None, verified_at=None)
+        )
 
 
 async def _upsert(session, model, rows: list[dict]) -> None:
@@ -175,6 +198,7 @@ async def seed() -> None:
                 for i in p.get("identities", [])
             ],
         )
+        await _use_seeded_phones(s, patients)
         await _use_real_phones(s)
         await _upsert(s, FamilyLink, _load("family_links.json"))
         await _upsert(
