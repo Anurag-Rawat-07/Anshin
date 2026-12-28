@@ -63,6 +63,22 @@ async def _caller_facts(ctx: CallContext) -> list[str]:
             lines.append(earlier)
     else:
         lines.append("Not verified yet in this call.")
+        if ctx.caller_phone or ctx.caller_known:
+            lines.append(
+                "Phone number for a new patient: already known (the number the caller is using "
+                "now). Do not ask for one, also not when they register a family member."
+            )
+        else:
+            lines.append("Phone number for a new patient: not known. Ask for all ten digits.")
+        if ctx.pending_registration:
+            d = ctx.pending_registration["details"]
+            lines.append(
+                f"A new patient is NOT saved yet: {d['name']}, born {d['dob']}. These details "
+                "were read back to the caller. If the caller's last message says they are right, "
+                "call register_patient with confirm true now. If it corrects a detail, call it "
+                "with the corrected field. If it only talks about something else (a doctor, a "
+                "time), that is not a yes: ask once more if the details are right."
+            )
     return lines
 
 

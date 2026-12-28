@@ -15,7 +15,8 @@ from .states import JourneyState as S
 ALWAYS_ALLOWED: frozenset[str] = frozenset({"escalate", "create_callback", "hospital_info"})
 
 ALLOWED_TOOLS: dict[S, frozenset[str]] = {
-    S.VERIFY_CALLER: frozenset({"verify_caller", "lookup_patient"}) | ALWAYS_ALLOWED,
+    S.VERIFY_CALLER: frozenset({"verify_caller", "lookup_patient", "register_patient"})
+    | ALWAYS_ALLOWED,
     S.COLLECT_DETAILS: frozenset({"lookup_patient", "check_slots"}) | ALWAYS_ALLOWED,
     S.OFFER_AND_BOOK: frozenset({"check_slots", "book_slot"}) | ALWAYS_ALLOWED,
     S.CONFIRM_WHATSAPP: frozenset({"send_confirmation"}) | ALWAYS_ALLOWED,
@@ -42,6 +43,7 @@ TRANSITIONS: dict[S, frozenset[S]] = {
 
 TOOL_ADVANCES: dict[tuple[S, str], S] = {
     (S.VERIFY_CALLER, "verify_caller"): S.COLLECT_DETAILS,
+    (S.VERIFY_CALLER, "register_patient"): S.COLLECT_DETAILS,
     (S.COLLECT_DETAILS, "check_slots"): S.OFFER_AND_BOOK,
     (S.OFFER_AND_BOOK, "book_slot"): S.CONFIRM_WHATSAPP,
     (S.CONFIRM_WHATSAPP, "send_confirmation"): S.REMIND_RESCHEDULE,

@@ -111,7 +111,7 @@ Server → client only. Every message uses this envelope:
 | `call.ended` | `{"duration_s": 146, "outcome": "booked"}`; outcome ∈ booked, escalated, callback, info, abandoned, rescheduled |
 | `turn.transcript` | `{"turn": 2, "text": "ನಾಳೆ morning ಆದರೆ ಒಳ್ಳೆಯದು.", "lang": "kn", "final": true, "translation_en": "Tomorrow morning would be good."}` |
 | `turn.reply` | `{"turn": 2, "text": "ನಿಮ್ಮ ಟೋಕನ್ ಬರಲು ಸುಮಾರು", "interrupted": true, "sources": ["kn/opd_timings"], "translation_en": "..."}`; `text` is only what was actually spoken |
-| `tool.proposed` | `{"tool_call_id": "t4", "tool": "book_slot", "args": {"patient_id": "pat_lakshmi", "slot_id": "slot_prac_rao_20261129_1100"}}` |
+| `tool.proposed` | `{"tool_call_id": "t4", "tool": "book_slot", "args": {"patient_id": "pat_lakshmi", "slot_id": "slot_prac_rao_20261129_1100"}}`. In `args`, `name`, `dob`, `value`, `phone` and `abha_number` are masked (`"S•••• R••••"`, `"••••"`, `"••••0001"`) |
 | `tool.result` | `{"tool_call_id": "t4", "tool": "book_slot", "ok": false, "ms": 2000, "result": null, "reason": "That slot was just taken. Call check_slots again...", "holding_line_played": true}` |
 | `journey.state_changed` | `{"from": "OFFER_AND_BOOK", "to": "CONFIRM_WHATSAPP", "version": 4, "actor": "system", "reason": "book_slot succeeded"}` |
 | `urgency.changed` | `{"from": "LOW", "to": "HIGH", "reason": "chest pain", "signals": [{"source": "keyword", "urgency": "HIGH", "detail": "ಎದೆ ನೋವು", "lang": "kn"}]}` |

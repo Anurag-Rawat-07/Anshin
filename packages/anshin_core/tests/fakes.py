@@ -37,6 +37,9 @@ class FakeHospital:
         self.pages: list[dict[str, Any]] = []
         self.booking_down = False  # chaos flag "booking": POST /Appointment -> 503
         self.race_taken: set[str] = set()  # slot ids another caller books just before us
+        self.store: InMemoryStore | None = None  # where POST /Patient puts new patients
+        self.registered: dict[str, dict[str, Any]] = {}  # idempotency key -> FHIR Patient
+        self.patient_posts = 0
         tomorrow = now_ist().date() + timedelta(days=1)
         for prac in DOCTORS:
             for d in (tomorrow, tomorrow + timedelta(days=1)):
@@ -120,6 +123,25 @@ class FakeHospital:
         if "/Slot/" in path:
             s = self.slots.get(path.rsplit("/", 1)[1])
             return httpx.Response(200, json=self._slot(s)) if s else self._outcome(404, "not-found")
+        if path.endswith("/Patient") and m == "POST":
+            self.patient_posts += 1
+            if self.booking_down:
+                return self._outcome(503, "transient")
+            key = req.headers["If-None-Exist"].split("|")[-1]
+            if key in self.registered:
+                return httpx.Response(200, json=self.registered[key])
+            body = json.loads(req.content)
+            pid = f"pat_new_{len(self.registered) + 1}"
+            self.registered[key] = body | {"id": pid}
+            if self.store is not None:
+                self.store.patients[pid] = PatientRecord(
+                    pid,
+                    body["name"][0]["text"],
+                    date.fromisoformat(body["birthDate"]),
+                    phone=body["telecom"][0]["value"],
+                    preferred_lang=body["communication"][0]["language"]["coding"][0]["code"],
+                )
+            return httpx.Response(201, json=self.registered[key])
         if path.endswith("/Appointment") and m == "POST":
             if self.booking_down:
                 return self._outcome(503, "transient")
@@ -274,7 +296,7 @@ def say(text: str) -> list[LLMChunk]:
     return [LLMChunk(kind="text", text=text[i : i + 7]) for i in range(0, len(text), 7)]
 
 
-def call(name: str, **args: Any) -> LLMChunk:
+def call(name: str, /, **args: Any) -> LLMChunk:
     return LLMChunk(kind="tool_call", tool_call_id=f"c_{name}", tool_name=name, tool_args=args)
 
 

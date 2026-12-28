@@ -161,9 +161,9 @@ task the session stops and reports, and Jiten commits and merges.
 | Order | ID | Owner | Task | Needs | Status |
 |---|---|---|---|---|---|
 | 0 | [C-00](tasks/C-00-finale-setup.md) | C | Finale setup: scope, task files, tag `finale-start` | — | Merged (deploy at the end) |
-| 1 | [C-04](tasks/C-04-silence-after-escalation.md) | C | No LLM replies after an escalation | C-00 | In review |
+| 1 | [C-04](tasks/C-04-silence-after-escalation.md) | C | No LLM replies after an escalation | C-00 | Merged |
 | 2 | [B-06](tasks/B-06-patient-mock-and-unknown-callers.md) | B | FHIR `POST /Patient` mock; chats from unknown numbers | C-00 | In review |
-| 3 | [C-05](tasks/C-05-register-patient.md) | C | `register_patient` tool with a forced read-back | B-06 | To do |
+| 3 | [C-05](tasks/C-05-register-patient.md) | C | `register_patient` tool with a forced read-back | B-06 | In review |
 | 4 | [B-07](tasks/B-07-handoff-ladder.md) | B | Handoff ladder: nurse, backup, urgent callback | C-04 | To do |
 | 5 | [B-03](tasks/B-03-meta-app-and-webhook.md), [B-04](tasks/B-04-whatsapp-send.md), [B-05](tasks/B-05-whatsapp-receive.md) | B | WhatsApp webhook, send and receive on Meta's real API | Meta keys | To do |
 | 6 | [C-06](tasks/C-06-report-status-and-bill.md) | C | Report-status and bill-estimate tools | C-04 | To do |

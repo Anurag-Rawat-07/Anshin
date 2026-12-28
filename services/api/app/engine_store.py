@@ -19,8 +19,9 @@ from anshin_core.store import (
     IdentityRecord,
     OutboxRow,
     PatientRecord,
+    last_ten,
 )
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from .db.models import (
@@ -144,6 +145,7 @@ class SqlEngineStore:
         name: str | None = None,
         dob: date | None = None,
         abha_number: str | None = None,
+        phone: str | None = None,
     ) -> list[PatientRecord]:
         q = select(Patient).where(Patient.hospital_id == hospital_id)
         if name:
@@ -152,6 +154,9 @@ class SqlEngineStore:
             q = q.where(Patient.dob == dob)
         if abha_number:
             q = q.where(Patient.abha_number == abha_number.strip())
+        if phone:
+            digits = func.regexp_replace(Patient.phone, r"\D", "", "g")
+            q = q.where(func.right(digits, 10) == last_ten(phone))
         async with SessionLocal() as s:
             return [_patient(p) for p in (await s.scalars(q.limit(10))).all()]
 

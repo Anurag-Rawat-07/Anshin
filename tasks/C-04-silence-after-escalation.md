@@ -1,7 +1,7 @@
 # C-04: No LLM replies after an escalation
 
 **Owner:** Role C (name: Jiten)  **Size:** S  **Needs:** C-00  **Stage:** 1
-**Status:** In review (all checks pass; no real voice call yet)
+**Status:** Merged (PR #18; no real voice call yet)
 
 ## Goal
 Once a call or chat is escalated, the caller hears only fixed, approved lines until a person takes
