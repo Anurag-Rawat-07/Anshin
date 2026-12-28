@@ -19,8 +19,15 @@ WAITING_KEYS = tuple(
 
 
 def next_waiting_line(ctx: CallContext) -> str:
-    """The next fixed line, recorded in the history. The two lines of a kind take turns, so
-    the caller does not hear the same sentence twice in a row."""
+    """The next fixed line, recorded in the history."""
+    line = waiting_line(ctx)
+    ctx.history.append(LLMMessage(role="assistant", content=line))
+    return line
+
+
+def waiting_line(ctx: CallContext) -> str:
+    """The next fixed line. The two lines of a kind take turns, so the caller does not hear
+    the same sentence twice in a row."""
     if ctx.journey.urgency is Urgency.HIGH:
         voice = ctx.channel is Channel.VOICE
         kind = "waiting_nurse_voice" if voice else "waiting_nurse_chat"
@@ -28,6 +35,4 @@ def next_waiting_line(ctx: CallContext) -> str:
         kind = "waiting_person"
     first, second = (load_holding_line(f"{kind}_{n}", ctx.lang) for n in (1, 2))
     last = next((m.content for m in reversed(ctx.history) if m.role == "assistant"), None)
-    line = second if last == first else first
-    ctx.history.append(LLMMessage(role="assistant", content=line))
-    return line
+    return second if last == first else first

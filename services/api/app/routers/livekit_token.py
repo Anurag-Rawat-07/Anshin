@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from ..db.models import Patient
 from ..db.session import SessionLocal
 from ..deps import settings
+from ..handoff_cases import remember_number
 from ..masking import mask_name, mask_phone
 
 router = APIRouter(prefix="/api/livekit", tags=["call"])
@@ -27,7 +28,7 @@ class TokenRequest(BaseModel):
     caller_patient_id: str | None = None
 
 
-async def _caller_id(patient_id: str | None) -> dict:
+async def _caller_id(patient_id: str | None, room: str) -> dict:
     """What a phone network's caller ID would give the agent: the number, here only as
     its hash (never the raw number in room metadata), plus a masked label."""
     if not patient_id:
@@ -36,6 +37,7 @@ async def _caller_id(patient_id: str | None) -> dict:
         p = await s.get(Patient, patient_id)
     if p is None or not p.phone:
         return {}
+    await remember_number(room, p.phone)
     return {
         "caller_hash": hash_identity("phone", p.phone),
         "caller_masked": f"{mask_name(p.name)} {mask_phone(p.phone)}",
@@ -46,7 +48,7 @@ async def _caller_id(patient_id: str | None) -> dict:
 async def token(req: TokenRequest) -> dict:
     room = f"anshin-call-{secrets.token_hex(4)}"
     identity = f"caller-{secrets.token_hex(3)}"
-    metadata = {"lang": req.lang} | await _caller_id(req.caller_patient_id)
+    metadata = {"lang": req.lang} | await _caller_id(req.caller_patient_id, room)
     jwt = (
         lk.AccessToken(settings.livekit_api_key, settings.livekit_api_secret)
         .with_identity(identity)

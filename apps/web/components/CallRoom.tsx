@@ -11,17 +11,26 @@ import {
   useSpeakingParticipants,
 } from "@livekit/components-react";
 import { ConnectionState, RoomEvent, type RemoteParticipant } from "livekit-client";
-import { Grid3x3, Loader2, Mic, MicOff, PhoneOff, X } from "lucide-react";
+import { BellRing, Grid3x3, Loader2, Mic, MicOff, PhoneOff, X } from "lucide-react";
 import { useContext, useEffect, useRef, useState } from "react";
 import { LangContext, useT } from "@/lib/i18n";
 import { useNow } from "@/lib/hooks";
-import type { AgentStatusMessage, CaptionMessage, Lang } from "@/lib/types";
+import type { AgentStatusMessage, CaptionMessage, HandoffMessage, Lang } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // Data topics: docs/CONTRACTS.md "Agent <-> browser (LiveKit)".
 const DTMF_TOPIC = "dtmf";
 const CAPTIONS_TOPIC = "captions";
 const STATUS_TOPIC = "agent_status";
+const HANDOFF_TOPIC = "handoff";
+/** What the caller reads while people are being rung (B-07). */
+const HANDOFF_TEXT = {
+  ringing_nurse: "ringing_nurse",
+  ringing_backup: "ringing_backup",
+  late: "ringing_late",
+  joined: "nurse_joined",
+  closed: null,
+} as const satisfies Record<HandoffMessage["state"], string | null>;
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
 const LANG_KEY: Record<Lang, string> = { kn: "1", hi: "2", en: "3" };
 const LANG_BUTTONS: { lang: Lang; label: string }[] = [
@@ -37,6 +46,7 @@ function useCallData() {
   const [lines, setLines] = useState<Line[]>([]);
   const [partial, setPartial] = useState<string | null>(null);
   const [status, setStatus] = useState<AgentStatusMessage | null>(null);
+  const [handoff, setHandoff] = useState<HandoffMessage["state"] | null>(null);
   const seq = useRef(0);
 
   useEffect(() => {
@@ -62,6 +72,8 @@ function useCallData() {
           ]);
       } else if (topic === STATUS_TOPIC) {
         setStatus(msg as AgentStatusMessage);
+      } else if (topic === HANDOFF_TOPIC) {
+        setHandoff((msg as HandoffMessage).state);
       }
     };
     room.on(RoomEvent.DataReceived, onData);
@@ -70,7 +82,7 @@ function useCallData() {
     };
   }, [room]);
 
-  return { lines, partial, status };
+  return { lines, partial, status, handoff };
 }
 
 function RoundButton({
@@ -111,7 +123,7 @@ function InCall({ onHangUp, title }: { onHangUp: () => void; title: string }) {
   const [keypad, setKeypad] = useState(false);
   const [since, setSince] = useState<number | null>(null);
   const now = useNow(1000);
-  const { lines, partial, status } = useCallData();
+  const { lines, partial, status, handoff } = useCallData();
   const bottom = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -145,6 +157,7 @@ function InCall({ onHangUp, title }: { onHangUp: () => void; title: string }) {
   const secs = since ? Math.floor((now - since) / 1000) : 0;
   const timer = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
 
+  const handoffText = handoff && HANDOFF_TEXT[handoff];
   const line =
     state !== ConnectionState.Connected
       ? t("connecting")
@@ -183,6 +196,20 @@ function InCall({ onHangUp, title }: { onHangUp: () => void; title: string }) {
             {line}
           </span>
         </p>
+        {handoffText && (
+          <p
+            role="status"
+            className="mx-auto mt-3 flex w-fit items-center gap-2 rounded-2xl bg-white/15 px-4 py-2 text-[15px] font-medium"
+          >
+            <BellRing
+              className={cn(
+                "h-4 w-4 shrink-0",
+                handoff === "joined" ? "text-[#5eead4]" : "motion-safe:animate-pulse",
+              )}
+            />
+            {t(handoffText)}
+          </p>
+        )}
         <div className="mx-auto mt-3 inline-flex rounded-full bg-white/10 p-0.5" role="radiogroup">
           {LANG_BUTTONS.map((b) => (
             <button

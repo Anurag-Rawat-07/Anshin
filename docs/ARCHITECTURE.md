@@ -134,7 +134,7 @@ Urgency is the highest signal seen so far, and it **never goes down during a cal
 |---|---|
 | LOW | continue |
 | MEDIUM | slower, calmer voice, offer a person |
-| HIGH | stop mid-sentence, pause bookings (`ESCALATED`), transfer to the duty nurse with a summary |
+| HIGH | stop mid-sentence, pause bookings (`ESCALATED`), transfer to the duty nurse with a summary; code rings the nurse, the backup, then opens an urgent callback, until a person is in the call (`handoff/ladder.py`) |
 
 The **output filter** blocks diagnoses and medicine doses. Every fact must come from an approved hospital document (RAG over pgvector). If no source exists, Anshin says "I don't know, a person will call you" and opens a callback ticket.
 

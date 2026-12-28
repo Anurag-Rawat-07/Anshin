@@ -69,6 +69,12 @@ export interface Stats {
   sent_to_nurse_today: number;
   open_escalations: number;
   open_callbacks: number;
+  /** Urgent cases in the window (B-07); sample rows never rang and do not count. */
+  urgent_cases: number;
+  /** From the first ring until a person was in the call. null: nobody joined one yet. */
+  median_time_to_person_s: number | null;
+  /** Past their time with no person and no callback. Must be 0. */
+  dropped_handoffs: number;
   p50_turn_ms: number | null;
   p95_turn_ms: number | null;
   budget_ms: number;
@@ -132,11 +138,16 @@ export interface HandoffSummary {
   reason: string;
   what_was_happening: string;
   last_utterances: string[];
+  /** What the caller said after the handoff, the last ten. */
+  said_while_waiting?: string[];
 }
+
+export type LadderPerson = "duty_nurse" | "backup_nurse";
 
 export interface Escalation {
   id: string;
-  journey_id: string;
+  /** null: the caller was not identified */
+  journey_id: string | null;
   call_id: string | null;
   urgency: Urgency;
   target: "duty_nurse" | "front_desk";
@@ -146,6 +157,18 @@ export interface Escalation {
   created_at: string;
   accepted_by: string | null;
   accepted_at: string | null;
+  /** Handoff ladder (B-07): people are being rung until one is in the call. */
+  ringing: boolean;
+  /** null: never on the ladder (front desk, sample rows) */
+  ringing_since: string | null;
+  /** 0 not rung, 1 nurse, 2 backup, 3 callback open */
+  ladder_step: number;
+  rung_to: { to: LadderPerson; first_at: string; last_at: string; times: number }[];
+  joined_at: string | null;
+  call_live: boolean;
+  /** The number the caller used, else the patient's. Reveal with `escalation_id`. */
+  phone_masked: string | null;
+  callback: { id: string; status: string; due_at: string | null } | null;
 }
 
 /** POST /api/dashboard/escalations/{id}/join: a staff token for the live call's room. */
@@ -257,9 +280,12 @@ export interface CallbackTicket {
   id: string;
   journey_id: string | null;
   call_id: string | null;
+  /** The urgent case this ticket belongs to (B-07): one ticket per case. */
+  escalation_id: string | null;
   /** null when the caller was never identified (no journey) */
   patient_id: string | null;
   patient_masked: string | null;
+  /** The number the caller used (kept only while the ticket is open), else the patient's. */
   phone_masked: string | null;
   /** language to call back in: the journey's, else the patient's preferred one */
   lang: Lang | null;
@@ -357,6 +383,7 @@ export type EventType =
   | "journey.state_changed"
   | "urgency.changed"
   | "escalation.created"
+  | "escalation.updated"
   | "stage.timing"
   | "whatsapp.message"
   | "outbox.sent"
@@ -448,6 +475,18 @@ export interface EventPayloads {
     target: "duty_nurse" | "front_desk";
     summary: string;
   };
+  "escalation.updated": {
+    escalation_id: string;
+    action:
+      "ringing" | "callback" | "accepted" | "waiting" | "joined" | "words" | "stopped" | "closed";
+    /** Who was rung just now. */
+    ringing: LadderPerson[];
+    ladder_step: number;
+    urgency: Urgency;
+    target: "duty_nurse" | "front_desk";
+    callback_id: string | null;
+    summary: string;
+  };
   "stage.timing": StageTimings;
   "whatsapp.message": {
     direction: "in" | "out";
@@ -496,6 +535,11 @@ export interface AgentStatusMessage {
   lang: Lang | null;
   lang_locked: boolean;
   message: string | null;
+}
+
+/** Topic `handoff` (api -> browser and agent), during an urgent case (B-07). */
+export interface HandoffMessage {
+  state: "ringing_nurse" | "ringing_backup" | "late" | "joined" | "closed";
 }
 
 /** POST /api/dev/replay (dev only): seeded events re-broadcast on /ws/dashboard. */

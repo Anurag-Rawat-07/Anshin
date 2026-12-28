@@ -1,4 +1,5 @@
-import type { JourneyState } from "./types";
+import type { Escalation, JourneyState, LadderPerson } from "./types";
+import { clock } from "./utils";
 
 /**
  * Plain-English labels for the staff screens. The engine's names (VERIFY_CALLER,
@@ -31,6 +32,22 @@ export const STATE_STEP: Record<JourneyState, string> = {
 
 export function stateNow(s: JourneyState | null | undefined): string {
   return s ? STATE_NOW[s] : "Not identified yet";
+}
+
+const PERSON: Record<LadderPerson, string> = {
+  duty_nurse: "Duty nurse",
+  backup_nurse: "Backup nurse",
+};
+
+/** Who was rung and when: "Duty nurse rung at 10:02 · Backup nurse rung 3 times, last at 10:03". */
+export function rungText(rung: Escalation["rung_to"]): string {
+  return rung
+    .map(({ to, times, last_at }) =>
+      times > 1
+        ? `${PERSON[to]} rung ${times} times, last at ${clock(last_at)}`
+        : `${PERSON[to]} rung at ${clock(last_at)}`,
+    )
+    .join(" · ");
 }
 
 /** How a call ended, in the words the front desk would use. */

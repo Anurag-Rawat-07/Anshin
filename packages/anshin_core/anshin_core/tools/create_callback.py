@@ -38,6 +38,7 @@ async def open_ticket(ctx: CallContext, reason: str, details: str, within_minute
         reason,
         full.strip(),
         datetime.now(UTC) + timedelta(minutes=within_minutes),
+        phone=None if who else ctx.caller_phone,
     )
 
 

@@ -13,7 +13,7 @@ from .summary import HandoffSummary
 async def enqueue(
     store,
     hospital_id: str,
-    journey_id: str,
+    journey_id: str | None,
     call_id: str | None,
     summary: HandoffSummary,
     target: str = "duty_nurse",

@@ -1,4 +1,4 @@
-"""Staff actions on an escalation (J3.1): join the live call, and resolve.
+"""Staff actions on an escalation (J3.1): join the live call, resolve, and call back (B-07).
 
 Rule 3, people confirm: only staff leave ESCALATED, and every action writes audit_log.
 """
@@ -18,14 +18,16 @@ from anshin_core.models import Event
 from fastapi import APIRouter, Depends, HTTPException
 from livekit import api as lk
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..db.models import AuditLog, Call, Escalation, Journey, JourneyEvent
+from ..db.models import AuditLog, Call, CallbackTicket, Escalation, Journey, JourneyEvent
 from ..db.session import get_session
 from ..deps import HOSPITAL_ID, IST, settings
+from ..handoff_cases import case_event
+from ..handoff_ladder import tell_call
 from ..ws.hub import hub
-from .dashboard import _escalation
+from .dashboard import escalations
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
 
@@ -41,21 +43,28 @@ class ResolveBody(StaffBody):
     note: str = ""
 
 
-def _audit(db: AsyncSession, staff: str, action: str, esc_id: str, detail: dict | None = None):
+def _audit(
+    db: AsyncSession,
+    staff: str,
+    action: str,
+    target_id: str,
+    detail: dict | None = None,
+    target_type: str = "escalation",
+):
     db.add(
         AuditLog(
             hospital_id=HOSPITAL_ID,
             actor=f"staff:{staff}",
             action=action,
-            target_type="escalation",
-            target_id=esc_id,
+            target_type=target_type,
+            target_id=target_id,
             detail=detail or {},
         )
     )
 
 
 async def _get(db: AsyncSession, esc_id: str) -> Escalation:
-    e = await db.get(Escalation, esc_id)
+    e = await db.get(Escalation, esc_id, with_for_update=True)
     if e is None or e.hospital_id != HOSPITAL_ID:
         raise HTTPException(404, "escalation not found")
     return e
@@ -64,7 +73,8 @@ async def _get(db: AsyncSession, esc_id: str) -> Escalation:
 @router.post("/escalations/{esc_id}/join")
 async def join_call(esc_id: str, body: StaffBody, db: AsyncSession = Depends(get_session)) -> dict:
     """A staff token for the escalated call's LiveKit room. The agent hears a
-    ``staff-`` participant join, stops speaking and stays silent (hand-over)."""
+    ``staff-`` participant join, stops speaking and stays silent (hand-over). The ladder
+    stops when LiveKit shows them in the call, not here (B-07)."""
     e = await _get(db, esc_id)
     call = await db.get(Call, e.call_id) if e.call_id else None
     if call is None or call.status != "live":
@@ -86,6 +96,7 @@ async def join_call(esc_id: str, body: StaffBody, db: AsyncSession = Depends(get
         e.status, e.accepted_by, e.accepted_at = "accepted", body.staff, datetime.now(IST)
     _audit(db, body.staff, "escalation.join", esc_id, {"room": room})
     await db.commit()
+    await hub.publish(case_event(e, "accepted"))
     return {
         "token": token,
         "room": room,
@@ -116,7 +127,7 @@ async def _escalated_from(db: AsyncSession, journey_id: str) -> JourneyState:
 async def resolve(esc_id: str, body: ResolveBody, db: AsyncSession = Depends(get_session)) -> dict:
     """Staff close the escalation and decide what happens to the journey (rule 3)."""
     e = await _get(db, esc_id)
-    j = await db.get(Journey, e.journey_id)
+    j = await db.get(Journey, e.journey_id) if e.journey_id else None
     events: list[Event] = []
     if j is not None and j.state == JourneyState.ESCALATED.value:
         base = {"hospital_id": HOSPITAL_ID, "journey_id": j.id, "channel": "dashboard"}
@@ -150,9 +161,17 @@ async def resolve(esc_id: str, body: ResolveBody, db: AsyncSession = Depends(get
                 )
             )
             j.urgency = Urgency.LOW.value
+    elif j is None:
+        reason = "the caller was never identified: no journey to change"
     else:
         reason = "journey already left ESCALATED"
-    e.status = "closed"
+    e.status, e.next_action_at, e.caller_number = "closed", None, None
+    if e.joined_at is not None:  # they have spoken: no need to call back as well
+        await db.execute(
+            update(CallbackTicket)
+            .where(CallbackTicket.escalation_id == esc_id)
+            .values(status="closed", phone=None)
+        )
     if e.accepted_by is None:
         e.accepted_by, e.accepted_at = body.staff, datetime.now(IST)
     _audit(
@@ -162,7 +181,32 @@ async def resolve(esc_id: str, body: ResolveBody, db: AsyncSession = Depends(get
         esc_id,
         {"resume": body.resume, "result": reason, "note": body.note},
     )
+    call = await db.get(Call, e.call_id) if e.call_id else None
     await db.commit()
-    for ev in events:
+    for ev in [*events, case_event(e, "closed")]:
         await hub.publish(ev)
-    return _escalation(e) | {"result": reason}
+    if call is not None and call.status == "live":
+        await tell_call(call.room, "closed")
+    return (await escalations(db, Escalation.id == esc_id))[0] | {"result": reason}
+
+
+@router.post("/callbacks/{ticket_id}/close")
+async def called_back(
+    ticket_id: str, body: StaffBody, db: AsyncSession = Depends(get_session)
+) -> dict:
+    """Staff have called the person back. The number is removed from the ticket. An urgent
+    case is then theirs, so its ringing stops; the case itself stays open until resolved."""
+    t = await db.get(CallbackTicket, ticket_id, with_for_update=True)
+    if t is None or t.hospital_id != HOSPITAL_ID:
+        raise HTTPException(404, "callback not found")
+    e = None
+    if t.status == "open":
+        t.status, t.phone = "closed", None
+        _audit(db, body.staff, "callback.close", ticket_id, target_type="callback_ticket")
+        e = await db.get(Escalation, t.escalation_id) if t.escalation_id else None
+        if e is not None and e.status == "open":
+            e.status, e.accepted_by, e.accepted_at = "accepted", body.staff, datetime.now(IST)
+    await db.commit()
+    if e is not None:
+        await hub.publish(case_event(e, "accepted"))
+    return {"id": ticket_id, "status": t.status}

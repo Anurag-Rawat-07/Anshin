@@ -5,6 +5,8 @@ The engine decides *that* a call goes to staff (``apply_safety``, the ``escalate
 This follows it up on the live call, so the caller is never left in silence:
 
 * no nurse-queue case could be saved -> an urgent callback ticket, so staff see something;
+* the api is ringing the nurse and the backup (B-07) -> tell a quiet caller every 10 seconds
+  that we are still with them;
 * nobody joins within ``STAFF_WAIT_S`` -> tell the caller, and open a callback ticket;
 * staff are in the room without a microphone -> tell the caller, then a callback ticket;
 * staff leave -> resume if they released the case, otherwise ask again and wait again.
@@ -20,6 +22,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
+from anshin_core.handoff.waiting import waiting_line
 from anshin_core.journey.states import JourneyState, Urgency
 from anshin_core.orchestrator import refresh_journey
 
@@ -31,6 +34,9 @@ if TYPE_CHECKING:
 log = logging.getLogger("anshin.staff")
 AUDIO_WAIT_S = 8.0  # staff joined, but no microphone yet
 REJOIN_GRACE_S = 5.0  # a dropped connection often comes back; don't talk over it
+STILL_TRYING_S = 10.0  # nobody has said anything for this long while people are being rung
+HANDOFF_TOPIC = "handoff"  # from the api: docs/CONTRACTS.md
+RINGING = frozenset({"ringing_nurse", "ringing_backup", "late"})
 URGENT_CALLBACK_MIN = 5
 ROUTINE_CALLBACK_MIN = 30
 
@@ -49,6 +55,9 @@ class StaffHandoff:
         self.has_case = False
         self._tickets: set[bool] = set()  # urgent? -> one ticket each per call
         self._timer: asyncio.Task | None = None
+        #: the api is ringing people for this call
+        self.ringing = False
+        self._company: asyncio.Task | None = None
 
     # -------------------------------------------------------------------- asking
     async def requested(self, target: str, escalation_id: str | None) -> bool:
@@ -114,6 +123,35 @@ class StaffHandoff:
         self.stop_timer()
         if self.waiting:
             self._timer = asyncio.create_task(self._wait())
+
+    def ladder(self, state: str) -> None:
+        """What the api's handoff ladder is doing (topic ``handoff``)."""
+        self.ringing = state in RINGING
+        if state == "closed":
+            self.call.enqueue(self._case_closed)
+        elif self.ringing and (self._company is None or self._company.done()):
+            self._company = asyncio.create_task(self._keep_company())
+
+    async def _keep_company(self) -> None:
+        """Never leave a caller in silence while people are being rung."""
+        while self.ringing and self.waiting and not self.call.handed_over:
+            await asyncio.sleep(STILL_TRYING_S / 10)
+            if self.call.quiet_for() >= STILL_TRYING_S:
+                self.call.touch()  # one line at a time, also if it cannot be spoken
+                self.call.enqueue(self._still_here)
+
+    async def _still_here(self) -> None:
+        if self.ringing and self.waiting and not self.call.handed_over:
+            await self.call.say_line(waiting_line(self.call.ctx_engine), style="calm")
+
+    async def _case_closed(self) -> None:
+        """Staff closed the case without joining the call."""
+        if self.waiting and not self.call.handed_over:
+            outcome = await self._outcome()
+            if outcome != "open":
+                self.waiting = False
+                self.stop_timer()
+                await self._resolved(outcome)
 
     def stop_timer(self) -> None:
         if self._timer is not None and self._timer is not asyncio.current_task():
@@ -206,6 +244,7 @@ class StaffHandoff:
         """The caller hung up before anyone joined: joining is no longer possible, so
         staff need a ticket to call back."""
         self.stop_timer()
+        self.ringing = False
         if self.waiting:
             await self.open_ticket("Caller hung up before anybody joined")
 
@@ -215,9 +254,12 @@ class StaffHandoff:
         ctx = self.call.ctx_engine
         if ctx.journey.state is not JourneyState.ESCALATED:
             return "released"  # front desk: bookings were never paused
-        if not ctx.journey_persisted or ctx.store is None:
+        if ctx.store is None:
             return "open"
         try:
+            if not ctx.journey_persisted:  # never identified: only the case can be closed
+                closed = ctx.case_id and await ctx.store.case_closed(ctx.case_id)
+                return "released" if closed else "open"
             fresh = await ctx.store.get_journey(ctx.journey.journey_id)
             if fresh is None:
                 return "open"

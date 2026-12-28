@@ -50,6 +50,10 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** Whose field: a patient's, or the number to call for a case or a callback. */
+export type RevealTarget =
+  { patient_id: string } | { escalation_id: string } | { callback_id: string };
+
 const post = <T>(path: string, body: unknown) =>
   req<T>(path, { method: "POST", body: JSON.stringify(body) });
 
@@ -71,8 +75,10 @@ export const api = {
   latency: () => req<LatencyResponse>("/api/dashboard/latency"),
   callbacks: () => req<CallbackTicket[]>("/api/dashboard/callbacks"),
   outbox: (limit = 20) => req<OutboxItem[]>(`/api/dashboard/outbox?limit=${limit}`),
-  reveal: (patient_id: string, field: "name" | "phone" | "dob" | "abha_number") =>
-    post<{ value: string | null; logged: boolean }>("/api/audit/reveal", { patient_id, field }),
+  closeCallback: (id: string, staff = "nurse-on-duty") =>
+    post<{ id: string; status: string }>(`/api/dashboard/callbacks/${id}/close`, { staff }),
+  reveal: (of: RevealTarget, field: "name" | "phone" | "dob" | "abha_number") =>
+    post<{ value: string | null; logged: boolean }>("/api/audit/reveal", { ...of, field }),
   chaos: () => req<ChaosResponse>("/api/chaos"),
   setChaos: (flag: string, enabled: boolean) =>
     req<{ flags: Record<string, boolean> }>(`/api/chaos/${flag}`, {

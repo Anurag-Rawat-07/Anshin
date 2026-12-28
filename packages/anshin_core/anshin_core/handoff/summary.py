@@ -24,6 +24,7 @@ class HandoffSummary(BaseModel):
     reason: str  # "chest pain mentioned (keyword: ಎದೆ ನೋವು)"
     what_was_happening: str  # "booking BP check-up for tomorrow 11:00"
     last_utterances: list[str]
+    said_while_waiting: list[str] = []  # added by the api until a person takes over (B-07)
 
 
 def build_summary(

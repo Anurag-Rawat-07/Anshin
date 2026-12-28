@@ -274,13 +274,13 @@ export default function CallDetailPage() {
                 <MaskedField
                   label="Name"
                   masked={d.patient.name_masked}
-                  patientId={d.patient.id}
+                  of={{ patient_id: d.patient.id }}
                   field="name"
                 />
                 <MaskedField
                   label="Phone"
                   masked={d.patient.phone_masked}
-                  patientId={d.patient.id}
+                  of={{ patient_id: d.patient.id }}
                   field="phone"
                 />
               </CardContent>
