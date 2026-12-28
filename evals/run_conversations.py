@@ -51,7 +51,6 @@ API = os.getenv("API_URL", "http://localhost:8000").rstrip("/")
 WS = API.replace("http", "ws", 1) + "/ws/dashboard"
 EVALS = Path(os.getenv("EVALS_DIR", Path(__file__).resolve().parent))
 CASES_FILTER = os.getenv("CASES", "").split()
-HOSPITAL_ID = "hsp_blr_demo"
 IST = timezone(timedelta(hours=5, minutes=30))
 TURN_TIMEOUT_S = 90
 SETTLE_S = 0.5  # let the last live events of a turn arrive
@@ -117,6 +116,16 @@ async def callback_ids(http: httpx.AsyncClient) -> set[str]:
     return {c["id"] for c in r.json()}
 
 
+async def redis_key(caller: str) -> str:
+    """Where the api keeps this patient's chat session: under their hashed number."""
+    from app.whatsapp_turn import session_key  # the runner runs inside the api container
+
+    async with httpx.AsyncClient(base_url=API, timeout=10) as http:
+        r = await http.get(f"/mock/fhir/Patient/{caller}")
+        r.raise_for_status()
+    return f"anshin:session:{session_key(r.json()['telecom'][0]['value'])}"
+
+
 async def fresh_start(case: dict) -> None:
     """Delete the caller's chat session and retire open journeys (throwaway DB only)."""
     import redis.asyncio as aioredis
@@ -124,7 +133,7 @@ async def fresh_start(case: dict) -> None:
     caller, patient = case["caller"], case.get("patient")
     r = aioredis.from_url(get_settings().redis_url)
     try:
-        await r.delete(f"anshin:session:wa:{HOSPITAL_ID}:{caller}")
+        await r.delete(await redis_key(caller))
     finally:
         await r.aclose()
     if (case.get("setup") or {}).get("keep_journeys"):
@@ -147,7 +156,7 @@ async def session_journey(caller: str) -> dict:
 
     r = aioredis.from_url(get_settings().redis_url)
     try:
-        raw = await r.get(f"anshin:session:wa:{HOSPITAL_ID}:{caller}")
+        raw = await r.get(await redis_key(caller))
     finally:
         await r.aclose()
     return json.loads(raw) if raw else {}
@@ -186,11 +195,11 @@ async def run_case(http: httpx.AsyncClient, case: dict) -> dict:
     }
     if case["caller"] == "unknown":
         why = (
-            "no registration tool (N6): no register_patient tool, no FHIR POST /Patient mock"
+            "no register_patient tool (N6; task C-05)"
             if "register_patient" not in TOOLS
-            else "unknown callers need B-05's phone-keyed turn function"
+            else "the runner does not write from an unknown number yet (C-05)"
         )
-        out["skipped"] = why + "; the simulator endpoint needs a seeded patient id"
+        out["skipped"] = why
         return out
 
     await fresh_start(case)

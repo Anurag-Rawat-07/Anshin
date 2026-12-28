@@ -33,23 +33,24 @@ front_desk:
   hi: "मैं आपको अभी फ्रंट डेस्क से जोड़ रही हूँ। कोई व्यक्ति आपसे बात करेगा।"
 # After an escalation the LLM is silent (C-04): the caller hears only these lines until a
 # person takes over, _1 and _2 in turn (handoff/waiting.py). They never promise a time.
-# DEMO TEXT: no clinician has approved the waiting_nurse lines or the number 112 yet.
+# DEMO TEXT: checked against public guidance (sources in tasks/C-04), which says to call the
+# emergency number at once and not to wait. No clinician has approved the nurse lines yet.
 waiting_nurse_voice_1:
-  en: "I have alerted our nurse. Please stay on the line with me."
-  kn: "ನಮ್ಮ ನರ್ಸ್‌ಗೆ ತಿಳಿಸಿದ್ದೇನೆ. ದಯವಿಟ್ಟು ಲೈನ್‌ನಲ್ಲೇ ಇರಿ."
-  hi: "मैंने हमारी नर्स को बता दिया है। कृपया लाइन पर बने रहिए।"
+  en: "I have alerted our nurse. If this feels like an emergency, do not wait. Call one one two now."
+  kn: "ನಮ್ಮ ನರ್ಸ್‌ಗೆ ತಿಳಿಸಿದ್ದೇನೆ. ಇದು ತುರ್ತು ಅನಿಸಿದರೆ ಕಾಯಬೇಡಿ. ಈಗಲೇ ಒಂದು ಒಂದು ಎರಡಕ್ಕೆ ಕರೆ ಮಾಡಿ."
+  hi: "मैंने हमारी नर्स को बता दिया है। अगर यह इमरजेंसी लगे तो इंतज़ार मत कीजिए। अभी एक एक दो पर कॉल कीजिए।"
 waiting_nurse_voice_2:
-  en: "I am still with you. If it gets worse, call one one two at once."
-  kn: "ನಾನು ನಿಮ್ಮ ಜೊತೆಗಿದ್ದೇನೆ. ತೊಂದರೆ ಹೆಚ್ಚಾದರೆ ತಕ್ಷಣ ಒಂದು ಒಂದು ಎರಡಕ್ಕೆ ಕರೆ ಮಾಡಿ."
-  hi: "मैं आपके साथ हूँ। तकलीफ़ बढ़े तो तुरंत एक एक दो पर कॉल कीजिए।"
+  en: "I am still with you. I have told our nurse, and I am keeping this line open."
+  kn: "ನಾನು ನಿಮ್ಮ ಜೊತೆಗಿದ್ದೇನೆ. ನಮ್ಮ ನರ್ಸ್‌ಗೆ ತಿಳಿಸಿದ್ದೇನೆ, ಈ ಲೈನ್ ತೆರೆದೇ ಇರುತ್ತದೆ."
+  hi: "मैं आपके साथ हूँ। मैंने हमारी नर्स को बता दिया है, और यह लाइन खुली है।"
 waiting_nurse_chat_1:
-  en: "I have alerted our nurse, and a person will contact you. Bookings are on hold until then."
-  kn: "ನಮ್ಮ ನರ್ಸ್‌ಗೆ ತಿಳಿಸಿದ್ದೇನೆ, ಒಬ್ಬರು ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸುತ್ತಾರೆ. ಅಲ್ಲಿಯವರೆಗೆ ಬುಕಿಂಗ್ ನಿಲ್ಲಿಸಿದ್ದೇನೆ."
-  hi: "मैंने हमारी नर्स को बता दिया है, और कोई व्यक्ति आपसे संपर्क करेगा। तब तक बुकिंग रुकी हुई है।"
+  en: "I have alerted our nurse. If this feels like an emergency, do not wait for us: call 112 now. Bookings are on hold."
+  kn: "ನಮ್ಮ ನರ್ಸ್‌ಗೆ ತಿಳಿಸಿದ್ದೇನೆ. ಇದು ತುರ್ತು ಅನಿಸಿದರೆ ನಮಗಾಗಿ ಕಾಯಬೇಡಿ, ಈಗಲೇ 112ಕ್ಕೆ ಕರೆ ಮಾಡಿ. ಬುಕಿಂಗ್ ಸದ್ಯಕ್ಕೆ ನಿಲ್ಲಿಸಿದ್ದೇನೆ."
+  hi: "मैंने हमारी नर्स को बता दिया है। अगर यह इमरजेंसी लगे तो हमारा इंतज़ार मत कीजिए, अभी 112 पर कॉल कीजिए। बुकिंग अभी रुकी हुई है।"
 waiting_nurse_chat_2:
-  en: "I have noted your message for our nurse. If it gets worse, call 112 at once or go to the nearest emergency department."
-  kn: "ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ನಮ್ಮ ನರ್ಸ್‌ಗಾಗಿ ಬರೆದುಕೊಂಡಿದ್ದೇನೆ. ತೊಂದರೆ ಹೆಚ್ಚಾದರೆ ತಕ್ಷಣ 112ಕ್ಕೆ ಕರೆ ಮಾಡಿ, ಅಥವಾ ಹತ್ತಿರದ ತುರ್ತು ವಿಭಾಗಕ್ಕೆ ಹೋಗಿ."
-  hi: "मैंने आपका संदेश हमारी नर्स के लिए लिख लिया है। तकलीफ़ बढ़े तो तुरंत 112 पर कॉल कीजिए, या नज़दीकी इमरजेंसी में जाइए।"
+  en: "I have noted your message for our nurse, and a person will contact you. In an emergency, do not wait: call 112."
+  kn: "ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ನಮ್ಮ ನರ್ಸ್‌ಗಾಗಿ ಬರೆದುಕೊಂಡಿದ್ದೇನೆ, ಒಬ್ಬರು ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸುತ್ತಾರೆ. ತುರ್ತು ಇದ್ದರೆ ಕಾಯಬೇಡಿ, 112ಕ್ಕೆ ಕರೆ ಮಾಡಿ."
+  hi: "मैंने आपका संदेश हमारी नर्स के लिए लिख लिया है, और कोई व्यक्ति आपसे संपर्क करेगा। इमरजेंसी हो तो इंतज़ार मत कीजिए, 112 पर कॉल कीजिए।"
 waiting_person_1:
   en: "I have told our staff, and a person will speak with you. Bookings are on hold until then."
   kn: "ನಮ್ಮ ಸಿಬ್ಬಂದಿಗೆ ತಿಳಿಸಿದ್ದೇನೆ, ಒಬ್ಬರು ನಿಮ್ಮ ಜೊತೆ ಮಾತನಾಡುತ್ತಾರೆ. ಅಲ್ಲಿಯವರೆಗೆ ಬುಕಿಂಗ್ ನಿಲ್ಲಿಸಿದ್ದೇನೆ."

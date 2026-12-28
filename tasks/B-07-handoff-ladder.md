@@ -59,6 +59,8 @@ make eval-conversations CASES="06 07"
 Then a browser call: say "chest pain since morning", and leave the alert alone.
 
 ## Notes
+- **An unknown caller's number is stored only as a hash** (B-06), so a callback ticket for them shows
+  nobody to call. The urgent callback must keep the number itself while the ticket is open.
 - The spoken line every 10 seconds needs an agent change (`plan.md` section 11). The api already
   sends the message that the agent needs.
 - A WhatsApp message to the nurse with a join link needs B-04. Add it there if time allows.

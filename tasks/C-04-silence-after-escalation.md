@@ -53,7 +53,17 @@ make eval-conversations CASES="06 07"
   nurse is now alerted, once. Asking for a person again no longer opens a second case.
 - The keypad prompt after a failed transcript no longer offers a slot to an escalated caller.
 - The lines are in `holding_lines.yaml` (`waiting_*`), marked as **demo text**: no clinician has
-  approved them or the number 112, and nobody has read the Kannada and Hindi yet.
+  approved them, and no Kannada or Hindi speaker has read them yet.
+- **Checked against public guidance instead (27 December), and corrected.** The first version said
+  "if it gets worse, call 112". That tells a caller with chest pain to wait, which is wrong:
+  [American Heart Association](https://www.heart.org/en/health-topics/heart-attack/warning-signs-of-a-heart-attack):
+  "Don't wait to get help if you have any heart attack warning signs."
+  [NHS](https://www.nhs.uk/conditions/heart-attack/): call the emergency number for chest pain that
+  is tight or spreads, and "do not drive yourself". So the first line now says "do not wait, call 112
+  now", and the advice to go to the nearest emergency department is gone.
+- The number: 112 is India's single emergency number, and Karnataka's 108 ambulance centre is
+  [connected to it](https://www.etvbharat.com/en/state/karnataka-government-on-sunday-launched-state-owned-108-arogya-kavacha-centralised-command-and-control-centre-enn26052503708)
+  (May 2026). We found no Indian government text on what to say to a caller with chest pain.
 - Test 07 has a third turn, "how long will it take?", to check that no time is promised.
 - **Full run, 27 December: 7 of 10** (`evals/results/conversations-2026-12-27.md`). 01 and 03 wait
   for C-05. 05 failed, but not because of this task: see the note in C-08.

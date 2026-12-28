@@ -8,8 +8,11 @@ One command calls Anshin the way real patients would, grades every call, and wri
 problem statement asks for at least 50 scenarios; we run 60.
 
 ## Keys and accounts needed
-- An LLM key with billing on. A full run needs roughly 600 requests, and the free Gemini limit we
-  read is about 15 a minute and 500 a day.
+- An LLM key. **The free Gemini key is enough if the run is split into batches.** Measured on
+  27 December: the free limit is 15 requests a minute, and eight conversations with 8 seconds
+  between turns hit it zero times. A full run needs roughly 600 requests (our estimate). The daily
+  limit is about 500 (users report it, Google does not publish it), so plan two days, or turn
+  billing on for one run.
 - About ₹300 of Sarvam credit for the audio calls (our estimate).
 
 ## Files you may edit
@@ -36,7 +39,11 @@ problem statement asks for at least 50 scenarios; we run 60.
 
    About 20 Kannada, 15 Hindi, 10 mixed-language and 15 English.
 2. **Text run**: all 60 through the engine, on the throwaway database that `make
-   eval-conversations` uses. A run can stop and continue, so a daily limit does not lose work.
+   eval-conversations` uses. **It runs in batches** (`BATCH=1/4` is the first 15 scenarios), waits
+   between requests to stay under the limit, and waits as long as Google asks after an HTTP 429.
+   Each finished scenario is saved at once, so a run can stop and continue the next day. The
+   report joins the batches and names the commit of each; batches from different commits are not
+   one result.
 3. **Audio run**: one booking and one chest-pain call in each of eight environments, 16 calls:
    quiet room, busy outpatient hall, traffic, phone-line audio, dropped packets, a second person
    talking, a caller who interrupts, a slow and soft-spoken caller.
@@ -57,7 +64,8 @@ problem statement asks for at least 50 scenarios; we run 60.
 
 ## Test
 ```bash
-make call-lab                         # 60 scenarios as text
+make call-lab                         # 60 scenarios as text; continues a stopped run
+make call-lab BATCH=1/4               # the first 15
 make call-lab AUDIO=1                 # the 16 audio calls (SARVAM_API_KEY)
 make call-lab CASES="red-flag"        # one category
 ```

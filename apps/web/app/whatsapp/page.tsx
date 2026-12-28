@@ -11,6 +11,7 @@ import {
   NotebookPen,
   PhoneCall,
   Pill,
+  Plus,
   RefreshCw,
   Send,
   Ticket,
@@ -50,6 +51,11 @@ const CARD: Partial<
   visit_notes: { icon: NotebookPen, title: "wa_visit_notes", tone: "bg-[#1c5d7a]" },
   medicine_reminder: { icon: Pill, title: "wa_medicine", tone: "bg-[#9b3d5a]" },
 };
+
+/** The open thread while the first message from a typed number is not sent yet. */
+const NEW_THREAD = "new";
+const UNKNOWN = "Unknown number";
+const digitsOf = (phone: string) => phone.replace(/\D/g, "");
 
 const NATIVE: Record<Lang, string> = { kn: "ಕನ್ನಡ", hi: "हिन्दी", en: "English" };
 
@@ -155,6 +161,10 @@ export default function WhatsAppPage() {
   const [pending, setPending] = useState<string | null>(null);
   const [english, setEnglish] = useState(false);
   const [tr, setTr] = useState<Map<string, TranslateItem>>(new Map());
+  // Numbers typed here, by thread id. The api stores only a hash, so it cannot give them back.
+  const [phones, setPhones] = useState<Record<string, string>>({});
+  const [typed, setTyped] = useState<string | null>(null); // the "New number" box; null = closed
+  const [failed, setFailed] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
@@ -164,13 +174,14 @@ export default function WhatsAppPage() {
         .waThreads()
         .then((t) => {
           setThreads(t);
-          setActive((a) => a ?? t[0]?.patient_id ?? null);
+          setActive((a) => a ?? t[0]?.thread_id ?? null);
         })
         .catch(() => {}),
     [],
   );
   const loadMessages = useCallback(() => {
-    if (active)
+    if (active === NEW_THREAD) setMessages([]);
+    else if (active)
       api
         .waThread(active)
         .then(setMessages)
@@ -216,16 +227,34 @@ export default function WhatsAppPage() {
       );
   }, [english, messages, tr]);
 
+  const thread = threads.find((t) => t.thread_id === active);
+  const phone = active ? phones[active] : undefined;
+  // An unknown number that was typed in another browser: nobody here knows it.
+  const lostPhone = !!thread && thread.patient_id === null && !phone;
+
+  const startChat = () => {
+    if (!typed || digitsOf(typed).length < 10) return;
+    setPhones((p) => ({ ...p, [NEW_THREAD]: typed }));
+    setActive(NEW_THREAD);
+    setTyped(null);
+    input.current?.focus();
+  };
+
   const send = async (text: string = draft) => {
     const body = text.trim();
-    if (!active || !body || sending) return;
+    if (!active || !body || sending || lostPhone) return;
     setSending(true);
+    setFailed(false);
     setPending(body); // shown at once; the reply takes 1-5 s with tools
     setDraft("");
     try {
-      await api.waSend(active, body);
+      const r = phone ? await api.waSendFrom(phone, body) : await api.waSend(active, body);
+      if (phone) setPhones((p) => ({ ...p, [r.thread_id]: phone }));
+      // A new number gets its thread now, and moves to the patient's once it is registered.
+      setActive((a) => (a === active ? r.thread_id : a));
     } catch {
       setDraft(body);
+      setFailed(true);
     } finally {
       setPending(null);
       setSending(false);
@@ -234,8 +263,8 @@ export default function WhatsAppPage() {
     }
   };
 
-  const thread = threads.find((t) => t.patient_id === active);
-  const lang: Lang = thread?.lang ?? "kn";
+  const lang: Lang = thread?.lang ?? (active === NEW_THREAD ? "en" : "kn");
+  const name = thread ? (thread.name_masked ?? UNKNOWN) : active === NEW_THREAD ? UNKNOWN : "—";
   const shownLang: Lang = english ? "en" : lang;
   const bodyOf = useBody(english, tr);
   const scenario = active ? CHAT_SCENARIOS[active] : undefined;
@@ -260,17 +289,54 @@ export default function WhatsAppPage() {
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="grid overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(16,24,40,0.04)] md:h-[640px] md:grid-cols-[230px_minmax(0,1fr)]">
           <aside className="max-h-44 overflow-y-auto border-b border-border md:max-h-none md:border-b-0 md:border-r">
+            {typed === null ? (
+              <button
+                onClick={() => setTyped("")}
+                className="flex w-full items-center gap-1.5 border-b border-border px-3 py-2.5 text-left text-sm font-medium text-primary hover:bg-muted/60"
+              >
+                <Plus className="h-4 w-4" /> New number
+              </button>
+            ) : (
+              <form
+                className="space-y-1.5 border-b border-border px-3 py-2.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  startChat();
+                }}
+              >
+                <label className="block text-xs text-muted-foreground" htmlFor="new-number">
+                  Write from a number that is not on record. Use a made-up one.
+                </label>
+                <div className="flex gap-1.5">
+                  <input
+                    id="new-number"
+                    autoFocus
+                    type="tel"
+                    value={typed}
+                    onChange={(e) => setTyped(e.target.value)}
+                    placeholder="10 digits"
+                    className="min-w-0 flex-1 rounded-md border border-border px-2 py-1 font-mono text-sm outline-none focus:border-primary"
+                  />
+                  <button
+                    disabled={digitsOf(typed).length < 10}
+                    className="rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground disabled:opacity-50"
+                  >
+                    Start
+                  </button>
+                </div>
+              </form>
+            )}
             {threads.map((t) => (
               <button
-                key={t.patient_id}
-                onClick={() => setActive(t.patient_id)}
+                key={t.thread_id}
+                onClick={() => setActive(t.thread_id)}
                 className={cn(
                   "block w-full border-b border-border px-3 py-2.5 text-left transition-colors hover:bg-muted/60",
-                  active === t.patient_id && "bg-muted",
+                  active === t.thread_id && "bg-muted",
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm font-medium">{t.name_masked}</span>
+                  <span className="truncate text-sm font-medium">{t.name_masked ?? UNKNOWN}</span>
                   <span className="shrink-0 text-[11px] text-muted-foreground">
                     {t.last && clock(t.last.created_at)}
                   </span>
@@ -287,9 +353,9 @@ export default function WhatsAppPage() {
           </aside>
           <section className="flex h-[560px] min-h-0 flex-col bg-[#efeae2] md:h-auto">
             <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-card px-4 py-2.5">
-              <span className="font-medium">{thread?.name_masked ?? "—"}</span>
+              <span className="font-medium">{name}</span>
               <span className="font-mono text-xs text-muted-foreground">
-                {thread?.phone_masked}
+                {thread?.phone_masked ?? (phone && `••••${digitsOf(phone).slice(-4)}`)}
               </span>
               {thread && (
                 <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
@@ -302,7 +368,7 @@ export default function WhatsAppPage() {
             </header>
             {english && lang !== "en" && (
               <p className="border-b border-[#d9e6e3] bg-accent px-4 py-1.5 text-xs text-primary">
-                Showing English for the demo only. {thread?.name_masked ?? "The patient"} gets every
+                Showing English for the demo only. {thread?.name_masked ?? "This caller"} gets every
                 message in {LANG_LABEL[lang]}, the language they chose.
               </p>
             )}
@@ -381,6 +447,13 @@ export default function WhatsAppPage() {
               )}
               <div ref={bottom} />
             </div>
+            {(lostPhone || failed) && (
+              <p className="border-t border-border bg-card px-4 pt-2 text-xs text-muted-foreground">
+                {lostPhone
+                  ? "Anshin keeps only the last four digits of this number. To go on, type the number again under “New number”."
+                  : "The message was not sent. Try again."}
+              </p>
+            )}
             <form
               className="flex gap-2 border-t border-border bg-card p-2"
               onSubmit={(e) => {
@@ -396,7 +469,7 @@ export default function WhatsAppPage() {
                 className="flex-1 rounded-full border border-border px-4 py-2 text-sm outline-none focus:border-primary"
               />
               <button
-                disabled={sending || !draft.trim()}
+                disabled={sending || lostPhone || !draft.trim()}
                 className="grid h-9 w-9 place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
                 aria-label="Send"
               >

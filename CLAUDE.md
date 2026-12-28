@@ -76,7 +76,7 @@ docker compose run --rm --no-deps --user "$(id -u):$(id -g)" \
 | **Shared** | all | `docs/CONTRACTS.md` + `anshin_core/models.py` + `apps/web/lib/types.ts` (change together, in one commit that the owners review), `anshin_core/config.py` and `.env.example` (each role adds only its own settings), `Makefile`, `docs/DECISIONS.md`, `README.md`, `CLAUDE.md`, `plan.md` (Status column only) |
 
 - Start every session by saying your role. Edit only your role's folders; ask the owner before you touch theirs, and name the file and the reason in the PR description.
-- Branches: `role-<a|b|c>/<task-id>` (for example `role-b/b-03`). Small PRs into `main`. `git pull --rebase` before you start and before you push. Never `git add .`; stage your own files.
+- Branches: one per role and finale stage, `role-<a|b|c>/stage-<n>` (for example `role-b/stage-1`), with one commit per task. PRs into `main`. `git pull --rebase` before you start and before you push. Never `git add .`; stage your own files.
 - Stubs are marked `TODO(role-a)`, `TODO(role-b)` or `TODO(role-c)`, by the role that owns the folder. Fill your own; don't silently take another role's.
 
 ## Contracts

@@ -5,6 +5,8 @@
 2. conversation: Ravi books his mother Lakshmi's BP check-up over the WhatsApp simulator
    endpoint, in the language given (default Kannada), with the real LLM. Prints the
    transcript, the tool calls and the journey, then checks the booking in the database.
+3. unknown (B-06): a number that is not on record writes, gets a thread of its own, and the
+   thread moves to the patient when the number is linked.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from dataclasses import replace
 from datetime import timedelta
 
 import httpx
+from anshin_core.identity.hashing import hash_identity, last4
 from anshin_core.identity.resolver import apply_caller, resolve_caller
 from anshin_core.journey.machine import JourneySnapshot
 from anshin_core.journey.states import Channel
@@ -27,9 +30,11 @@ from anshin_core.tools.context import CallContext
 from anshin_core.tools.registry import run_tool
 from app.deps import HOSPITAL_ID, get_redis
 from app.engine_store import SqlEngineStore
+from app.whatsapp_turn import session_key
 
 API = "http://localhost:8000"
 RAVI_PHONE = "+91 98860 12233"
+NEW_PHONE = "+91 00000 00001"  # not a real number: Indian mobiles start with 6 to 9
 CONVERSATIONS = {
     "kn": [
         "ನಮಸ್ಕಾರ, ನಮ್ಮ ಅಮ್ಮನಿಗೆ BP check-up ಗೆ appointment ಬೇಕಿತ್ತು",
@@ -163,6 +168,68 @@ async def conversation(lang: str) -> None:
         )
 
 
+async def unknown_number() -> None:
+    print("\n== B-06: a number that is not on record")
+    store = SqlEngineStore()
+    async with httpx.AsyncClient(base_url=API, timeout=90) as http:
+
+        async def write(phone: str, body: str) -> dict:
+            r = await http.post("/api/whatsapp/messages", json={"phone": phone, "body": body})
+            r.raise_for_status()
+            print(f"  {phone[-4:]}   › {body}\n  Anshin › {r.json()['reply']['body']}")
+            return r.json()
+
+        async def threads() -> dict[str, dict]:
+            return {t["thread_id"]: t for t in (await http.get("/api/whatsapp/threads")).json()}
+
+        first = await write(NEW_PHONE, "ನಮಸ್ಕಾರ, ನನಗೆ appointment ಬೇಕು")
+        tid = first["thread_id"]
+        row = (await threads()).get(tid, {})
+        check("an unknown number gets a reply", bool(first["reply"]["body"]))
+        check("it has its own thread, without a patient", row.get("patient_id", "x") is None)
+        check("only the last four digits are shown", row.get("phone_masked") == "••••0001")
+        check("the language comes from the script", row.get("lang") == "kn")
+        second = await write("0000000001", "ಹೌದು")  # the same number, written another way
+        check("the next message is in the same thread", second["thread_id"] == tid)
+        history = (await http.get(f"/api/whatsapp/threads/{tid}")).json()
+        check("the thread has all four messages", len(history) == 4, f"{len(history)}")
+        urgent = await write("+91 00000 00003", "I have chest pain since morning")
+        check("chest pain from an unknown number gets the nurse line", "nurse" in str(urgent))
+        for bad in ("12345", "", "not a phone"):
+            r = await http.post("/api/whatsapp/messages", json={"phone": bad, "body": "hi"})
+            check(f"phone {bad!r} is refused", r.status_code == 422, str(r.status_code))
+
+        r = await http.post(
+            "/mock/fhir/Patient",
+            json={
+                "resourceType": "Patient",
+                "name": [{"text": "Test Patient"}],
+                "birthDate": "1990-02-28",
+                "telecom": [{"system": "phone", "value": NEW_PHONE}],
+            },
+        )
+        pid = r.json()["id"]
+        link = (HOSPITAL_ID, "whatsapp", hash_identity("whatsapp", NEW_PHONE), last4(NEW_PHONE))
+        linked = await store.link_identity(*link, pid)
+        check("link_identity links the number", linked.patient_id == pid)
+        again = await store.link_identity(*link, "pat_ravi")
+        check("a linked number cannot be taken over", again.patient_id == pid)
+        moved = (await http.get(f"/api/whatsapp/threads/{pid}")).json()
+        check("the messages moved to the patient", len(moved) == 4, f"{len(moved)}")
+        check("the unknown thread is gone from the list", tid not in await threads())
+        third = await write(NEW_PHONE, "ಧನ್ಯವಾದ")
+        check("the next message is in the patient's thread", third["thread_id"] == pid)
+
+        a = await write(RAVI_PHONE, "Hello")
+        r = await http.post("/api/whatsapp/threads/pat_ravi/messages", json={"body": "Thank you"})
+        check("a patient on record: same thread", a["thread_id"] == r.json()["thread_id"])
+        keys = await get_redis().keys(f"anshin:session:{session_key(RAVI_PHONE)}")
+        check("both ways of writing share one session", len(keys) == 1)
+        raw = json.loads(await get_redis().get(keys[0])) if keys else {}
+        said = [m["content"] for m in raw.get("history", []) if m["role"] == "user"]
+        check("  and that session has both messages", {"Hello", "Thank you"} <= set(said))
+
+
 async def main() -> None:
     lang = sys.argv[1] if len(sys.argv) > 1 else "kn"
     phase = sys.argv[2] if len(sys.argv) > 2 else "all"
@@ -170,6 +237,8 @@ async def main() -> None:
         await tools_against_mocks()
     if phase in ("all", "chat"):
         await conversation(lang)
+    if phase in ("all", "unknown"):
+        await unknown_number()
     failed = [n for n, ok, _ in results if not ok]
     print(f"\n{len(results) - len(failed)} passed, {len(failed)} failed")
     print(json.dumps({"failed": failed}, ensure_ascii=False))

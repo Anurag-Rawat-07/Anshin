@@ -8,8 +8,10 @@ from datetime import UTC, date, datetime
 
 import httpx
 import pytest
+from anshin_core.identity.hashing import hash_identity
+from anshin_core.identity.resolver import resolve_caller
 from anshin_core.journey.states import JourneyState, Urgency
-from anshin_core.store import OutboxRow
+from anshin_core.store import IdentityRecord, OutboxRow
 from anshin_core.store_http import (
     METHODS,
     HttpEngineStore,
@@ -17,7 +19,7 @@ from anshin_core.store_http import (
     decode_args,
     encode,
 )
-from fakes import demo_store
+from fakes import LAKSHMI_PHONE, RAVI_PHONE, demo_store
 
 
 def client_for(store) -> httpx.AsyncClient:
@@ -97,3 +99,32 @@ async def test_search_docs_round_trip_and_not_ready():
     client = httpx.AsyncClient(base_url="http://api", transport=httpx.MockTransport(loading))
     with pytest.raises(DocsNotReady):
         await HttpEngineStore("http://api", client=client).search_docs("h", "q", "kn")
+
+
+async def test_link_identity_links_a_number_once():
+    """B-06: a proven number is linked to the new patient; a taken one is left alone."""
+    mem = demo_store()
+    store = HttpEngineStore("http://api", client=client_for(mem))
+    new = hash_identity("whatsapp", "+91 00000 00001")
+    row = await store.link_identity("hsp_blr_demo", "whatsapp", new, "0001", "pat_asha")
+    assert row.patient_id == "pat_asha" and isinstance(row.verified_at, datetime)
+    assert await store.identity("hsp_blr_demo", "whatsapp", new) == row
+
+    ravi = hash_identity("whatsapp", RAVI_PHONE)
+    taken = await store.link_identity("hsp_blr_demo", "whatsapp", ravi, "2233", "pat_asha")
+    assert taken.patient_id == "pat_ravi"
+
+
+async def test_a_number_that_wrote_before_is_still_found_by_its_phone_record():
+    """An unlinked WhatsApp row must not hide the patient who has this phone number."""
+    mem = demo_store()
+    wa = hash_identity("whatsapp", LAKSHMI_PHONE)
+    mem.identities[("whatsapp", wa)] = IdentityRecord("ci_chat", None)
+    caller = await resolve_caller(mem, "hsp_blr_demo", "whatsapp", LAKSHMI_PHONE)
+    assert caller.known and caller.patient_id == "pat_lakshmi"
+
+    mem.identities[("whatsapp", hash_identity("whatsapp", "+91 00000 00001"))] = IdentityRecord(
+        "ci_new", None
+    )
+    caller = await resolve_caller(mem, "hsp_blr_demo", "whatsapp", "+91 00000 00001")
+    assert not caller.known and caller.channel_identity_id == "ci_new"

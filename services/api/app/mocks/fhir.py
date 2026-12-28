@@ -2,12 +2,13 @@
 
 Responses use FHIR resource shapes and searchset Bundles so swapping in a real FHIR
 server is a ``FHIR_BASE_URL`` change. Honours the ``booking`` chaos flag (503 on
-Appointment create) so the failure row can be demoed live.
+Appointment and Patient create) so the failure row can be demoed live.
 
 Supported search params (subset of the spec):
   GET /Slot?practitioner=<id>|schedule=Schedule/<id>&status=free&start=ge2026-01-01&start=le...
   GET /Appointment?patient=<id>&actor=<id>&status=booked
   GET /Patient?identifier=<abha>&name=<text>&telecom=<phone>
+  POST /Patient (conditional create with ``If-None-Exist``, like POST /Appointment)
 Errors are FHIR ``OperationOutcome`` resources (404 not-found, 400 invalid, 409 conflict,
 503 transient).
 """
@@ -15,17 +16,18 @@ Errors are FHIR ``OperationOutcome`` resources (404 not-found, 400 invalid, 409 
 from __future__ import annotations
 
 import secrets
-from datetime import datetime
+from datetime import date, datetime
 
 from anshin_core.resilience.chaos import FailureFlag, is_failing
 from fastapi import APIRouter, Depends, Header, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db.models import MockAppointment, MockPractitioner, MockSlot, Patient
 from ..db.session import get_session
-from ..deps import HOSPITAL_ID, get_redis
+from ..deps import HOSPITAL_ID, IST, get_redis
 
 router = APIRouter(prefix="/mock/fhir", tags=["mock: FHIR R4"])
 FHIR_JSON = "application/fhir+json"
@@ -185,6 +187,83 @@ async def read_patient(pid: str, db: AsyncSession = Depends(get_session)) -> JSO
     if not p:
         return not_found("Patient", pid)
     return _r(fhir_patient(p))
+
+
+class InvalidPatient(ValueError):
+    """The Patient body cannot be stored (400)."""
+
+
+def _parse_patient(body: dict) -> dict:
+    """The columns of a FHIR Patient. A name and a real, past ``birthDate`` are required."""
+    try:
+        human = (body.get("name") or [{}])[0]
+        name = human.get("text") or " ".join([*human.get("given", []), human.get("family", "")])
+        telecom = body.get("telecom") or []
+        phone = next((t["value"] for t in telecom if t.get("system") == "phone"), None)
+        coding = [c for x in body.get("communication") or [] for c in x["language"]["coding"]]
+        name, birth = str(name).strip(), date.fromisoformat(str(body.get("birthDate") or ""))
+    except (AttributeError, IndexError, KeyError, TypeError) as exc:
+        raise InvalidPatient("Patient is not a valid FHIR resource") from exc
+    except ValueError as exc:
+        raise InvalidPatient("Patient needs a birthDate (YYYY-MM-DD)") from exc
+    if not name or len(name) > 200:
+        raise InvalidPatient("Patient needs a name (up to 200 characters)")
+    if birth > datetime.now(IST).date():
+        raise InvalidPatient("birthDate is in the future")
+    if phone is not None and not 10 <= sum(ch.isdigit() for ch in str(phone)) <= 15:
+        raise InvalidPatient("telecom phone must have 10 to 15 digits")
+    gender = body.get("gender")
+    if gender not in (None, "male", "female", "other", "unknown"):
+        raise InvalidPatient("gender must be male, female, other or unknown")
+    lang = next((c.get("code") for c in coding if c.get("code") in ("kn", "hi", "en")), "kn")
+    return {
+        "name": name,
+        "dob": birth,
+        "phone": str(phone).strip()[:32] if phone is not None else None,
+        "gender": gender,
+        "preferred_lang": lang,
+    }
+
+
+@router.post("/Patient")
+async def create_patient(
+    body: dict,
+    if_none_exist: str | None = Header(default=None),
+    db: AsyncSession = Depends(get_session),
+) -> JSONResponse:
+    """Register: body is a FHIR Patient with a ``name`` and a ``birthDate``; ``telecom``
+    (phone), ``gender`` and ``communication`` are optional.
+
+    Conditional create: ``If-None-Exist: identifier=urn:anshin:idempotency|<key>`` returns
+    the existing patient (200) instead of registering twice. 201 for a new patient, 400
+    OperationOutcome for a bad body, 503 while the ``booking`` chaos flag is on.
+    """
+    if await is_failing(get_redis(), FailureFlag.BOOKING):
+        return outcome(503, "transient", "Simulated outage (Dev / Failure toggles: booking)")
+    key = if_none_exist.split("|")[-1] if if_none_exist else None
+    if key and len(key) > 80:
+        return outcome(400, "invalid", "If-None-Exist key is longer than 80 characters")
+    same_key = select(Patient).where(
+        Patient.hospital_id == HOSPITAL_ID, Patient.idempotency_key == key
+    )
+    if key and (existing := await db.scalar(same_key)):
+        return _r(fhir_patient(existing), 200)
+    try:
+        fields = _parse_patient(body)
+    except InvalidPatient as exc:
+        return outcome(400, "invalid", str(exc))
+    p = Patient(
+        id=f"pat_{secrets.token_hex(5)}", hospital_id=HOSPITAL_ID, idempotency_key=key, **fields
+    )
+    db.add(p)
+    try:
+        await db.commit()
+    except IntegrityError:  # the same request arrived twice at once
+        await db.rollback()
+        if key and (existing := await db.scalar(same_key)):
+            return _r(fhir_patient(existing), 200)
+        raise
+    return _r(fhir_patient(p), 201)
 
 
 @router.get("/Practitioner")

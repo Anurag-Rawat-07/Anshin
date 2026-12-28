@@ -23,6 +23,7 @@ import type {
   TranslateResponse,
   VisitNotes,
   VisitNotesResponse,
+  WhatsAppSendResponse,
   WhatsAppThread,
 } from "./types";
 
@@ -89,11 +90,11 @@ export const api = {
   livekitToken: (lang: string, caller_patient_id: string | null = null, display_name = "Caller") =>
     post<LivekitTokenResponse>("/api/livekit/token", { lang, display_name, caller_patient_id }),
   waThreads: () => req<WhatsAppThread[]>("/api/whatsapp/threads"),
-  waThread: (pid: string) => req<SimMessage[]>(`/api/whatsapp/threads/${pid}`),
+  waThread: (id: string) => req<SimMessage[]>(`/api/whatsapp/threads/${id}`),
   waSend: (pid: string, body: string) =>
-    post<{ inbound: SimMessage; reply: SimMessage }>(`/api/whatsapp/threads/${pid}/messages`, {
-      body,
-    }),
+    post<WhatsAppSendResponse>(`/api/whatsapp/threads/${pid}/messages`, { body }),
+  waSendFrom: (phone: string, body: string) =>
+    post<WhatsAppSendResponse>("/api/whatsapp/messages", { phone, body }),
   patientHome: (pid: string) => req<PatientHome>(`/api/patient/${pid}/home`),
   patientSlots: (pid: string) => req<PatientSlots>(`/api/patient/${pid}/slots`),
   reschedule: (pid: string, appointment_id: string, slot_id: string, lang: Lang) =>

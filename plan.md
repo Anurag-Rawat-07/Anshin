@@ -153,14 +153,16 @@ its "Done when" list is true.
 ## 11. Finale plan (from 27 December 2026)
 
 The claim that judges can test: **no urgent caller is ever dropped, and 60 hard test calls back it
-up.** Work from the top. One task = one file in `tasks/` = one branch = one pull request. After each
+up.** Work from the top. One task = one file in `tasks/`. From stage 1, **one branch per role and stage**
+(`role-b/stage-1`, `role-c/stage-1`): a branch that needs the other role's work starts from it or
+merges it, and each stage ends with one pull request per role. After each
 task the session stops and reports, and Jiten commits and merges.
 
 | Order | ID | Owner | Task | Needs | Status |
 |---|---|---|---|---|---|
 | 0 | [C-00](tasks/C-00-finale-setup.md) | C | Finale setup: scope, task files, tag `finale-start` | — | Merged (deploy at the end) |
 | 1 | [C-04](tasks/C-04-silence-after-escalation.md) | C | No LLM replies after an escalation | C-00 | In review |
-| 2 | [B-06](tasks/B-06-patient-mock-and-unknown-callers.md) | B | FHIR `POST /Patient` mock; chats from unknown numbers | C-00 | To do |
+| 2 | [B-06](tasks/B-06-patient-mock-and-unknown-callers.md) | B | FHIR `POST /Patient` mock; chats from unknown numbers | C-00 | In review |
 | 3 | [C-05](tasks/C-05-register-patient.md) | C | `register_patient` tool with a forced read-back | B-06 | To do |
 | 4 | [B-07](tasks/B-07-handoff-ladder.md) | B | Handoff ladder: nurse, backup, urgent callback | C-04 | To do |
 | 5 | [B-03](tasks/B-03-meta-app-and-webhook.md), [B-04](tasks/B-04-whatsapp-send.md), [B-05](tasks/B-05-whatsapp-receive.md) | B | WhatsApp webhook, send and receive on Meta's real API | Meta keys | To do |

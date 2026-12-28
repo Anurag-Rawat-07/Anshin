@@ -21,13 +21,16 @@ class ResolvedCaller(BaseModel):
 
 async def resolve_caller(store, hospital_id: str, kind: str, raw_value: str) -> ResolvedCaller:
     """Look the number up by its hash (never the raw number). A WhatsApp number that is
-    only on record as a phone number still counts. Unknown -> ``known=False``, OTP needed.
+    only on record as a phone number still counts, also when it has written to us before
+    without being linked to a patient. Unknown -> ``known=False``, OTP needed.
     """
     kinds = [kind] + (["phone"] if kind == "whatsapp" else [])
     ident = None
     for k in kinds:
-        ident = await store.identity(hospital_id, k, hash_identity(k, raw_value))
-        if ident is not None:
+        found = await store.identity(hospital_id, k, hash_identity(k, raw_value))
+        if found is not None and (ident is None or found.patient_id):
+            ident = found
+        if ident is not None and ident.patient_id:
             break
     return await _resolved(store, ident)
 

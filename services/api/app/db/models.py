@@ -67,11 +67,14 @@ class Patient(Base):
     phone: Mapped[str | None] = mapped_column(String(32))
     abha_number: Mapped[str | None] = mapped_column(String(32))
     medicines: Mapped[list[Any]] = mapped_column(default=list)
+    #: conditional create (FHIR ``If-None-Exist``), so a retry never makes a second patient
+    idempotency_key: Mapped[str | None] = mapped_column(String(80), unique=True)
     created_at: Mapped[datetime] = _now()
 
 
 class ChannelIdentity(Base):
-    """Hashed phone / WhatsApp / app login. ``verified_at`` set after DOB/OTP check."""
+    """Hashed phone / WhatsApp / app login. ``verified_at`` set after DOB/OTP check.
+    ``patient_id`` is empty while a number that wrote to us is not on record."""
 
     __tablename__ = "channel_identity"
     __table_args__ = (UniqueConstraint("hospital_id", "kind", "value_hash"),)
@@ -228,12 +231,14 @@ class Outbox(Base):
 
 
 class SimMessage(Base):
-    """What the simulated WhatsApp inbox / SMS log shows (demo only)."""
+    """What the simulated WhatsApp inbox / SMS log shows (demo only). A message from a number
+    that is not on record has an ``identity_id`` and no patient, until the number is linked."""
 
     __tablename__ = "sim_message"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     hospital_id: Mapped[str] = _hid()
-    patient_id: Mapped[str] = mapped_column(ForeignKey("patient.id"), index=True)
+    patient_id: Mapped[str | None] = mapped_column(ForeignKey("patient.id"), index=True)
+    identity_id: Mapped[str | None] = mapped_column(ForeignKey("channel_identity.id"), index=True)
     channel: Mapped[str] = mapped_column(String(16), default="whatsapp")  # whatsapp | sms
     direction: Mapped[str] = mapped_column(String(4))  # in | out
     body: Mapped[str] = mapped_column(Text)
