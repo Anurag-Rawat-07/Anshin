@@ -18,6 +18,7 @@ import pytest
 import pytest_asyncio
 from anshin_core.identity.hashing import hash_identity
 from app import whatsapp_calls as wa
+from app import whatsapp_cloud
 from app.routers import whatsapp_webhook as hook
 from fastapi import FastAPI
 from livekit import api as lk
@@ -95,6 +96,7 @@ def lkit(monkeypatch) -> FakeLiveKit:
 def redis(monkeypatch):
     r = fakeredis.aioredis.FakeRedis(decode_responses=True)
     monkeypatch.setattr(wa, "get_redis", lambda: r)
+    monkeypatch.setattr(whatsapp_cloud, "get_redis", lambda: r)
     return r
 
 
@@ -210,12 +212,26 @@ async def test_a_huge_body_is_refused_before_it_is_read(client, monkeypatch):
     assert (await post(client, {"entry": []})).status_code == 200
 
 
-async def test_messages_are_only_counted(client, caplog):
+async def test_messages_and_statuses_go_to_their_handlers(client, caplog, monkeypatch):
     caplog.set_level(logging.DEBUG)
+    got = []
+
+    async def message(item):
+        got.append(("message", item["text"]["body"]))
+        return "answered"
+
+    async def status(item):
+        got.append(("status", item["status"]))
+        return "saved"
+
+    monkeypatch.setattr(hook, "on_message", message)
+    monkeypatch.setattr(hook, "apply_status", status)
     text = {"from": NUMBER, "text": {"body": "chest pain"}}
-    r = await post(client, event(field="messages", messages=[text]))
-    assert r.status_code == 200 and "1 message(s)" in caplog.text
-    assert NUMBER not in caplog.text and "chest pain" not in caplog.text
+    body = event(field="messages", messages=[text, "bad"], statuses=[{"status": "read"}])
+    r = await post(client, body)
+    await asyncio.sleep(0)
+    assert r.status_code == 200 and got == [("message", "chest pain"), ("status", "read")]
+    assert "chest pain" not in caplog.text and NUMBER not in caplog.text
 
 
 # ------------------------------------------------------------------------- call events

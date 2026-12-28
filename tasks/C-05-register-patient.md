@@ -1,7 +1,7 @@
 # C-05: Register a new patient
 
 **Owner:** Role C (name: Jiten)  **Size:** M  **Needs:** B-06  **Stage:** 1
-**Status:** In review (all checks pass locally; no real voice call yet)
+**Status:** Merged (PR #20; no real voice call yet)
 
 ## Goal
 An unknown caller registers and books in one conversation. This is one of the three required

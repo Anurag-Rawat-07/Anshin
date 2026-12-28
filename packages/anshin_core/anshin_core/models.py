@@ -220,7 +220,7 @@ class WhatsAppMessage(BaseModel):
 class OutboxSent(BaseModel):
     outbox_id: str
     channel: Literal["whatsapp", "sms"]
-    status: Literal["sent", "failed", "fallback"]
+    status: Literal["sent", "delivered", "read", "failed", "fallback"]
     fallback_of: str | None = None
 
 

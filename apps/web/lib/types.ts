@@ -234,7 +234,7 @@ export type OutboxTemplate =
   | "medicine_reminder"
   | "seed";
 
-export type OutboxStatus = "pending" | "sent" | "delivered" | "failed";
+export type OutboxStatus = "pending" | "sent" | "delivered" | "read" | "failed";
 
 /** GET /api/dashboard/outbox: an update sent to a patient (J4.2). */
 export interface OutboxItem {
@@ -458,7 +458,7 @@ export interface EventPayloads {
   "outbox.sent": {
     outbox_id: string;
     channel: "whatsapp" | "sms";
-    status: "sent" | "failed" | "fallback";
+    status: "sent" | "delivered" | "read" | "failed" | "fallback";
     fallback_of: string | null;
   };
   "visit.notes": {

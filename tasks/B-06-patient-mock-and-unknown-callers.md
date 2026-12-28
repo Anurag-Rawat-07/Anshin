@@ -1,7 +1,7 @@
 # B-06: Patient mock and unknown callers
 
 **Owner:** Role B (name: Anurag)  **Size:** M  **Needs:** C-00  **Stage:** 1
-**Status:** In review (all checks pass locally)
+**Status:** Merged (PR #19)
 
 ## Goal
 The hospital mock can create a patient, and a chat can come from a number that is not on record.

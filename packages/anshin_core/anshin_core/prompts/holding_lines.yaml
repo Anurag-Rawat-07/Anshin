@@ -68,6 +68,11 @@ waiting_person_2:
   en: "I have noted that for our staff. Please wait for them."
   kn: "ಅದನ್ನು ನಮ್ಮ ಸಿಬ್ಬಂದಿಗಾಗಿ ಬರೆದುಕೊಂಡಿದ್ದೇನೆ. ದಯವಿಟ್ಟು ಅವರಿಗಾಗಿ ಕಾಯಿರಿ."
   hi: "मैंने यह हमारे स्टाफ़ के लिए लिख लिया है। कृपया उनका इंतज़ार कीजिए।"
+# The answer to a voice note, a photo or a file on WhatsApp (B-05).
+whatsapp_text_only:
+  en: "I can only read text messages here. Please write what you need, or call this number and talk to me."
+  kn: "ಇಲ್ಲಿ ನಾನು ಬರೆದ ಸಂದೇಶಗಳನ್ನು ಮಾತ್ರ ಓದಬಲ್ಲೆ. ದಯವಿಟ್ಟು ಬೇಕಾದದ್ದನ್ನು ಬರೆಯಿರಿ, ಅಥವಾ ಈ ನಂಬರ್‌ಗೆ ಕರೆ ಮಾಡಿ ಮಾತನಾಡಿ."
+  hi: "यहाँ मैं सिर्फ़ लिखे हुए संदेश पढ़ सकती हूँ। कृपया अपनी ज़रूरत लिखिए, या इसी नंबर पर कॉल करके बात कीजिए।"
 greeting:
   en: "Hello, this is Anshin at the hospital. How can I help you?"
   kn: "ನಮಸ್ಕಾರ, ಆಸ್ಪತ್ರೆಯಿಂದ ಅನ್ಶಿನ್ ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ. ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಲಿ?"

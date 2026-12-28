@@ -40,7 +40,7 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | POST | `/escalations/{id}/join` | body `{staff}` → `StaffJoinResponse` `{token, room, identity: "staff-…", url}` for the live call's LiveKit room (`url` as in `/api/livekit/token`); marks the escalation accepted, writes `audit_log`. 409 if the call has ended. The agent stops speaking and stays silent once a `staff-` participant joins |
 | POST | `/escalations/{id}/resolve` | body `{staff, resume: "previous"\|"close", note?}` → `Escalation & {result}`. Status `closed`. `previous`: the journey leaves `ESCALATED` (actor `staff`) to the state it was escalated from, urgency back to `LOW`; `close`: the journey ends (`is_active=false`), the next contact starts a new one. Publishes `journey.state_changed` / `urgency.changed`, writes `audit_log` |
 | GET | `/callbacks` | `CallbackTicket[]`: `{id, journey_id, call_id, patient_id, patient_masked, phone_masked, lang, reason, details, status, due_at, created_at}`, open first, the soonest `due_at` on top. `patient_*` and `lang` are null when the caller was never identified |
-| GET | `/outbox?limit=20` | `OutboxItem[]`: `{id, journey_id, channel: "whatsapp"\|"sms", template, status: "pending"\|"sent"\|"delivered"\|"failed", fallback_of, attempts, last_error, patient_masked, created_at, sent_at}`, newest first. An SMS with `fallback_of` replaced the WhatsApp row it names (the dashboard's "SMS fallback" badge) |
+| GET | `/outbox?limit=20` | `OutboxItem[]`: `{id, journey_id, channel: "whatsapp"\|"sms", template, status: "pending"\|"sent"\|"delivered"\|"read"\|"failed", fallback_of, attempts, last_error, patient_masked, created_at, sent_at}`, newest first. An SMS with `fallback_of` replaced the WhatsApp row it names (the dashboard's "SMS fallback" badge) |
 | GET | `/latency?limit=200` | `{target_ms, budget_ms, p50_ms, p95_ms, within_budget_pct, turns: StageTimings[]}` |
 
 `CallDetail.transcript[]`: `{seq, ts, speaker: "caller"|"agent", text, translation_en?, interrupted, sources[]}`
@@ -62,7 +62,7 @@ Base URL from the browser: `http://localhost:8000`. All times are ISO-8601 with 
 | POST | `/api/whatsapp/messages` | body `{phone, body, lang?}` → `{thread_id, inbound, reply}`, for any number, on record or not (422 if `phone` does not have 10 to 15 digits). Runs `orchestrator.handle_turn` through `run_whatsapp_turn`; the session is kept per hashed number. `lang` (`kn`\|`hi`\|`en`) defaults to the session's, then the patient's preferred one, then the script of the message. When the number is linked to a patient, its messages move to the patient's thread and `thread_id` changes. `make chat` uses this endpoint |
 | POST | `/api/whatsapp/threads/{patient_id}/messages` | body `{body, lang?}` → the same, written from the number of a patient on record. 409 if that patient has no phone number |
 | POST | `/api/translate` | body `{texts: string[]}` (max 200) → `{items: [{text, en, source}]}`. English view for the demo (the simulator's "Show in English" switch); patients always get messages in their own language. `source`: `same` (already English), `known` (Anshin's own template, line, approved document or seeded message, translated back exactly), `llm` (LLM key set), or null with `en: null` (no key and not Anshin's own text) |
-| GET/POST | `/webhooks/whatsapp` | real Meta Cloud API: verify, messages, statuses and calls are built in tasks B-03, B-04, B-05 (`plan.md`) |
+| GET/POST | `/webhooks/whatsapp` | real Meta Cloud API: verify, messages, statuses and calls. See "WhatsApp messages" and "WhatsApp calls" below |
 | GET | `/api/patient/{patient_id}/home` | `{patient, journey, appointment, queue: {token, now_serving, ahead, leave_by}, medicines, can_reschedule, paused}`. `appointment` is the next booked one (rest of today counts); `queue` only on the visit day; `can_reschedule` = the journey state allows the `reschedule` tool; `paused` = the journey is `ESCALATED` |
 | GET | `/api/patient/{patient_id}/slots` | `{appointment_id, slots: [{id, start}]}`: free slots with the same doctor for the next 7 days (FHIR mock), soonest first. 404 without an upcoming appointment, 503 if FHIR is down |
 | POST | `/api/patient/{patient_id}/reschedule` | body `{appointment_id, slot_id, lang?}` → `{ok, error, appointment, confirmation_queued}`. Runs the engine's `reschedule` tool through the guards, then `send_confirmation` (`booking_confirmed`, outbox). `error` ∈ `paused` (escalated), `not_now` (state does not allow it), `slot_taken`, `callback` (booking failed twice: callback ticket opened, never confirm), `unavailable` |
@@ -118,7 +118,7 @@ Server → client only. Every message uses this envelope:
 | `escalation.created` | `{"escalation_id": "esc_lakshmi", "urgency": "HIGH", "target": "duty_nurse", "summary": "64 F, Kannada. Chest pain since morning..."}` |
 | `stage.timing` | `{"turn": 3, "end_of_turn_ms": 220, "transcript_ms": 280, "safety_ms": 25, "llm_first_sentence_ms": 610, "filter_first_audio_ms": 150, "total_ms": 1285, "budget_ms": 1500}` |
 | `whatsapp.message` | `{"direction": "out", "thread": "••••5567", "body": "✅ ...", "status": "delivered"}` |
-| `outbox.sent` | `{"outbox_id": "obx_2", "channel": "sms", "status": "sent", "fallback_of": "obx_1"}`. A WhatsApp row that is not delivered (failure toggle `whatsapp`) publishes `status: "failed"` and is never retried on WhatsApp; its one SMS row (`fallback_of` = that row) follows within about a second |
+| `outbox.sent` | `{"outbox_id": "obx_2", "channel": "sms", "status": "sent", "fallback_of": "obx_1"}`. A WhatsApp row that is not delivered (failure toggle `whatsapp`) publishes `status: "failed"` and is never retried on WhatsApp; its one SMS row (`fallback_of` = that row) follows within about a second. A real message also publishes `delivered` and `read` when Meta reports them; those two, and every chat reply, are live only (`journey_id` null, not in the journey log) |
 | `visit.notes` | `{"doctor": "Dr. Ananya Rao", "medicines": [{"name": "Amlodipine 5 mg", "instructions": "After breakfast", "times": ["morning"], "days": 30}], "note": "", "start": "2026-12-02", "staff": "Dr. Ananya Rao"}`. Staff saved the visit notes (A5.1): the journey is now `FOLLOW_UP`, and each medicine becomes a WhatsApp reminder at its times (08:00 morning, 13:00 afternoon, 20:00 night IST) for its days, in the patient's language. Names and instructions are copied as typed |
 
 Enums:
@@ -140,6 +140,16 @@ The agent calls Sarvam directly (header `api-subscription-key: $SARVAM_API_KEY`,
 | POST | `/text-to-speech` | JSON `{"text": "...", "language_code": "kn-IN", "model": "bulbul:v3", "speaker": "ishita", "pace": 1.0, "speech_sample_rate": 16000, "output_audio_codec": "wav", "enable_preprocessing": true}`; `pace` 0.85 = calm voice; `text` at most 2,500 characters | `{"request_id": "...", "audios": ["<base64 WAV>", ...]}`; the items are decoded and joined |
 
 Errors are `{"error": {"message", "code", "request_id"}}` with HTTP 400/403/422/429/500/503. Any error or a timeout (`SARVAM_STT_TIMEOUT_MS`, `TTS_TIMEOUT_MS`) becomes `StageTimeout("stt"|"tts")`: STT then goes to the keypad, and a failed TTS sentence is skipped (logged). Without a key the clients raise `SpeechNotReady` and send nothing.
+
+## WhatsApp messages (Meta ↔ api)
+
+Used when `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` are set. The webhook rules are in the next section.
+
+**In:** each `value.messages[]` goes to `on_message(message)` (`services/api/app/whatsapp_receive.py`), once per message id and in order per sender. Text and button presses run `run_whatsapp_turn`. A voice note, photo or file gets the fixed line `whatsapp_text_only`. The reply language is the script of the message, or English if it is clearly English, else as for `/api/whatsapp/messages`. Without `from` (the sender hides the number) the `from_user_id` is the sender.
+
+**Out:** the reply is an outbox row with template `chat_reply`. `/api/dashboard/outbox` does not list it, and in a thread its `template` is `null`; its `status` starts at `queued`. The dispatcher sends every WhatsApp row to `POST /{phone_number_id}/messages` with `biz_opaque_callback_data` = the outbox id. **Patients with a made-up number from `data/seed` stay in the simulator**, unless `DEMO_PHONE_MAP` gives them a real one.
+
+**Delivery:** each `value.statuses[]` moves the row `sent` → `delivered` → `read`, never back. `failed`, or a refusal by Meta, gives exactly one SMS. Temporary faults are tried 3 times.
 
 ## WhatsApp calls (Meta → api → LiveKit)
 

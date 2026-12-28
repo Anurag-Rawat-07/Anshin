@@ -226,6 +226,10 @@ class Outbox(Base):
     fallback_of: Mapped[str | None] = mapped_column(String(40))
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     last_error: Mapped[str | None] = mapped_column(Text)
+    #: where to send it when the recipient is not a patient on record. Emptied once it is sent
+    to_address: Mapped[str | None] = mapped_column(String(160))
+    #: Meta's message id, for its delivery statuses
+    provider_message_id: Mapped[str | None] = mapped_column(String(200), index=True)
     created_at: Mapped[datetime] = _now()
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

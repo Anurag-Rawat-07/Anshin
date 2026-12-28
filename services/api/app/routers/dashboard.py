@@ -24,6 +24,7 @@ from ..db.models import (
 from ..db.session import get_session
 from ..deps import HOSPITAL_ID, IST, settings
 from ..masking import age, mask_name, mask_phone
+from ..outbox_dispatcher import CHAT_REPLY
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
 
@@ -348,7 +349,7 @@ async def outbox(limit: int = 20, db: AsyncSession = Depends(get_session)) -> li
         await db.execute(
             select(Outbox, Patient)
             .join(Patient, Outbox.patient_id == Patient.id, isouter=True)
-            .where(Outbox.hospital_id == HOSPITAL_ID)
+            .where(Outbox.hospital_id == HOSPITAL_ID, Outbox.template != CHAT_REPLY)
             .order_by(Outbox.created_at.desc())
             .limit(max(1, min(limit, 100)))
         )

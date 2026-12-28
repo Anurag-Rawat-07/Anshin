@@ -23,6 +23,7 @@ docker compose run --rm --no-deps -T \
   -e "FHIR_BASE_URL=$SELF/mock/fhir" -e "ABHA_BASE_URL=$SELF/mock/abha" \
   -e "QUEUE_BASE_URL=$SELF/mock/queue" -e "SMS_BASE_URL=$SELF/mock/sms" \
   -e "PAGING_BASE_URL=$SELF/mock/paging" \
+  -e "WHATSAPP_TOKEN=" -e "WHATSAPP_PHONE_NUMBER_ID=" \
   --entrypoint sh api -c "
     set -e
     alembic upgrade head >/dev/null 2>&1

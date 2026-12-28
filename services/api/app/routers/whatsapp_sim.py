@@ -18,6 +18,7 @@ from ..db.models import ChannelIdentity, Outbox, Patient, SimMessage
 from ..db.session import get_session
 from ..deps import HOSPITAL_ID
 from ..masking import BULLETS, mask_name, mask_phone
+from ..outbox_dispatcher import CHAT_REPLY
 from ..whatsapp_turn import WhatsAppTurn, run_whatsapp_turn, script_lang
 
 router = APIRouter(prefix="/api/whatsapp", tags=["whatsapp-sim"])
@@ -31,7 +32,7 @@ def _msg(m: SimMessage, template: str | None = None) -> dict:
         "body": m.body,
         "status": m.status,
         "created_at": m.created_at,
-        "template": template,
+        "template": None if template == CHAT_REPLY else template,
     }
 
 

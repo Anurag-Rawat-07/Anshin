@@ -2,7 +2,7 @@
 
 **Owner:** Role B (name: Anurag)  **Size:** M  **Needs:** B-02  **Due:** 19:30 IST
 **Status:** In progress (2026-12-27): the webhook's calls part is built and tested by Role A; Role B's review, the
-server keys and Meta's setup are open. Messages and statuses are only received (B-04, B-05)
+server keys and Meta's setup are open. Messages and statuses are handled since 28 December (B-04, B-05)
 
 ## Goal
 Meta's real WhatsApp Cloud API talks to our server: the webhook on the AWS link is verified,

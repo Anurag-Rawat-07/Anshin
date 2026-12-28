@@ -118,7 +118,7 @@ async def main() -> None:
     say(
         None,
         "Meta's dashboard",
-        "field 'calls' subscribed? a payment method, if Meta asks for one?",
+        "fields 'calls' and 'messages' subscribed? a payment method, if Meta asks for one?",
     )
     say(None, "Agents", "exactly one agent on this LiveKit project (stop it on the laptops)?")
     print("\nReady to try a call." if not problems else f"\n{problems} thing(s) missing.")

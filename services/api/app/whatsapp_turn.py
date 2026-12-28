@@ -1,7 +1,7 @@
 """One WhatsApp message in, one engine turn, one reply out.
 
-``run_whatsapp_turn`` is the only way a chat reaches the engine: the simulator calls it now
-and Meta's webhook will (B-05). The sender's number is the key. Conversation state (who is
+``run_whatsapp_turn`` is the only way a chat reaches the engine: from the simulator and from
+Meta's webhook (``whatsapp_receive.py``). The sender's number is the key. Conversation state (who is
 verified, LLM history, pending OTP) lives in a Redis session under the *hashed* number and
 expires after 30 idle minutes; after that the caller verifies again.
 """
@@ -25,10 +25,12 @@ from anshin_core.tools.context import CallContext
 from anshin_core.tools.idempotency import RedisIdempotencyStore
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .db.models import SimMessage
+from .db.models import Outbox, SimMessage
 from .deps import HOSPITAL_ID, get_redis
 from .engine_store import SqlEngineStore
 from .masking import mask_phone
+from .outbox_dispatcher import CHAT_REPLY
+from .whatsapp_cloud import is_phone
 from .ws.hub import hub
 
 log = logging.getLogger("anshin.whatsapp")
@@ -74,13 +76,44 @@ async def _sender(store: SqlEngineStore, phone: str) -> ResolvedCaller:
     return caller
 
 
+async def _engine_reply(ctx: CallContext, body: str) -> str:
+    turn = Turn(
+        journey_id=ctx.journey.journey_id,
+        channel=Channel.WHATSAPP,
+        index=sum(1 for m in ctx.history if m.role == "user"),
+        text=body,
+        lang=ctx.lang,
+    )
+    parts: list[str] = []
+    try:
+        async for out in handle_turn(ctx, turn):
+            if out.kind == "sentence":
+                parts.append(out.text)
+            elif out.kind == "event" and out.event is not None:
+                await hub.publish(out.event)
+            # holding lines are for voice; a chat just waits for the answer
+    except Exception:  # noqa: BLE001 - never lose the patient's message over an engine bug
+        log.exception("engine turn failed for %s", ctx.caller_identity_id)
+        parts = []
+    return "".join(parts).strip() or load_holding_line("engine_not_ready", ctx.lang)
+
+
 async def run_whatsapp_turn(
-    db: AsyncSession, phone: str, body: str, lang: str | None = None
+    db: AsyncSession,
+    phone: str,
+    body: str,
+    lang: str | None = None,
+    *,
+    reply_key: str | None = None,
+    fixed_reply: str | None = None,
 ) -> WhatsAppTurn:
     """Store the message, run one engine turn, store and broadcast the reply.
 
     ``lang``: the language to answer in. Default: this session's language, else the patient's
     preferred one, else the script the message is written in.
+    ``reply_key``: the message came from Meta, so the reply goes back through the outbox, once
+    per key. Without it the reply is only shown in the simulator.
+    ``fixed_reply``: answer with this holding line and do not ask the engine.
     """
     redis = get_redis()
     store = SqlEngineStore()
@@ -114,7 +147,7 @@ async def run_whatsapp_turn(
         redis=redis,
         idempotency=RedisIdempotencyStore(redis),
         session_id=key,
-        caller_phone=phone,
+        caller_phone=phone if is_phone(phone) else None,
     )
     if state:
         reply_lang = ctx.lang
@@ -123,44 +156,45 @@ async def run_whatsapp_turn(
         await refresh_journey(ctx)
     if state is None or (caller.known and not ctx.caller_known):
         apply_caller(ctx, caller)  # new session, or the number was linked in the meantime
-    turn = Turn(
-        journey_id=ctx.journey.journey_id,
-        channel=Channel.WHATSAPP,
-        index=sum(1 for m in ctx.history if m.role == "user"),
-        text=body,
-        lang=ctx.lang,
-    )
-    reply_parts: list[str] = []
-    try:
-        async for out in handle_turn(ctx, turn):
-            if out.kind == "sentence":
-                reply_parts.append(out.text)
-            elif out.kind == "event" and out.event is not None:
-                await hub.publish(out.event)
-            # holding lines are for voice; a chat just waits for the answer
-    except Exception:  # noqa: BLE001 - never lose the patient's message over an engine bug
-        log.exception("engine turn failed for %s", caller.channel_identity_id)
-        reply_parts = [load_holding_line("engine_not_ready", ctx.lang)]
-    finally:
+    if fixed_reply:
+        answer = load_holding_line(fixed_reply, ctx.lang)
+    else:
+        answer = await _engine_reply(ctx, body)
         await sessions.put(key, ConversationState.from_ctx(ctx))
 
     # The turn may have registered the sender: then the reply belongs to the new patient.
     patient_id = caller.patient_id
     if patient_id is None:
         patient_id = (await resolve_caller(store, HOSPITAL_ID, KIND, phone)).patient_id
+    journey_id = ctx.journey.journey_id if ctx.journey_persisted else None
+    outbox_id = f"obx_{secrets.token_hex(5)}" if reply_key else None
+    if outbox_id:
+        db.add(
+            Outbox(
+                id=outbox_id,
+                hospital_id=HOSPITAL_ID,
+                journey_id=journey_id,
+                patient_id=patient_id,
+                to_address=phone,
+                channel=KIND,
+                template=CHAT_REPLY,
+                body=answer,
+                idempotency_key=reply_key,
+            )
+        )
     reply = SimMessage(
         hospital_id=HOSPITAL_ID,
         patient_id=patient_id,
         identity_id=caller.channel_identity_id,
         channel=KIND,
         direction="out",
-        body="".join(reply_parts).strip() or load_holding_line("engine_not_ready", ctx.lang),
-        status="delivered",
+        body=answer,
+        status="queued" if outbox_id else "delivered",
+        outbox_id=outbox_id,
     )
     db.add(reply)
     await db.commit()
 
-    journey_id = ctx.journey.journey_id if ctx.journey_persisted else None
     for m in (inbound, reply):
         await hub.publish(
             Event(

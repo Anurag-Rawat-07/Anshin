@@ -32,6 +32,7 @@ from livekit import api as lk
 from livekit.protocol.rtc import SessionDescription
 
 from .deps import get_redis, settings
+from .whatsapp_cloud import open_window
 
 log = logging.getLogger("anshin.whatsapp_calls")
 STATE_TTL_S = 3600
@@ -107,11 +108,15 @@ def too_late(call: dict[str, Any]) -> bool:
         return False
 
 
-def caller_metadata(call: dict[str, Any], contacts: list[Any]) -> str:
-    """What the agent and the nurse page get to know: the number's hash and last 4 digits.
-    Meta may leave the number out; the call is then from an unknown caller."""
+def caller_number(call: dict[str, Any], contacts: list[Any]) -> str | None:
+    """Meta may leave the number out; the call is then from an unknown caller."""
     ids = [call.get("from"), *(c.get("wa_id") for c in contacts if isinstance(c, dict))]
-    number = next((str(n) for n in ids if n), None)
+    return next((str(n) for n in ids if n), None)
+
+
+def caller_metadata(call: dict[str, Any], contacts: list[Any]) -> str:
+    """What the agent and the nurse page get to know: the number's hash and last 4 digits."""
+    number = caller_number(call, contacts)
     meta = {"channel": "whatsapp", "lang": "kn"}
     if number:
         meta["caller_hash"] = hash_identity("phone", number, salt=settings.identity_hash_salt)
@@ -150,6 +155,8 @@ async def _connect(call_id: str, ref: str, call: dict[str, Any], contacts: list[
     if not await _mark(ref, "claim"):
         return "duplicate"
     await _mark(ref, "tried")
+    if number := caller_number(call, contacts):
+        await open_window(number)  # a call lets us write to them, also if it is not answered
     request = lk.AcceptWhatsAppCallRequest(
         whatsapp_phone_number_id=settings.whatsapp_phone_number_id,
         whatsapp_api_key=settings.whatsapp_token,
