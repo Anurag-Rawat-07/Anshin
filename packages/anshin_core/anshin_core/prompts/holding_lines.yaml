@@ -40,6 +40,19 @@ register_read_back_phone:
   en: "Let me check before I save it: {name}, born {dob}, phone number ending {last4}. Is that right?"
   kn: "ಉಳಿಸುವ ಮೊದಲು ಒಮ್ಮೆ ಖಚಿತಪಡಿಸಿ: {name}, ಜನ್ಮ ದಿನಾಂಕ {dob}, ಫೋನ್ ನಂಬರ್‌ನ ಕೊನೆಯ ಅಂಕಿಗಳು {last4}. ಇದು ಸರಿಯಾಗಿದೆಯೇ?"
   hi: "सेव करने से पहले एक बार पक्का कर लें: {name}, जन्म तारीख {dob}, फ़ोन नंबर के आख़िरी अंक {last4}। क्या यह सही है?"
+# Report status and price (C-06): code says these, so no wording can leak or promise anything.
+report_private:
+  en: "I can talk about reports only with the patient. Please ask them to call or write to us from their own number."
+  kn: "ರಿಪೋರ್ಟ್ ಬಗ್ಗೆ ನಾನು ರೋಗಿಯ ಜೊತೆ ಮಾತ್ರ ಮಾತನಾಡಬಹುದು. ದಯವಿಟ್ಟು ಅವರ ಸ್ವಂತ ನಂಬರ್‌ನಿಂದ ನಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಲು ಹೇಳಿ."
+  hi: "रिपोर्ट के बारे में मैं सिर्फ़ मरीज़ से ही बात कर सकती हूँ। कृपया उनसे कहिए कि वे अपने नंबर से हमसे संपर्क करें।"
+bill_estimate:
+  en: "The estimate for {service} is {amount} rupees. The final bill can be different."
+  kn: "{service} ಅಂದಾಜು {amount} ರೂಪಾಯಿ ಆಗುತ್ತದೆ. ಅಂತಿಮ ಬಿಲ್ ಬೇರೆಯಾಗಿರಬಹುದು."
+  hi: "{service} का अनुमानित खर्च {amount} रुपये है। फ़ाइनल बिल अलग हो सकता है।"
+price_callback:
+  en: "I don't have a price for that. The front desk will call you back within the hour."
+  kn: "ಅದರ ದರ ನನ್ನ ಬಳಿ ಇಲ್ಲ. ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ ಒಂದು ಗಂಟೆಯೊಳಗೆ ನಿಮಗೆ ಕರೆ ಬರುತ್ತದೆ."
+  hi: "उसका रेट मेरे पास नहीं है। फ्रंट डेस्क एक घंटे के अंदर आपको कॉल करेगा।"
 # After an escalation the LLM is silent (C-04): the caller hears only these lines until a
 # person takes over, _1 and _2 in turn (handoff/waiting.py). They never promise a time.
 # They give no emergency number and no advice (the team's decision, 28 December). DEMO TEXT: no

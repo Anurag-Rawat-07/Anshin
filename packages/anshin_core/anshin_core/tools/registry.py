@@ -14,6 +14,7 @@ from ..journey.machine import allowed_tools
 from ..llm.base import ToolSpec
 from ..models import ToolProposal, ToolResult
 from . import (
+    bill_estimate,
     book_slot,
     check_slots,
     create_callback,
@@ -22,6 +23,7 @@ from . import (
     lookup_patient,
     queue_status,
     register_patient,
+    report_status,
     reschedule,
     send_confirmation,
     verify_caller,
@@ -63,6 +65,8 @@ TOOLS: dict[str, ToolDef] = {
         reschedule,
         send_confirmation,
         queue_status,
+        report_status,
+        bill_estimate,
         create_callback,
         escalate,
         hospital_info,

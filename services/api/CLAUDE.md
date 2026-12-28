@@ -3,9 +3,9 @@
 The FastAPI gateway: dashboard APIs, channel endpoints, the `/ws/dashboard` hub, `/status`, and mock hospital systems under `/mock/*`.
 
 - **Mocks keep real standard shapes:**
-  - FHIR R4 resources and searchset Bundles in `mocks/fhir.py` (`Patient`, `Practitioner`, `Schedule`, `Slot`, `Appointment`, conditional create with `If-None-Exist`, 409 on a taken slot);
+  - FHIR R4 resources and searchset Bundles in `mocks/fhir.py` (`Patient`, `Practitioner`, `Schedule`, `Slot`, `Appointment`, `DiagnosticReport` with a status and never a result, conditional create with `If-None-Exist`, 409 on a taken slot);
   - ABDM sandbox v3 shapes in `mocks/abha.py`.
-  Swapping in a real system must stay a base-URL change (`FHIR_BASE_URL`, `ABHA_BASE_URL`).
+  Swapping in a real system must stay a base-URL change (`FHIR_BASE_URL`, `ABHA_BASE_URL`, `BILLING_BASE_URL`).
 - Mocks honour the chaos flags (e.g. `booking` → FHIR `POST /Appointment` returns 503).
 - **Alembic only for schema changes.** Never `create_all`, never hand-edit a live DB. Generate with the command in the root `CLAUDE.md`, review the file, commit it.
 - **The seed is idempotent** (`app/db/seed.py`, insert-if-absent, dates relative to today in IST). It runs on every start, so it must never fail the boot or duplicate rows.

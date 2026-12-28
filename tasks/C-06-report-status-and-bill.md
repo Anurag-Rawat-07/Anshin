@@ -1,7 +1,7 @@
 # C-06: Report status and bill estimate
 
 **Owner:** Role C (name: Jiten), with Role B's mock  **Size:** M  **Needs:** C-04  **Stage:** 1
-**Status:** To do
+**Status:** In review (every check passed on a computer, 2026-12-28; not on the server, not in a spoken call)
 
 ## Goal
 A caller can ask "is my report ready?" and "how much will it cost?". Anshin says "ready" or "not
@@ -34,10 +34,10 @@ None new.
 6. "What does my report say?" gets a person, never an answer.
 
 ## Done when
-- [ ] A verified patient hears "ready" or "not ready" for their own report.
-- [ ] Ravi is refused for Lakshmi's report, and the reply does not say whether one exists.
-- [ ] An estimate matches the billing mock, and an unknown service opens a callback.
-- [ ] `make test`, `make lint`, `make mock-smoke` and `make migrate-check` pass.
+- [x] A verified patient hears "ready" or "not ready" for their own report.
+- [x] Ravi is refused for Lakshmi's report, and the reply does not say whether one exists.
+- [x] An estimate matches the billing mock, and an unknown service opens a callback.
+- [x] `make test`, `make lint`, `make mock-smoke` and `make migrate-check` pass.
 
 ## Test
 ```bash
@@ -48,6 +48,22 @@ make chat ARGS="--phone 9845045567 --lang en"
 ## Notes
 - `identity/resolver.py` says that report requests need an OTP. This task gives only a status, so
   date of birth is enough. Add a row to `docs/DECISIONS.md` if we keep it that way.
+  Kept: row 47.
+
+## Result (2026-12-28)
+- Tests: 281 engine, 225 agent, 57 api. `make mock-smoke` 77 of 77 on a second api with its own
+  database, `make migrate-check` clean at `0006`, and the ten test conversations 10 of 10.
+- Chats with the real LLM on a copy, in English, Kannada and Hindi: own report ready and not ready,
+  Ravi refused for Lakshmi with the same line, "is it normal?" got a callback, ECG 350 and a
+  doctor's visit 500 as estimates, a knee MRI opened a callback.
+- "What does my report say?" opens a callback (`create_callback`), not a handoff: a handoff would
+  stop the caller's bookings and ring a nurse for a question that is not urgent. That choice is the
+  LLM's, from its instructions. Code only guarantees that a result is not said.
+- Somebody who calls from an unknown number and passes the one-time code can book, but is refused
+  for reports (row 47).
+- Open: a native speaker should read the new Kannada and Hindi lines (`report_private`,
+  `bill_estimate`, `price_callback`). The scripted demo without an LLM key does not know the two
+  new questions. Role B's review of the mock, the seed and migration `0006`.
 
 ## Hand-off
 C-09 adds report and bill questions to the scenarios.

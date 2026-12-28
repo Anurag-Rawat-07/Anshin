@@ -281,6 +281,7 @@ async def handler(
     ctx.patient_id = patient_id
     ctx.caller_patient_id = patient_id if details.relation == SELF else None
     ctx.can_book_for = frozenset({patient_id})
+    ctx.reports_consent_for = frozenset()
     ctx.relations = {patient_id: details.relation}
     return {
         "registered": True,

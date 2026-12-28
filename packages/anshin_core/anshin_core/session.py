@@ -34,6 +34,7 @@ class ConversationState(BaseModel):
     caller_verified: bool = False
     caller_patient_id: str | None = None
     can_book_for: list[str] = Field(default_factory=list)
+    reports_consent_for: list[str] = Field(default_factory=list)
     relations: dict[str, str] = Field(default_factory=dict)
     patient_id: str | None = None
     pending_otp: dict[str, str] | None = None
@@ -59,6 +60,7 @@ class ConversationState(BaseModel):
             caller_verified=ctx.caller_verified,
             caller_patient_id=ctx.caller_patient_id,
             can_book_for=sorted(ctx.can_book_for),
+            reports_consent_for=sorted(ctx.reports_consent_for),
             relations=dict(ctx.relations),
             patient_id=ctx.patient_id,
             pending_otp=ctx.pending_otp,
@@ -87,6 +89,7 @@ class ConversationState(BaseModel):
         ctx.caller_verified = self.caller_verified
         ctx.caller_patient_id = self.caller_patient_id
         ctx.can_book_for = frozenset(self.can_book_for)
+        ctx.reports_consent_for = frozenset(self.reports_consent_for)
         ctx.relations = dict(self.relations)
         ctx.patient_id = self.patient_id
         ctx.pending_otp = self.pending_otp

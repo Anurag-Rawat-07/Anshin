@@ -57,6 +57,16 @@ def check_can_book_for(ctx: CallContext, patient_id: str) -> GuardResult:
     )
 
 
+def check_reports_for(ctx: CallContext, patient_id: str) -> GuardResult:
+    """Being allowed to book for somebody is not consent to hear about their reports."""
+    if patient_id == ctx.caller_patient_id or patient_id in ctx.reports_consent_for:
+        return GuardResult(ok=True)
+    return GuardResult.deny(
+        "This caller may not ask about that patient's reports. The caller was told that reports "
+        "are only for the patient. Never say or hint whether there is a report."
+    )
+
+
 async def check_idempotent(ctx: CallContext, tool: str, args: dict[str, Any]) -> GuardResult:
     key = idempotency_key(ctx.journey.journey_id, tool, args)
     previous = await ctx.idempotency.get(key)

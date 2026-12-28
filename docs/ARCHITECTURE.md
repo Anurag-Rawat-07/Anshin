@@ -159,7 +159,7 @@ Every row has `hospital_id`. Redis holds live call state, OTPs, chaos flags and 
 
 | Mock | Shape | Swap by |
 |---|---|---|
-| `/mock/fhir` | FHIR R4 `Patient`, `Practitioner`, `Schedule`, `Slot`, `Appointment`, searchset Bundles, conditional create (`If-None-Exist`) | `FHIR_BASE_URL` |
+| `/mock/fhir` | FHIR R4 `Patient`, `Practitioner`, `Schedule`, `Slot`, `Appointment`, `DiagnosticReport` (status only, never a result), searchset Bundles, conditional create (`If-None-Exist`) | `FHIR_BASE_URL` |
 | `/mock/abha` | ABDM sandbox v3 profile login (OTP → token → profile) | `ABHA_BASE_URL` |
 | `/mock/queue`, `/mock/billing`, `/mock/insurance`, `/mock/paging`, `/mock/sms` | documented in `/docs` | base URLs in `config.py` |
 

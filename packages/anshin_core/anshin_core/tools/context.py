@@ -40,6 +40,8 @@ class CallContext:
     caller_patient_id: str | None = None
     #: patient ids the caller may book for (family_link.can_book = true)
     can_book_for: frozenset[str] = frozenset()
+    #: patient ids whose report status the caller may hear (family_link.reports_consent)
+    reports_consent_for: frozenset[str] = frozenset()
     #: patient id -> how that patient relates to the caller ("mother", "self", ...)
     relations: dict[str, str] = field(default_factory=dict)
     #: the patient this conversation is about (set by verify_caller or register_patient)

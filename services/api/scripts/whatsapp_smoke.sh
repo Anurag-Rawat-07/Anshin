@@ -19,7 +19,7 @@ docker compose run --rm --no-deps -T \
   -e "REDIS_URL=redis://redis:6379/2" \
   -e "FHIR_BASE_URL=$SELF/mock/fhir" -e "ABHA_BASE_URL=$SELF/mock/abha" \
   -e "QUEUE_BASE_URL=$SELF/mock/queue" -e "SMS_BASE_URL=$SELF/mock/sms" \
-  -e "PAGING_BASE_URL=$SELF/mock/paging" -e "JOURNEY_SCHEDULER_ENABLED=false" \
+  -e "BILLING_BASE_URL=$SELF/mock/billing" -e "PAGING_BASE_URL=$SELF/mock/paging" -e "JOURNEY_SCHEDULER_ENABLED=false" \
   -e "GEMINI_API_KEY=" -e "OPENAI_COMPATIBLE_API_KEY=" -e "DEMO_SCRIPT=true" \
   -e "WHATSAPP_GRAPH_URL=http://localhost:9000" -e "WHATSAPP_TOKEN=fake-token" \
   -e "WHATSAPP_PHONE_NUMBER_ID=1" -e "WHATSAPP_APP_SECRET=fake-secret" \

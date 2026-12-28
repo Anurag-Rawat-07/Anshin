@@ -486,6 +486,7 @@ async def _converse(
         queue: asyncio.Queue = asyncio.Queue()
         producer = asyncio.create_task(_stream_with_fallback(ctx, llm, messages, s, queue))
         text, buffer = "", ""
+        quoted = quoted_prices(ctx)
         calls: list[LLMChunk] | None = []
         while True:
             item = await queue.get()
@@ -506,7 +507,7 @@ async def _converse(
             text += item
             sentences, buffer = split_sentences(buffer)
             for sentence in sentences:
-                filtered = filter_sentence(sentence.strip(), lang=ctx.lang)
+                filtered = filter_sentence(sentence.strip(), lang=ctx.lang, quoted=quoted)
                 if not filtered.allowed:
                     producer.cancel()
                     yield OrchestratorOutput(kind="sentence", text=filtered.text)
@@ -517,10 +518,12 @@ async def _converse(
                     if ctx.turn_holding_said:  # already said this turn: don't repeat it
                         continue
                     ctx.turn_holding_said = True
+                if filtered.text != sentence.strip():  # the filter added "this is an estimate"
+                    sentence = filtered.text + " "
                 yield OrchestratorOutput(kind="sentence", text=sentence)
         await producer
         if buffer.strip():
-            filtered = filter_sentence(buffer.strip(), lang=ctx.lang)
+            filtered = filter_sentence(buffer.strip(), lang=ctx.lang, quoted=quoted)
             # trailing space: the next round's text must not run into this sentence
             yield OrchestratorOutput(kind="sentence", text=filtered.text + " ")
             if not filtered.allowed:
@@ -573,6 +576,17 @@ def _escalated_reply(ctx: CallContext, handoff_line: str | None = None) -> Orche
     else:
         text = next_waiting_line(ctx)
     return OrchestratorOutput(kind="sentence", text=text, voice_style="calm")
+
+
+def quoted_prices(ctx: CallContext) -> frozenset[int]:
+    """Amounts that billing gave in this conversation: the only ones the LLM may repeat."""
+    amounts = set()
+    for m in ctx.history:
+        if m.role == "tool" and m.name == "bill_estimate":
+            amount = json.loads(m.content or "{}").get("amount_inr")
+            if amount is not None:
+                amounts.add(int(amount))
+    return frozenset(amounts)
 
 
 def _is_one_moment(ctx: CallContext, sentence: str) -> bool:

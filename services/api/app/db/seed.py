@@ -27,6 +27,7 @@ from .models import (
     Journey,
     JourneyEvent,
     MockAppointment,
+    MockDiagnosticReport,
     MockPractitioner,
     MockSlot,
     Outbox,
@@ -176,6 +177,21 @@ async def seed() -> None:
         )
         await _use_real_phones(s)
         await _upsert(s, FamilyLink, _load("family_links.json"))
+        await _upsert(
+            s,
+            MockDiagnosticReport,
+            [
+                {
+                    "id": r["id"],
+                    "hospital_id": settings.hospital_id,
+                    "patient_id": r["patient_id"],
+                    "test_name": r["test_name"],
+                    "status": r["status"],
+                    "taken_at": now - timedelta(days=r["taken_days_ago"]),
+                }
+                for r in _load("reports.json")
+            ],
+        )
 
         # Slots: next N days, relative to today.
         cfg = _load("slots.json")

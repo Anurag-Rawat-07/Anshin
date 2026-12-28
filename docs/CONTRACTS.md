@@ -82,6 +82,8 @@ Patient app (demo): the patient picked on screen counts as signed in (verified).
 
 Mocks are documented in `/docs` under `/mock/*`.
 
+Two engine tools read them for a question at any point of a call or chat (C-06). `report_status` → `{reports: [{test, status: "ready"\|"not ready"}], instruction}`: never what a report says, and a refused caller is not told whether one exists. `bill_estimate` → `{service, amount_inr, estimate: true}`. Both show up as `tool.proposed` and `tool.result` events; no event shape changed.
+
 ## WebSocket: `/ws/dashboard`
 
 Server → client only. Every message uses this envelope:

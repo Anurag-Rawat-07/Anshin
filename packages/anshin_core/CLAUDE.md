@@ -22,6 +22,7 @@ The shared engine, installed into the api, agent and safety images. Every channe
   - safety classifier down → keyword rules alone, with a lower bar.
   The decisions live in `resilience/fallbacks.py` as pure functions. Keep them pure and tested.
 - **Spoken or sent facts need a RAG source** (approved docs in pgvector). With no source, say "I don't know, a person will call you" and open a ticket. `safety/output_filter.py` blocks diagnoses and doses.
+- **Reports and prices (C-06):** `report_status` gives only "ready" or "not ready", to the patient or with `family_link.reports_consent`; code says the refusal, and nobody learns whether a report exists. `bill_estimate` lets code say the price. The output filter blocks what a report says and any price that billing did not give in this conversation.
 - **Outgoing messages go through the outbox** (`events/outbox.py`), keyed by an idempotency key. Never call WhatsApp or SMS directly from a tool.
 - Chaos flags (`resilience/chaos.py`, Redis `anshin:chaos:<flag>`) must be honoured where the matching failure is simulated.
 - Speech goes only through the `STTProvider` / `TTSProvider` interfaces in `speech/` (Role A). The implementations are `speech/sarvam_stt.py` and `speech/sarvam_tts.py` (Sarvam REST, `SARVAM_API_KEY`). Keep the interfaces.

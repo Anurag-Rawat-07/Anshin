@@ -86,6 +86,22 @@ async def free_slots(
     ]
 
 
+async def diagnostic_reports(ctx: CallContext, patient_id: str) -> list[dict[str, str]]:
+    """Test name and status, newest first. A real server may also send a result or a
+    conclusion; nothing but these two fields is read, so it can never reach the LLM."""
+    r = await _get(ctx, "DiagnosticReport", patient=patient_id)
+    if r.status_code != 200:
+        raise ToolError(
+            f"The report system returned HTTP {r.status_code}. Say you cannot check it now and "
+            "offer a callback."
+        )
+    rows = sorted(_entries(r.json()), key=lambda d: d.get("effectiveDateTime") or "", reverse=True)
+    return [
+        {"test": (d.get("code") or {}).get("text") or "Test", "status": d.get("status") or ""}
+        for d in rows
+    ]
+
+
 async def slot_status(ctx: CallContext, slot_id: str) -> str | None:
     """``free`` / ``busy``, or ``None`` if there is no such slot."""
     r = await _get(ctx, f"Slot/{slot_id}")

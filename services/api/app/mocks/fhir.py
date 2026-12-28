@@ -1,4 +1,4 @@
-"""FHIR R4-shaped mock: Patient, Practitioner, Schedule, Slot, Appointment.
+"""FHIR R4-shaped mock: Patient, Practitioner, Schedule, Slot, Appointment, DiagnosticReport.
 
 Responses use FHIR resource shapes and searchset Bundles so swapping in a real FHIR
 server is a ``FHIR_BASE_URL`` change. Honours the ``booking`` chaos flag (503 on
@@ -8,6 +8,7 @@ Supported search params (subset of the spec):
   GET /Slot?practitioner=<id>|schedule=Schedule/<id>&status=free&start=ge2026-01-01&start=le...
   GET /Appointment?patient=<id>&actor=<id>&status=booked
   GET /Patient?identifier=<abha>&name=<text>&telecom=<phone>
+  GET /DiagnosticReport?patient=<id>&status=final (status and test name only, never a result)
   POST /Patient (conditional create with ``If-None-Exist``, like POST /Appointment)
 Errors are FHIR ``OperationOutcome`` resources (404 not-found, 400 invalid, 409 conflict,
 503 transient).
@@ -25,7 +26,13 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..db.models import MockAppointment, MockPractitioner, MockSlot, Patient
+from ..db.models import (
+    MockAppointment,
+    MockDiagnosticReport,
+    MockPractitioner,
+    MockSlot,
+    Patient,
+)
 from ..db.session import get_session
 from ..deps import HOSPITAL_ID, IST, get_redis
 
@@ -113,6 +120,18 @@ def fhir_appointment(a: MockAppointment) -> dict:
     }
 
 
+def fhir_report(r: MockDiagnosticReport) -> dict:
+    """No ``result``, ``conclusion`` or ``presentedForm``: this mock only knows the status."""
+    return {
+        "resourceType": "DiagnosticReport",
+        "id": r.id,
+        "status": r.status,
+        "code": {"text": r.test_name},
+        "subject": {"reference": f"Patient/{r.patient_id}"},
+        "effectiveDateTime": r.taken_at.isoformat(),
+    }
+
+
 def _r(body: dict, status: int = 200) -> JSONResponse:
     return JSONResponse(body, status_code=status, media_type=FHIR_JSON)
 
@@ -138,7 +157,7 @@ def _digits(phone: str | None) -> str:
 
 @router.get("/metadata")
 async def capability() -> JSONResponse:
-    """CapabilityStatement: FHIR 4.0.1, the five resources this mock serves."""
+    """CapabilityStatement: FHIR 4.0.1, the resources this mock serves."""
     return _r(
         {
             "resourceType": "CapabilityStatement",
@@ -151,7 +170,14 @@ async def capability() -> JSONResponse:
                     "mode": "server",
                     "resource": [
                         {"type": t}
-                        for t in ("Patient", "Practitioner", "Schedule", "Slot", "Appointment")
+                        for t in (
+                            "Patient",
+                            "Practitioner",
+                            "Schedule",
+                            "Slot",
+                            "Appointment",
+                            "DiagnosticReport",
+                        )
                     ],
                 }
             ],
@@ -447,3 +473,23 @@ async def update_appointment(
             slot.status = "free"
     await db.commit()
     return _r(fhir_appointment(a))
+
+
+@router.get("/DiagnosticReport")
+async def search_reports(
+    patient: str | None = None,
+    status: str | None = None,
+    db: AsyncSession = Depends(get_session),
+) -> JSONResponse:
+    """Test reports by ``patient`` and ``status`` (registered = not ready | final = ready),
+    newest first. Only the test name and the status: never a result or a conclusion."""
+    if not patient:
+        return outcome(400, "required", "DiagnosticReport search needs a patient")
+    q = select(MockDiagnosticReport).where(
+        MockDiagnosticReport.hospital_id == HOSPITAL_ID,
+        MockDiagnosticReport.patient_id == patient.split("/")[-1],
+    )
+    if status:
+        q = q.where(MockDiagnosticReport.status == status)
+    rows = (await db.scalars(q.order_by(MockDiagnosticReport.taken_at.desc()))).all()
+    return _r(bundle([fhir_report(r) for r in rows]))

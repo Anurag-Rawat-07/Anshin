@@ -58,6 +58,11 @@ async def _caller_facts(ctx: CallContext) -> list[str]:
             f"Verified in this call. The patient is {who}; {caller}. Call them by first "
             f"name. Their patient_id `{ctx.patient_id}` is for tool calls only: never say it."
         )
+        if ctx.caller_patient_id and ctx.caller_patient_id != ctx.patient_id:
+            lines.append(
+                f"The caller's own patient_id is `{ctx.caller_patient_id}`: use it only when they "
+                "ask about their own test report. Never say it."
+            )
         lines.append(await _appointments_fact(ctx, ctx.patient_id))
         if earlier := await _earlier_on_journey(ctx):
             lines.append(earlier)

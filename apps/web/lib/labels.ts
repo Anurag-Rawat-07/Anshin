@@ -76,6 +76,8 @@ export const TOOL_LABEL: Record<string, string> = {
   reschedule: "Moved the appointment",
   send_confirmation: "Sent a WhatsApp update",
   queue_status: "Checked the token queue",
+  report_status: "Checked if a report is ready",
+  bill_estimate: "Gave a price estimate",
   create_callback: "Asked the front desk to call back",
   escalate: "Handed over to a person",
   hospital_info: "Checked the hospital's documents",

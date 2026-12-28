@@ -334,3 +334,16 @@ class MockAppointment(Base):
     queue_token: Mapped[int | None] = mapped_column(Integer)
     idempotency_key: Mapped[str | None] = mapped_column(String(80), unique=True)
     created_at: Mapped[datetime] = _now()
+
+
+class MockDiagnosticReport(Base):
+    """Only whether a report is ready. There is no column for a result on purpose, so no code
+    path can leak one."""
+
+    __tablename__ = "mock_diagnostic_report"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    hospital_id: Mapped[str] = _hid()
+    patient_id: Mapped[str] = mapped_column(ForeignKey("patient.id"), index=True)
+    test_name: Mapped[str] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(16))  # FHIR: registered | final
+    taken_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

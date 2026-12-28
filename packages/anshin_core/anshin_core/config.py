@@ -64,6 +64,7 @@ class Settings(BaseSettings):
     fhir_base_url: str = "http://api:8000/mock/fhir"
     abha_base_url: str = "http://api:8000/mock/abha"
     queue_base_url: str = "http://api:8000/mock/queue"
+    billing_base_url: str = "http://api:8000/mock/billing"
     sms_base_url: str = "http://api:8000/mock/sms"
     paging_base_url: str = "http://api:8000/mock/paging"
     safety_url: str = "http://safety:8100"

@@ -28,7 +28,7 @@ DOCTORS = {
 
 
 class FakeHospital:
-    """FHIR R4 subset + queue + SMS + paging, same behaviour as services/api mocks."""
+    """FHIR R4 subset + queue + billing + SMS + paging, same behaviour as services/api mocks."""
 
     def __init__(self) -> None:
         self.slots: dict[str, dict[str, Any]] = {}
@@ -40,6 +40,10 @@ class FakeHospital:
         self.store: InMemoryStore | None = None  # where POST /Patient puts new patients
         self.registered: dict[str, dict[str, Any]] = {}  # idempotency key -> FHIR Patient
         self.patient_posts = 0
+        self.reports: dict[str, list[dict[str, Any]]] = {}  # patient id -> DiagnosticReport
+        self.report_requests: list[str] = []
+        self.fees = {"OPD_CONSULT": 500, "ECG": 350}
+        self.billing_down = False
         tomorrow = now_ist().date() + timedelta(days=1)
         for prac in DOCTORS:
             for d in (tomorrow, tomorrow + timedelta(days=1)):
@@ -183,6 +187,25 @@ class FakeHospital:
                 a["status"] = "cancelled"
                 self.slots[a["slot"]]["status"] = "free"
             return httpx.Response(200, json=self._appt(a))
+        if path.endswith("/DiagnosticReport"):
+            pid = q["patient"][0].split("/")[-1]
+            self.report_requests.append(pid)
+            return httpx.Response(200, json=self._bundle(self.reports.get(pid, [])))
+        if path.endswith("/estimate"):
+            if self.billing_down:
+                return httpx.Response(503, json={"detail": "down"})
+            service = q["service"][0]
+            fee = self.fees.get(service)
+            return httpx.Response(
+                200,
+                json={
+                    "service": service,
+                    "amount_inr": fee,
+                    "currency": "INR",
+                    "known": fee is not None,
+                    "services": list(self.fees),
+                },
+            )
         if "/tokens/" in path:
             aid = path.rsplit("/", 1)[1]
             if aid not in self.appointments:

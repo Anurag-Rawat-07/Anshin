@@ -4,9 +4,11 @@
 # it found it: the test booking is cancelled (slot freed), the test patient is removed and
 # the booking toggle is reset.
 #   API=http://localhost:8000 bash services/api/scripts/mock_smoke.sh
+# For a second api with its own database, set DB too, so that the test patient is removed there.
 set -uo pipefail
 
 API="${API:-http://localhost:8000}"
+DB="${DB:-anshin}"
 TMP="$(mktemp -d)"
 command -v cygpath >/dev/null && TMP="$(cygpath -m "$TMP")" # Git Bash: a path python can open
 PY="$(command -v python3 || command -v python)"
@@ -15,7 +17,7 @@ FAIL=0
 NEW_PATIENT=""
 # There is no delete in the mock, so the test patient is removed in the database.
 drop_patient() {
-  [ -z "$NEW_PATIENT" ] || docker compose exec -T postgres psql -U anshin -d anshin -qc \
+  [ -z "$NEW_PATIENT" ] || docker compose exec -T postgres psql -U anshin -d "$DB" -qc \
     "DELETE FROM patient WHERE id = '$NEW_PATIENT'" || echo "  could not remove $NEW_PATIENT"
 }
 trap 'drop_patient; curl -s -o /dev/null -X PUT "$API/api/chaos/booking" -H "content-type: application/json" -d "{\"enabled\": false}"; rm -rf "$TMP"' EXIT
@@ -99,6 +101,15 @@ check "Appointment read" 200 GET "/mock/fhir/Appointment/$APPT"
 check "Appointment search by patient + status" 200 GET "/mock/fhir/Appointment?patient=pat_ravi&status=booked"
 expect "  finds the booking" "any(e['resource']['id'] == '$APPT' for e in d['entry'])"
 
+check "DiagnosticReport search by patient" 200 GET "/mock/fhir/DiagnosticReport?patient=pat_lakshmi"
+expect "  one report is ready, one is not" 'sorted(e["resource"]["status"] for e in d["entry"]) == ["final", "registered"]'
+expect "  has the test name, never a result or conclusion" 'all(e["resource"]["code"]["text"] and not {"result", "conclusion", "conclusionCode", "presentedForm"} & set(e["resource"]) for e in d["entry"])'
+check "DiagnosticReport search by status" 200 GET "/mock/fhir/DiagnosticReport?patient=Patient/pat_lakshmi&status=final"
+expect "  only the ready one" 'd["total"] == 1 and d["entry"][0]["resource"]["status"] == "final"'
+check "DiagnosticReport, patient without reports" 200 GET "/mock/fhir/DiagnosticReport?patient=pat_asha"
+expect "  empty Bundle" 'd["total"] == 0'
+check "DiagnosticReport without a patient -> 400" 400 GET /mock/fhir/DiagnosticReport
+
 echo "Queue / token ($API/mock/queue)"
 check "Token for the appointment" 200 GET "/mock/queue/tokens/$APPT"
 expect "  token, now_serving, ahead, leave_by" '{"token", "now_serving", "ahead", "leave_by"} <= set(d)'
@@ -131,6 +142,8 @@ check "List links" 200 GET /mock/abha/v3/link/carecontext "" "X-token: Bearer $T
 echo "Billing, insurance, SMS, paging"
 check "Billing estimate" 200 GET "/mock/billing/estimate?service=ECG"
 expect "  ECG costs 350 INR" 'd["amount_inr"] == 350'
+check "Billing estimate, unknown service" 200 GET "/mock/billing/estimate?service=MRI"
+expect "  no price is made up" 'd["known"] is False and d["amount_inr"] is None'
 check "Insurance eligibility" 200 POST /mock/insurance/eligibility '{"policy_number": "POL123"}'
 check "SMS send" 200 POST /mock/sms/send '{"to": "+919886012233", "body": "mock smoke test"}'
 check "SMS list" 200 GET /mock/sms/messages
