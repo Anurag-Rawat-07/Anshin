@@ -181,9 +181,15 @@ class HttpEngineStore:
         name: str | None = None,
         dob: date | None = None,
         abha_number: str | None = None,
+        phone: str | None = None,
     ):
         return await self._call(
-            "find_patients", hospital_id=hospital_id, name=name, dob=dob, abha_number=abha_number
+            "find_patients",
+            hospital_id=hospital_id,
+            name=name,
+            dob=dob,
+            abha_number=abha_number,
+            phone=phone,
         )
 
     async def family_links(self, caller_patient_id: str):

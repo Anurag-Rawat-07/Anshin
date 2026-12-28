@@ -6,8 +6,10 @@ caller: unknown          # a number that is not on record
 setup: {chaos: {}}
 turns:
   - "Hello, I'm a new patient. My name is Arjun Menon, born 12 August 1990. I'd like an orthopaedics appointment for a knee check-up."
+  - "Yes, that's right"          # the read-back: nothing is saved before this
   - "The earliest morning slot is fine"
   - "Yes, book the first one"
 expect:
   tools: [register_patient, check_slots, book_slot]
+  registered: {name: Arjun Menon, dob: "1990-08-12"}
   end_state: [CONFIRM_WHATSAPP, REMIND_RESCHEDULE]

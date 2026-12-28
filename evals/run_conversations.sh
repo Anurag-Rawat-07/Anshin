@@ -3,6 +3,7 @@
 # A temporary api container with its own database (anshin_eval, migrated + seeded) and
 # Redis db 1, its mocks pointing at itself and WhatsApp in simulator mode, so the demo
 # database is never touched and no message goes to a real phone. Needs the stack up.
+# The follow-up clock is off: it runs every minute and can move a journey during a case.
 #   bash evals/run_conversations.sh                       # all cases, writes evals/results/
 #   CASES="06 07" bash evals/run_conversations.sh         # some cases, prints only
 #   COMPOSE_FILE=docker-compose.prod.yml EVAL_SERVER=AWS bash evals/run_conversations.sh
@@ -28,6 +29,7 @@ docker compose run --rm --no-deps -T \
   -e "QUEUE_BASE_URL=$SELF/mock/queue" -e "SMS_BASE_URL=$SELF/mock/sms" \
   -e "PAGING_BASE_URL=$SELF/mock/paging" \
   -e "WHATSAPP_TOKEN=" -e "WHATSAPP_PHONE_NUMBER_ID=" \
+  -e "JOURNEY_SCHEDULER_ENABLED=false" \
   -e "API_URL=$SELF" -e "API_LOG=/tmp/api.log" -e "EVALS_DIR=/evals" -e "CASES=${CASES:-}" -e "TURN_GAP_S=${TURN_GAP_S:-2}" \
   -e "EVAL_SERVER=${EVAL_SERVER:-laptop}" -e "GIT_SHA=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)" \
   -e "HOST_UID=$(id -u)" -e "HOST_GID=$(id -g)" \

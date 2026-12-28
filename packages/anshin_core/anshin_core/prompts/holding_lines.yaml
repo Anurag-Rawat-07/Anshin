@@ -31,6 +31,15 @@ front_desk:
   en: "I'm connecting you to the front desk now. A person will speak with you."
   kn: "ಈಗಲೇ ನಿಮ್ಮನ್ನು ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ಗೆ ಸಂಪರ್ಕಿಸುತ್ತಿದ್ದೇನೆ. ಒಬ್ಬರು ನಿಮ್ಮ ಜೊತೆ ಮಾತನಾಡುತ್ತಾರೆ."
   hi: "मैं आपको अभी फ्रंट डेस्क से जोड़ रही हूँ। कोई व्यक्ति आपसे बात करेगा।"
+# A new patient's details, read back by code before anything is saved (C-05).
+register_read_back:
+  en: "Let me check before I save it: {name}, born {dob}. Is that right?"
+  kn: "ಉಳಿಸುವ ಮೊದಲು ಒಮ್ಮೆ ಖಚಿತಪಡಿಸಿ: {name}, ಜನ್ಮ ದಿನಾಂಕ {dob}. ಇದು ಸರಿಯಾಗಿದೆಯೇ?"
+  hi: "सेव करने से पहले एक बार पक्का कर लें: {name}, जन्म तारीख {dob}। क्या यह सही है?"
+register_read_back_phone:
+  en: "Let me check before I save it: {name}, born {dob}, phone number ending {last4}. Is that right?"
+  kn: "ಉಳಿಸುವ ಮೊದಲು ಒಮ್ಮೆ ಖಚಿತಪಡಿಸಿ: {name}, ಜನ್ಮ ದಿನಾಂಕ {dob}, ಫೋನ್ ನಂಬರ್‌ನ ಕೊನೆಯ ಅಂಕಿಗಳು {last4}. ಇದು ಸರಿಯಾಗಿದೆಯೇ?"
+  hi: "सेव करने से पहले एक बार पक्का कर लें: {name}, जन्म तारीख {dob}, फ़ोन नंबर के आख़िरी अंक {last4}। क्या यह सही है?"
 # After an escalation the LLM is silent (C-04): the caller hears only these lines until a
 # person takes over, _1 and _2 in turn (handoff/waiting.py). They never promise a time.
 # DEMO TEXT: checked against public guidance (sources in tasks/C-04), which says to call the

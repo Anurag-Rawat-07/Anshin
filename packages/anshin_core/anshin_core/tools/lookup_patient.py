@@ -73,7 +73,10 @@ async def handler(
     if not matches:
         return {
             "patients": [],
-            "note": "No match. Ask the caller to spell the name or check the date.",
+            "note": (
+                "No match. If the patient is new here, call register_patient with these details "
+                "now. Otherwise ask the caller to spell the name or check the date."
+            ),
         }
     return {
         "patients": [_brief(p, ctx.relations.get(p.id)) for p in matches[:MAX_MATCHES]],

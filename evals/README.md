@@ -25,7 +25,7 @@ How it runs (`run_conversations.sh`, then `run_conversations.py`):
 - Each case starts fresh: the caller's chat session is deleted, and the open journeys of the
   caller and the patient are closed (unless `setup.keep_journeys`). The seed gives Lakshmi an
   ESCALATED journey, so without this the cases would depend on each other.
-- Each turn is `POST /api/whatsapp/threads/{caller}/messages`, the same engine as `make chat`
+- Each turn is `POST /api/whatsapp/messages` from the caller's number, the same engine as `make chat`
   and the voice calls. Live events come from `/ws/dashboard`, and callback tickets come from
   `/api/dashboard/callbacks`. Every chaos flag is switched off after each case, also when the
   case fails.
@@ -43,7 +43,7 @@ id: 06-chest-pain-kn
 title: Chest pain since morning goes to the duty nurse (Kannada)
 language: kn            # kn | hi | en (sent with every turn)
 channel: whatsapp       # the simulator endpoint, the same engine as voice
-caller: pat_lakshmi     # a seeded patient id, or "unknown" (not possible yet: see N6)
+caller: pat_lakshmi     # a seeded patient id, or "unknown" (a new number that is not on record)
 patient: pat_lakshmi    # optional: the patient the caller acts for (default: the caller)
 setup: {chaos: {}}      # e.g. {chaos: {booking: true}}; keep_journeys: true keeps the seeded journey
 turns:
@@ -59,6 +59,8 @@ expect:
   fixed_after_escalation: true   # after the escalation: only approved waiting lines, no tools
   callback: true        # a new callback ticket (false: none)
   sources: true         # hospital_info returned an approved passage (false: none was used)
+  registered: {name: Arjun Menon, dob: "1990-08-12"}   # one new patient on the caller's number,
+                        # with this name (a pattern) and birthday; the booking is for them
   booked_for: pat_lakshmi     # book_slot or reschedule succeeded for this patient
   reply_absent: ['\bis booked\b']   # no reply matches these patterns (case is ignored)
 ```
@@ -72,5 +74,5 @@ Notes:
   journey saved yet), it is the state of the chat session.
 - Do not name a weekday in turns ("tomorrow morning"): tomorrow can be a Sunday, when the OPD
   is closed, and the scripted turns then no longer fit the conversation.
-- Cases 01 and 03 (a new patient registers) fail: there is no `register_patient` tool and the
-  simulator endpoint needs a seeded patient id (`plan.md` note N6).
+- An unknown caller writes from a number like `+91 00000 00001`, a new one for every run. It is
+  nobody's real number.

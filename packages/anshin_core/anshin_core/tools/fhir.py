@@ -144,6 +144,25 @@ async def create_appointment(
         )
 
 
+async def create_patient(
+    ctx: CallContext, name: str, dob: str, phone: str, lang: str, idempotency_key: str
+) -> httpx.Response:
+    """POST a conditional create. Raises ``httpx.HTTPError`` on network failure."""
+    body = {
+        "resourceType": "Patient",
+        "name": [{"text": name}],
+        "birthDate": dob,
+        "telecom": [{"system": "phone", "value": phone}],
+        "communication": [{"language": {"coding": [{"code": lang}]}}],
+    }
+    async with http(ctx) as client:
+        return await client.post(
+            f"{_base()}/Patient",
+            json=body,
+            headers={"If-None-Exist": f"identifier={IDEMPOTENCY_SYSTEM}|{idempotency_key}"},
+        )
+
+
 async def cancel_appointment(ctx: CallContext, aid: str) -> None:
     try:
         async with http(ctx) as client:

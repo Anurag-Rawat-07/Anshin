@@ -17,6 +17,11 @@ from .journey.states import JourneyState, Urgency
 from .rag.retrieve import Passage, pick
 
 
+def last_ten(phone: str) -> str:
+    """'+91 98450 45567' and '09845045567' are the same number."""
+    return "".join(ch for ch in phone if ch.isdigit())[-10:]
+
+
 @dataclass(frozen=True)
 class PatientRecord:
     id: str
@@ -99,7 +104,11 @@ class EngineStore(Protocol):
         name: str | None = None,
         dob: date | None = None,
         abha_number: str | None = None,
-    ) -> list[PatientRecord]: ...
+        phone: str | None = None,
+    ) -> list[PatientRecord]:
+        """Every filter given must match. ``phone`` compares the last ten digits."""
+        ...
+
     async def family_links(self, caller_patient_id: str) -> list[FamilyLinkRecord]: ...
     async def open_journey(self, hospital_id: str, patient_id: str) -> JourneySnapshot | None: ...
     async def get_journey(self, journey_id: str) -> JourneySnapshot | None: ...
@@ -194,8 +203,11 @@ class InMemoryStore:
         name: str | None = None,
         dob: date | None = None,
         abha_number: str | None = None,
+        phone: str | None = None,
     ) -> list[PatientRecord]:
         out = list(self.patients.values())
+        if phone:
+            out = [p for p in out if p.phone and last_ten(p.phone) == last_ten(phone)]
         if name:
             out = [p for p in out if name.lower() in p.name.lower()]
         if dob:

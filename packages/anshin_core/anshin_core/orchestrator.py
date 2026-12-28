@@ -13,7 +13,8 @@ Per turn (rule 1 propose / rule 2 decide / rule 3 confirm):
      or no token by LLM_HARD_TIMEOUT_MS (6 s) -> one retry, then callback.
   4. tool proposals -> tools.run_tool (state + guards). Reasons go back to the LLM.
      Successful results -> journey.apply_tool_result (state advances, saved with
-     optimistic locking). verify_caller binds the patient's real journey.
+     optimistic locking). verify_caller and register_patient bind the patient's journey.
+     A tool may set ``ctx.closing_line``: code says that line and the turn ends.
   5. every sentence -> safety.output_filter before it is spoken/sent.
   6. events (tool.*, journey.state_changed, urgency.changed, escalation.created) are
      yielded; the channel adapter publishes them.
@@ -419,7 +420,7 @@ async def _after_tool(
 ) -> AsyncIterator[OrchestratorOutput]:
     if not result.ok:
         return
-    if proposal.tool == "verify_caller" and result.result:
+    if proposal.tool in ("verify_caller", "register_patient") and result.result:
         await bind_journey(ctx, result.result["patient_id"])
     if proposal.tool == "check_slots":
         remember_offers(ctx, result.result)
@@ -429,6 +430,19 @@ async def _after_tool(
         yield _event(ctx, "journey.state_changed", changed)
     if proposal.tool == "escalate" and result.result and result.result.get("escalation_id"):
         yield _escalation_event(ctx, result.result)
+
+
+def masked_args(args: dict[str, Any]) -> dict[str, Any]:
+    """Tool arguments for the event: it is stored, and staff see it live, so a name, a date
+    of birth, a one-time code or a phone number is masked. The tool gets the real values."""
+    out = dict(args)
+    for key in out.keys() & {"name", "dob", "value", "phone", "abha_number"}:
+        text = str(out[key] or "")
+        if key == "name":
+            out[key] = " ".join(f"{w[0]}••••" for w in text.split())
+        elif text:
+            out[key] = "••••" + (text[-4:] if key in ("phone", "abha_number") else "")
+    return out
 
 
 async def _converse(
@@ -491,7 +505,8 @@ async def _converse(
             proposal = ToolProposal(
                 tool_call_id=c.tool_call_id or "", tool=c.tool_name or "", args=c.tool_args or {}
             )
-            yield _event(ctx, "tool.proposed", proposal.model_dump(), actor="agent")
+            shown = proposal.model_dump() | {"args": masked_args(proposal.args)}
+            yield _event(ctx, "tool.proposed", shown, actor="agent")
             result: ToolResult | None = None
             async for item in _run_tool_with_holding(ctx, proposal, s):
                 if isinstance(item, ToolResult):
@@ -509,6 +524,10 @@ async def _converse(
         if ctx.journey.state is JourneyState.ESCALATED:
             # The LLM is silent from here on: code says the line and the turn ends.
             yield _escalated_reply(ctx, handoff_line)
+            return
+        if ctx.closing_line:
+            ctx.history.append(LLMMessage(role="assistant", content=ctx.closing_line))
+            yield OrchestratorOutput(kind="sentence", text=ctx.closing_line)
             return
     log.warning("turn hit %d tool rounds", MAX_TOOL_ROUNDS)
 
@@ -556,6 +575,8 @@ async def handle_turn(
     s = settings or get_settings()
     ctx.turn_sources = []
     ctx.turn_holding_said = False
+    ctx.closing_line = None
+    ctx.caller_turns += 1
     text = turn.text
     if turn.keypad and ctx.journey.state is JourneyState.ESCALATED:
         ctx.keypad_open = False  # no slot can be taken now

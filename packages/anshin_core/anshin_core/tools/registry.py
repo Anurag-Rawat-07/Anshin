@@ -21,6 +21,7 @@ from . import (
     hospital_info,
     lookup_patient,
     queue_status,
+    register_patient,
     reschedule,
     send_confirmation,
     verify_caller,
@@ -56,6 +57,7 @@ TOOLS: dict[str, ToolDef] = {
     for m in (
         verify_caller,
         lookup_patient,
+        register_patient,
         check_slots,
         book_slot,
         reschedule,
@@ -113,6 +115,8 @@ async def run_tool(
             g = await tool.guard(ctx, **proposal.args)
         except TypeError as exc:  # LLM sent wrong/missing args
             return done(False, reason=f"Bad arguments for {proposal.tool}: {exc}")
+        except Exception as exc:  # noqa: BLE001 - e.g. the database is down: refuse
+            return done(False, reason=f"{proposal.tool} cannot be checked right now ({exc}).")
         if not g.ok:
             return done(False, reason=g.reason)
         if g.duplicate_result is not None:

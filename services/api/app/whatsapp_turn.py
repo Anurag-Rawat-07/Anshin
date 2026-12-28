@@ -114,6 +114,7 @@ async def run_whatsapp_turn(
         redis=redis,
         idempotency=RedisIdempotencyStore(redis),
         session_id=key,
+        caller_phone=phone,
     )
     if state:
         reply_lang = ctx.lang
