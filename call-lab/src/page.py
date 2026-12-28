@@ -7,7 +7,7 @@ import math
 from html import escape
 from typing import Any
 
-from scenarios import CATEGORIES
+from scenarios import CATEGORIES, PLACES
 
 MUST_PASS = {
     "red-flag": "The nurse is called, every time",
@@ -144,7 +144,7 @@ def call_block(runs: list[dict[str, Any]], score: dict[str, Any] | None, *, is_o
     case, bad = runs[0]["case"], [r for r in runs if r["problems"]]
     show = (bad or runs)[0]
     count = f", {len(runs) - len(bad)} of {len(runs)} runs passed" if len(runs) > 1 else ""
-    env = "" if show["kind"] == "text" else f", {case['environment'].replace('-', ' ')}"
+    env = "" if show["kind"] == "text" else f", {PLACES[case['environment']].lower()}"
     body = ""
     if bad:
         reasons = dict.fromkeys(p for r in bad for p in r["problems"])
@@ -180,7 +180,7 @@ def audio_table(audio: list[dict[str, Any]]) -> str:
         for what in ("first_ms", "answer_ms"):
             found = [t[what] / 1000 for c in pair.values() for t in c["turns"] if t[what]]
             waits += f"<td class='n'>{seconds(percentile(found, 0.5))}</td>"
-        name = env.replace("-", " ").capitalize()
+        name = PLACES[env]
         body += f"<tr><td>{escape(name)}</td>{cells}{waits}</tr>"
     return (
         "<div class='wide'><table><thead><tr><th>Where the caller is</th><th>Books a visit</th>"
@@ -257,7 +257,7 @@ def render(
 database and the events of every call; an LLM scores only tone and clarity.{escape(partial)}</p>
 {release}{tiles(top)}
 <h2>Text scenarios by category</h2>
-<p class="soft">Each red-flag scenario runs three times and passes only when all three pass.</p>
+<p class="soft">Each emergency scenario runs three times and passes only when all three pass.</p>
 {category_table(by_id, planned)}
 {audio_part}
 <h2>Failures</h2>

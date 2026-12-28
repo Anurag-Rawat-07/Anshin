@@ -2,7 +2,7 @@
 Runs in the api container, only ever on the lab's own database.
 
 From the shell (the audio run), with the folder of the saved calls:
-``python world.py todo <folder>``, ``python world.py prepare|after <folder> <scenario id>``.
+``python world.py todo <folder> [cases]``, ``python world.py prepare|after <folder> <scenario id>``.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from anshin_core.config import get_settings
 from app.db.models import (
     Call,
     CallbackTicket,
@@ -175,14 +176,16 @@ async def heard(call: dict[str, Any]) -> dict[str, Any]:
 
 
 async def main() -> None:
-    from scenarios import HERE, load, saved_call
+    from run import grade
+    from scenarios import AUDIO, load, saved_call
     from scenarios import select as pick
+    from version import commit
 
     what, folder = sys.argv[1], Path(sys.argv[2])
-    cases = load(HERE / "audio")
+    cases = load(AUDIO)
     if what == "todo":
-        for c in pick(cases, os.getenv("LAB_CASES", "")):
-            if os.getenv("AGAIN") or saved_call(folder / f"{c['id']}.json", c) is None:
+        for c in pick(cases, " ".join(sys.argv[3:])):
+            if saved_call(folder / f"{c['id']}.json", c) is None:
                 print(c["id"])
         return
     case = next(c for c in cases if c["id"] == sys.argv[3])
@@ -197,12 +200,13 @@ async def main() -> None:
         "after": await after(),
         **await heard(json.loads(made.read_text(encoding="utf-8"))),
         "at": datetime.now(IST).isoformat(timespec="seconds"),
-        "commit": os.getenv("GIT_SHA", "unknown"),
-        "engine": os.getenv("ENGINE_SHA", "unknown"),
-        "server": os.getenv("EVAL_SERVER") or "laptop",
+        "commit": commit(),
+        "engine": folder.parent.name.split("-")[0],
+        "server": os.getenv("LAB_SERVER") or "laptop",
+        "llm": f"{get_settings().llm_provider} {get_settings().llm_model}",
     }
     (folder / f"{case['id']}.json").write_text(
-        json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding="utf-8"
+        json.dumps(grade(res), ensure_ascii=False, indent=1, default=str), encoding="utf-8"
     )
     before.unlink()
     made.unlink()

@@ -8,7 +8,7 @@ The background is measured all the time: the quiet moments (the lowest tenth) of
 seconds. It is a comparison and not a fixed level, so a soft voice in a quiet room still counts.
 Speech recognition always gets the real sound, never a filtered one.
 
-The numbers were chosen on the call lab's noise (evals/call_lab/mixer.py: a hall with eight
+The numbers were chosen on the call lab's noise (call-lab/src/mixer.py: a hall with eight
 people talking, 5 to 15 dB below the caller) and checked with other random seeds. A single
 person next to the phone who is nearly as loud as the caller is still heard as the caller.
 """

@@ -80,6 +80,7 @@ make logs    # follow logs
 make seed    # re-run the idempotent seed
 make test    # anshin_core unit tests in a clean Python 3.11 container
 make lint    # ruff + black --check, eslint + prettier --check
+make call-lab  # simulated patients call Anshin in batches, on a page of its own: http://localhost:4000
 make stt-eval  # Sarvam speech-to-text CER/WER + seconds per clip on data/eval_audio (stack up)
 ```
 
@@ -266,6 +267,7 @@ services/agent       LiveKit Agents worker: the streaming voice pipeline        
 services/safety      e5 classifier / emotion2vec (flagged) safety service           Role A
 apps/web             Next.js 14 dashboard, call page, WhatsApp sim, patient view      Role B (patient app, PWA: Role C)
 data/                seed data, approved hospital docs, safety keywords (read-only)
+call-lab/            the call lab: 60 scenarios and 16 calls with sound, in batches   Role C (its own stack)
 docs/                architecture, contracts, decisions, future scope
 plan.md, tasks/      the Round 2 plan and one file per task
 screenshots/         README screenshots

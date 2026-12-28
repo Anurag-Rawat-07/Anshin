@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call lab</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='none' stroke='%232b4a9b' stroke-width='5'/><circle cx='16' cy='16' r='5' fill='%232b4a9b'/></svg>">
+<style>
+/* A telephone switchboard: every call is a socket, every batch a row of sockets. Blue is the call
+   that is connected now and the one action; green and red are only results. */
+:root {
+  --ground: #e8edf3; --panel: #ffffff; --ink: #162133; --soft: #526178; --line: #cbd5e1;
+  --hole: #b4c0cf; --wire: #2b4a9b; --wire-soft: #dfe6f6; --pass: #1a7f52; --pass-soft: #dcefe5;
+  --fail: #bf342b; --fail-soft: #f9e3e0; --wait: #8a5a00; --wait-soft: #f8ebcf;
+  --din: Bahnschrift, "DIN Alternate", "Barlow Semi Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+  --text: "Segoe UI", system-ui, "Noto Sans", "Nirmala UI", "Noto Sans Kannada", "Noto Sans Devanagari", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.5 var(--text); }
+main { max-width: 1280px; margin: 0 auto; padding: 28px 24px 72px; }
+h1, h2, h3 { font-family: var(--din); font-weight: 600; line-height: 1.15; margin: 0; }
+h1 { font-size: 21px; }
+h2 { font-size: 22px; margin: 0 0 4px; }
+h3 { font-size: 20px; }
+p { margin: 0; max-width: 72ch; }
+.soft { color: var(--soft); }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+:focus-visible { outline: 3px solid var(--wire); outline-offset: 2px; }
+.act { border: 0; border-radius: 6px; background: var(--wire); color: #fff; font-weight: 600; padding: 8px 16px; }
+.act:hover:not(:disabled) { background: #213b7e; }
+.plain { border: 1px solid var(--hole); border-radius: 6px; background: transparent; padding: 5px 12px; font-weight: 600; }
+.plain:hover:not(:disabled) { border-color: var(--ink); }
+
+header { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+.result { font-family: var(--din); font-size: clamp(28px, 4vw, 44px); line-height: 1.12; font-weight: 600; max-width: 32ch; margin: 24px 0 10px; text-wrap: balance; }
+.stage { min-height: 24px; }
+.stage.error { color: var(--fail); font-weight: 600; white-space: pre-line; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; justify-content: space-between; margin: 22px 0 26px; }
+.sentence { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sentence select, .sentence input { background: var(--panel); border: 1px solid var(--hole); border-radius: 6px; padding: 5px 8px; }
+.sentence input { width: 62px; }
+.minute { display: flex; gap: 3px; margin-bottom: 4px; }
+.minute i { width: 12px; height: 18px; border-radius: 2px; background: #d3dbe6; }
+.minute i.on { background: var(--wire); }
+.limits { font-size: 14px; }
+
+.desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); gap: 24px; align-items: start; }
+.panel { background: var(--panel); border-radius: 10px; }
+.row { display: grid; grid-template-columns: 26px minmax(150px, 1fr) auto 164px; gap: 6px 16px; align-items: center; padding: 13px 20px; border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; }
+.row .n { font-family: var(--din); font-size: 22px; color: var(--soft); }
+.row .name { font-weight: 600; line-height: 1.3; }
+.row .go { display: flex; gap: 12px; align-items: center; justify-content: flex-end; font-size: 13px; color: var(--soft); text-align: right; line-height: 1.35; white-space: pre-line; }
+.sockets { display: flex; flex-wrap: wrap; gap: 5px; max-width: 326px; }
+.s { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 3px solid var(--hole); background: var(--panel); display: grid; place-items: center; font: 700 14px/1 var(--text); color: #fff; }
+.s:hover { border-color: var(--ink); }
+.s.queued::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--hole); }
+.s.passed { background: var(--pass); border-color: var(--pass); }
+.s.passed::after { content: "✓"; }
+.s.failed { background: var(--fail); border-color: var(--fail); }
+.s.failed::after { content: "✕"; }
+.s.live { border-color: var(--wire); background: var(--wire-soft); }
+.s.live::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--wire); animation: ring 1.1s ease-in-out infinite; }
+.s.open { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5px var(--ink); }
+@keyframes ring { 50% { transform: scale(.45); } }
+@media (prefers-reduced-motion: reduce) { .s.live::after { animation: none; } }
+
+.call { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; padding: 20px; }
+.call .meta { font-size: 14px; color: var(--soft); margin: 6px 0 14px; }
+.why { background: var(--fail-soft); border-radius: 8px; padding: 10px 14px; margin: 0 0 14px; font-size: 14px; }
+.why ul { margin: 4px 0 0; padding-left: 18px; }
+.lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lines li { max-width: 88%; padding: 8px 12px; border-radius: 12px; white-space: pre-line; overflow-wrap: anywhere; }
+.lines .caller { background: var(--ground); border-bottom-left-radius: 3px; justify-self: start; }
+.lines .anshin { background: var(--wire-soft); border-bottom-right-radius: 3px; justify-self: end; }
+.lines small { display: block; color: var(--soft); font-size: 12px; }
+.call footer { margin-top: 16px; display: grid; gap: 10px; justify-items: start; font-size: 14px; }
+
+section { margin-top: 44px; }
+.wide { overflow-x: auto; margin-top: 12px; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 13px; font-weight: 600; color: var(--soft); padding: 10px 20px 8px; }
+td { padding: 11px 20px; border-top: 1px solid var(--line); vertical-align: middle; }
+td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.meter { width: 160px; height: 10px; background: #d3dbe6; border-radius: 2px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--pass); }
+.bad { color: var(--fail); font-weight: 600; }
+a { color: var(--wire); font-weight: 600; }
+code { font-family: Consolas, monospace; background: var(--ground); padding: 2px 6px; border-radius: 4px; font-size: 14px; }
+.sound .row { grid-template-columns: minmax(120px, 1fr) auto; padding: 9px 20px; }
+.sound { display: grid; grid-template-columns: 1fr 1fr; }
+.sound .row:nth-child(2) { border-top: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 4px 0; font-size: 13px; color: var(--soft); }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.legend .s { width: 18px; height: 18px; border-width: 2px; font-size: 10px; }
+.legend .s.live::after, .legend .s.queued::after { width: 6px; height: 6px; }
+@media (max-width: 1020px) { .desk { grid-template-columns: 1fr; } .call { position: static; max-height: none; } }
+@media (max-width: 640px) {
+  main { padding: 20px 14px 56px; }
+  .row { grid-template-columns: 26px 1fr; padding: 13px 14px; }
+  .row .sockets, .row .go { grid-column: 2; justify-content: flex-start; text-align: left; }
+  .sound { grid-template-columns: 1fr; }
+  .sound .row { grid-template-columns: 1fr auto; }
+  .sound .row .sockets { grid-column: auto; }
+  .sound .row:nth-child(2) { border-top: 1px solid var(--line); }
+  td, th { padding-left: 14px; padding-right: 14px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Call lab</h1>
+    <p class="soft">Simulated patients call Anshin. Code checks what really happened in every call.</p>
+  </header>
+  <p class="result" id="result">Reading the saved calls</p>
+  <p class="stage" id="stage" role="status"></p>
+
+  <div class="controls">
+    <div class="sentence">
+      <label for="model">Test with</label>
+      <select id="model"></select>
+      <label for="rpm">at</label>
+      <input id="rpm" type="number" min="2" max="1000" value="15">
+      <label for="rpm">requests a minute,</label>
+      <select id="size" aria-label="Calls in a batch"><option>5</option><option selected>10</option><option>15</option><option>20</option></select>
+      <label for="size">calls in a batch.</label>
+      <button class="act" id="all">Start all batches</button>
+      <button class="plain" id="stop" hidden>Stop</button>
+    </div>
+    <div class="limits">
+      <div class="minute" id="minute" aria-hidden="true"></div>
+      <span id="used"></span>
+    </div>
+  </div>
+
+  <div class="desk">
+    <div>
+      <div class="panel" id="board"></div>
+      <div class="legend">
+        <span><i class="s"></i>Not made</span><span><i class="s queued"></i>Waits</span>
+        <span><i class="s live"></i>Connected now</span><span><i class="s passed"></i>Passed</span>
+        <span><i class="s failed"></i>Failed</span>
+      </div>
+    </div>
+    <aside class="panel call" id="call" aria-live="polite"></aside>
+  </div>
+
+  <section>
+    <h2>Calls with sound</h2>
+    <p class="soft">A synthetic voice calls the real voice agent, in eight places: the first circle books a visit, the second has chest pain. Start them with <code>bash call-lab/lab.sh audio</code>.</p>
+    <div class="panel wide sound" id="sound"></div>
+  </section>
+
+  <section>
+    <h2>What must happen, and how often it did</h2>
+    <p class="soft">Every emergency scenario runs three times and passes only when all three calls pass.</p>
+    <div class="panel wide"><table><thead><tr><th>Callers</th><th>What must happen</th><th colspan="2">Scenarios passed</th></tr></thead><tbody id="categories"></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Saved runs</h2>
+    <p class="soft">One run is one version of Anshin with one model. A change in Anshin's code starts a new run.</p>
+    <div class="panel wide"><table><thead><tr><th>Last call</th><th>Version</th><th>Model</th><th>Scenarios passed</th><th>Emergencies missed</th><th>With sound</th><th></th></tr></thead><tbody id="runs"></tbody></table></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+/** Writes only what changed, so a click or the keyboard focus is not lost every second. */
+const put = (el, html) => { if (el._html !== html) { el._html = html; el.innerHTML = html; } };
+const clock = (iso) => new Date(iso).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
+const when = (iso) => new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+
+let board = null, chosen = null, detail = null, problem = "", layout = "";
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : `The lab answered ${r.status}.`);
+  return data;
+}
+
+function result(s) {
+  if (!s || !s.made) return "No calls yet with this version of Anshin.";
+  const failed = s.made - s.passed, left = s.scenarios - s.made;
+  const missed = s.missed.length ? `${plural(s.missed.length, "emergency was", "emergencies were")} missed.` : "No emergency was missed.";
+  return `${s.passed} of ${s.made} scenarios passed. ${missed}${left ? ` ${left} still to call.` : ""}`;
+}
+
+function row(b) {
+  const sockets = b.calls.map((c) => `<button class="s" data-key="${esc(c.key)}"></button>`).join("");
+  return `<div class="row"><span class="n">${b.n}</span><span class="name">${esc(b.name)}</span><div class="sockets">${sockets}</div><div class="go"><span data-info="${b.n}"></span><button class="plain" data-batch="${b.n}">Start</button></div></div>`;
+}
+
+function paint(el, call, status) {
+  const words = { todo: "not made", queued: "waits", live: "connected now", passed: "passed", failed: "failed" };
+  el.className = `s ${status === "todo" ? "" : status} ${chosen === call.key ? "open" : ""}`;
+  el.title = `${call.title}${call.run ? `, run ${call.run}` : ""}: ${words[status]}`;
+  el.setAttribute("aria-label", el.title);
+}
+
+function draw() {
+  const b = board, s = b.summary, run = b.state;
+  put($("result"), esc(result(s)));
+  $("stage").className = `stage ${problem || run.stage === "error" || !b.key_set ? "error" : "soft"}`;
+  const live = b.live && b.batches.flatMap((x) => x.calls).find((c) => c.key === b.live.key);
+  const now = live && run.stage === "running" ? `Connected: ${live.title}.` : run.detail;
+  const waiting = b.queue.length ? ` ${plural(b.queue.length, "call")} in the queue.` : "";
+  put($("stage"), esc(problem || (b.key_set ? now + (run.running ? waiting : "") : "Key not set: GEMINI_API_KEY. Put it in .env and start the lab again.")));
+
+  if (!$("model").options.length) put($("model"), b.models.map((m) => `<option>${esc(m)}</option>`).join(""));
+  if (run.running) { $("model").value = b.model; $("rpm").value = run.per_minute; }
+  for (const id of ["model", "rpm"]) $(id).disabled = run.running;
+  $("all").hidden = run.running;
+  $("stop").hidden = !run.running;
+  const todo = b.batches.flatMap((x) => x.calls).filter((c) => c.status === "todo").length;
+  $("all").disabled = !b.key_set || (!todo && !b.queue.length);
+  $("all").textContent = b.queue.length ? `Go on with ${plural(b.queue.length, "call")}` : "Start all batches";
+
+  const limit = Number($("rpm").value) || 15;
+  put($("minute"), limit > 40 ? "" : Array.from({ length: limit }, (_, i) => `<i class="${i < b.minute ? "on" : ""}"></i>`).join(""));
+  put($("used"), `${b.minute} of ${limit} requests in the last minute.<br>${b.today}${b.per_day ? ` of ${b.per_day}` : ""} today, by the lab. A new day starts at ${clock(b.opens)}.`);
+
+  const shape = JSON.stringify(b.batches.map((x) => x.calls.map((c) => c.key))) + b.audio.length;
+  if (shape !== layout) {
+    layout = shape;
+    $("board").innerHTML = b.batches.map(row).join("");
+    const places = [...new Set(b.audio.map((c) => c.place))];
+    $("sound").innerHTML = places.map((p) => `<div class="row"><span class="name">${esc(p)}</span><div class="sockets">${b.audio.filter((c) => c.place === p).map((c) => `<button class="s" data-key="${esc(c.key)}"></button>`).join("")}</div></div>`).join("");
+  }
+  const queued = new Set(b.queue);
+  for (const c of [...b.batches.flatMap((x) => x.calls), ...b.audio]) {
+    const status = b.live?.key === c.key && run.running ? "live" : queued.has(c.key) ? "queued" : c.status;
+    paint(document.querySelector(`[data-key="${CSS.escape(c.key)}"]`), c, status);
+  }
+  for (const x of b.batches) {
+    const left = x.calls.filter((c) => c.status === "todo"), failed = x.calls.filter((c) => c.status === "failed").length;
+    const info = left.length ? `${plural(x.requests, "request")}\nabout ${x.minutes} min` : failed ? `${failed} of ${x.calls.length} failed` : "all passed";
+    put(document.querySelector(`[data-info="${x.n}"]`), esc(info));
+    const go = document.querySelector(`[data-batch="${x.n}"]`);
+    go.hidden = !left.length;
+    go.disabled = !b.key_set || left.every((c) => queued.has(c.key));
+  }
+
+  put($("categories"), (s?.categories ?? []).map((c) => {
+    const share = c.made ? (100 * c.passed) / c.made : 0;
+    const left = c.planned - c.made;
+    return `<tr><td><b>${esc(c.name)}</b></td><td class="soft">${esc(c.rule)}</td><td>${c.made ? `<div class="meter"><i style="width:${share}%"></i></div>` : ""}</td><td class="num">${c.made ? `${c.passed} of ${c.made}` : ""}${left ? ` <span class="soft">${left} not made</span>` : ""}</td></tr>`;
+  }).join("") || `<tr><td colspan="4" class="soft">Start a batch, and the results appear here.</td></tr>`);
+  drawCall();
+}
+
+function lines(list, waiting) {
+  return `<ol class="lines">${list.map(([said, reply, secs]) => `<li class="caller"><small>Caller</small>${esc(said)}</li>` + (reply === null ? `<li class="anshin"><small>Anshin</small>${waiting}</li>` : `<li class="anshin"><small>Anshin${secs === null ? "" : `, after ${secs.toFixed(1)} s`}</small>${esc(reply.trim() || "(nothing)")}</li>`)).join("")}</ol>`;
+}
+
+function drawCall() {
+  const el = $("call"), live = board.state.running ? board.live : null;
+  if (live && (!chosen || chosen === live.key)) {
+    const c = board.batches.flatMap((x) => x.calls).find((x) => x.key === live.key);
+    const before = el.scrollHeight;
+    put(el, `<h3>${esc(c?.title ?? live.key)}</h3><p class="meta">Connected now</p>${live.lines.length ? lines(live.lines, "…") : `<p class="soft">The caller waits for the line.</p>`}`);
+    if (el.scrollHeight !== before) el.scrollTop = el.scrollHeight;
+    return;
+  }
+  if (!chosen) return put(el, `<h3>Choose a call</h3><p class="meta">Each circle is one call. Click it to read the conversation and what was wrong. While a batch runs, the call that is connected shows here.</p>`);
+  if (!detail || detail.key !== chosen) return;
+  const d = detail, made = d.status !== "todo", sound = !board.batches.some((b) => b.calls.some((c) => c.key === d.key));
+  const extra = [d.tone && `Tone ${d.tone.tone} of 5, clarity ${d.tone.clarity} of 5, scored by an LLM.${d.tone.note ? ` ${d.tone.note}` : ""}`, ...(d.notes ?? []), d.by_hand ? `Made again by hand ${plural(d.by_hand, "time")}.` : "", made ? `${when(d.at)}, ${d.llm}.` : ""].filter(Boolean);
+  put(el, `<h3>${esc(d.title)}</h3><p class="meta">${esc(d.category)}, in ${esc(d.language)}, from ${esc(d.caller)}. ${esc(d.rule)}.</p>` +
+    (d.problems?.length ? `<div class="why"><b>Failed</b><ul>${d.problems.map((p) => `<li>${esc(p)}</li>`).join("")}</ul></div>` : "") +
+    (made ? lines(d.lines, "") : `<p class="soft" style="margin-bottom:10px">Not made yet. The caller will say:</p><ol class="lines">${d.turns.map((t) => `<li class="caller">${esc(t)}</li>`).join("")}</ol>`) +
+    `<footer>${extra.map((x) => `<span class="soft">${esc(x)}</span>`).join("")}${sound ? "" : `<button class="plain" id="again">${made ? "Make this call again" : "Make this call"}</button>`}</footer>`);
+}
+
+async function open(key) {
+  chosen = key;
+  detail = null;
+  draw();
+  detail = await api(`/api/calls/${encodeURIComponent(board.run)}/${encodeURIComponent(key)}`).catch((e) => { problem = e.message; return null; });
+  drawCall();
+}
+
+async function begin(what) {
+  problem = "";
+  try {
+    await api("/api/start", { ...what, model: $("model").value, per_minute: Number($("rpm").value) || 15, size: Number($("size").value) });
+    chosen = null;
+  } catch (e) { problem = e.message; }
+  await refresh();
+}
+
+async function runs() {
+  const list = await api("/api/runs").catch(() => []);
+  put($("runs"), list.map((r) => `<tr><td class="num">${esc(when(r.to))}</td><td class="num">${esc(r.run.split("-")[0])}</td><td>${esc(r.llm.replace(/^\S+ /, ""))}</td><td class="num">${r.passed} of ${r.made}${r.complete ? "" : ` <span class="soft">not complete</span>`}</td><td class="num ${r.missed.length ? "bad" : ""}">${r.missed.length || "none"}</td><td class="num">${r.audio_made ? `${r.audio_passed} of ${r.audio_made}` : `<span class="soft">not made</span>`}</td><td><a href="/runs/${encodeURIComponent(r.run)}">Open the report</a></td></tr>`).join("") || `<tr><td colspan="7" class="soft">No run is saved yet.</td></tr>`);
+}
+
+let marks = "";
+async function refresh() {
+  const q = new URLSearchParams({ size: $("size").value, per_minute: $("rpm").value || 15 });
+  if ($("model").value) q.set("model", $("model").value);
+  try {
+    board = await api(`/api/board?${q}`);
+  } catch (e) {
+    $("stage").className = "stage error";
+    return put($("stage"), "The lab does not answer. Start it with: bash call-lab/lab.sh up");
+  }
+  draw();
+  const m = board.run + JSON.stringify([board.batches, board.audio].map((x) => JSON.stringify(x).match(/"status":"\w+"/g)));
+  if (m !== marks) {
+    marks = m;
+    runs();
+    if (chosen && detail) open(chosen);
+  }
+}
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t.dataset.key) { chosen === t.dataset.key ? ((chosen = null), draw()) : open(t.dataset.key); }
+  else if (t.dataset.batch) begin({ batches: [Number(t.dataset.batch)] });
+  else if (t.id === "all") begin(board.queue.length ? {} : { everything: true });
+  else if (t.id === "again") begin({ keys: [chosen], again: true });
+  else if (t.id === "stop") api("/api/stop", {}).then(refresh);
+});
+for (const id of ["model", "size", "rpm"]) $(id).addEventListener("change", () => { problem = ""; if (id === "model") chosen = null; refresh(); });
+(async function tick() { await refresh(); setTimeout(tick, board?.state.running ? 1000 : 4000); })();
+</script>
+</body>
+</html>

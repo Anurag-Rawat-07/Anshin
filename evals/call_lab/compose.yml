@@ -1,6 +1,0 @@
-# Only for the audio calls (run_audio.sh). An agent shares the network of its LiveKit server, and
-# two agents in one network want the same port, so the lab has a LiveKit server of its own.
-services:
-  agent:
-    network_mode: "container:anshin-lab-livekit"
-    restart: "no"

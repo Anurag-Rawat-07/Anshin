@@ -1,0 +1,182 @@
+# The call lab: test calls to Anshin in batches, on its own. It has its own database, Redis and
+# safety service, so the demo stack does not have to run and is never touched.
+#   docker compose -f call-lab/docker-compose.yml up --build -d   ->  http://localhost:4000
+# ANSHIN_DIR is the Anshin to test (default: the repo that this folder is in).
+name: call-lab
+
+x-env: &env
+  # Keys come from Anshin's .env; values in call-lab/.env win (for example a Gemini key of its own).
+  env_file:
+    - path: ${ANSHIN_DIR:-..}/.env
+      required: false
+    - path: .env
+      required: false
+
+x-anshin: &anshin
+  REDIS_URL: redis://redis:6379/0
+  SAFETY_URL: http://safety:8100
+  API_INTERNAL_URL: http://localhost:8000
+  FHIR_BASE_URL: http://localhost:8000/mock/fhir
+  ABHA_BASE_URL: http://localhost:8000/mock/abha
+  QUEUE_BASE_URL: http://localhost:8000/mock/queue
+  SMS_BASE_URL: http://localhost:8000/mock/sms
+  BILLING_BASE_URL: http://localhost:8000/mock/billing
+  PAGING_BASE_URL: http://localhost:8000/mock/paging
+  LIVEKIT_URL: ws://livekit:7880
+  LIVEKIT_API_KEY: devkey
+  LIVEKIT_API_SECRET: secret
+  DATA_DIR: /engine/data
+  JOURNEY_SCHEDULER_ENABLED: "false"
+  # Encryption is on, as in the real product. This database has only made-up patients.
+  PII_KEY: only-for-the-made-up-patients-of-the-call-lab
+  # Nothing can leave this computer: no WhatsApp and no real phone.
+  WHATSAPP_TOKEN: ""
+  WHATSAPP_PHONE_NUMBER_ID: ""
+  WHATSAPP_CONNECTOR_ENABLED: "false"
+  DEMO_PHONE_MAP: ""
+
+x-engine: &engine
+  <<: *env
+  image: call-lab-anshin
+  build:
+    context: ${ANSHIN_DIR:-..}
+    dockerfile: services/api/Dockerfile
+  working_dir: /lab
+  volumes: &source
+    - .:/lab
+    # The source files, not the ones in the image: a change is tested without a new build.
+    - ${ANSHIN_DIR:-..}/packages/anshin_core/anshin_core:/engine/anshin_core:ro
+    - ${ANSHIN_DIR:-..}/services/agent/agent:/engine/agent:ro
+    - ${ANSHIN_DIR:-..}/services/safety:/engine/safety:ro
+    - ${ANSHIN_DIR:-..}/services/api/app:/engine/api:ro
+    - ${ANSHIN_DIR:-..}/services/api/app:/app/app:ro
+    - ${ANSHIN_DIR:-..}/data:/engine/data:ro
+    - ${ANSHIN_DIR:-..}/.git:/engine/git:ro
+    - models:/models/embed
+
+services:
+  lab:
+    <<: *engine
+    environment:
+      <<: *anshin
+      DATABASE_URL: postgresql+asyncpg://anshin:anshin@db:5432/anshin_lab
+      PYTHONPATH: /lab/src:/engine:/app
+      LAB_RPM: ${LAB_RPM:-15}
+      LAB_RPD: ${LAB_RPD:-500}
+      LAB_SERVER: ${LAB_SERVER:-laptop}
+    command: ["python", "src/server.py"]
+    init: true
+    ports:
+      - "127.0.0.1:4000:4000" # only this computer: a start costs LLM requests
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      safety: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  db:
+    image: pgvector/pgvector:pg16
+    environment: {POSTGRES_USER: anshin, POSTGRES_PASSWORD: anshin, POSTGRES_DB: postgres}
+    tmpfs: /var/lib/postgresql/data # every start begins with an empty database
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U anshin -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  safety:
+    <<: *env
+    build:
+      context: ${ANSHIN_DIR:-..}
+      dockerfile: services/safety/Dockerfile
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - ${ANSHIN_DIR:-..}/packages/anshin_core/anshin_core:/usr/local/lib/python3.11/site-packages/anshin_core:ro
+      - ${ANSHIN_DIR:-..}/data:/data:ro
+      - models:/models/embed
+
+  # ---- calls with sound (lab.sh audio): an Anshin, a LiveKit server, the voice agent and a caller
+  engine:
+    <<: *engine
+    profiles: [audio]
+    environment:
+      <<: *anshin
+      DATABASE_URL: postgresql+asyncpg://anshin:anshin@db:5432/anshin_lab_audio
+      REDIS_URL: redis://redis:6379/3
+      PYTHONPATH: /lab/src:/engine:/app
+      LAB_SERVER: ${LAB_SERVER:-laptop}
+      LLM_MODEL: ${LAB_MODEL:-}
+    command: ["python", "src/engine.py"]
+    init: true
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    profiles: [audio]
+    command: ["--config", "/etc/livekit.yaml", "--dev", "--bind", "0.0.0.0"]
+    volumes:
+      - ${ANSHIN_DIR:-..}/infra/livekit/livekit.yaml:/etc/livekit.yaml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:7880/ >/dev/null 2>&1 || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  agent: &voice
+    <<: *env
+    profiles: [audio]
+    image: call-lab-agent
+    build:
+      context: ${ANSHIN_DIR:-..}
+      dockerfile: services/agent/Dockerfile
+    network_mode: "service:livekit"
+    environment: &voice-env
+      <<: *anshin
+      REDIS_URL: redis://redis:6379/3
+      LIVEKIT_URL: ws://localhost:7880
+      API_INTERNAL_URL: http://engine:8000
+      FHIR_BASE_URL: http://engine:8000/mock/fhir
+      ABHA_BASE_URL: http://engine:8000/mock/abha
+      QUEUE_BASE_URL: http://engine:8000/mock/queue
+      SMS_BASE_URL: http://engine:8000/mock/sms
+      BILLING_BASE_URL: http://engine:8000/mock/billing
+      PAGING_BASE_URL: http://engine:8000/mock/paging
+      LLM_MODEL: ${LAB_MODEL:-}
+    volumes:
+      - .:/lab
+      - ${ANSHIN_DIR:-..}/packages/anshin_core/anshin_core:/usr/local/lib/python3.11/site-packages/anshin_core:ro
+      - ${ANSHIN_DIR:-..}/services/agent/agent:/app/agent:ro
+      - ${ANSHIN_DIR:-..}/services/agent/eval:/app/eval:ro
+      - ${ANSHIN_DIR:-..}/services/agent/scripts:/app/scripts:ro
+      - ${ANSHIN_DIR:-..}/data:/engine/data:ro
+    depends_on:
+      engine: {condition: service_healthy}
+      livekit: {condition: service_healthy}
+
+  caller: # the synthetic caller; audio.sh starts one call after the other in it
+    <<: *voice
+    command: ["sleep", "infinity"]
+    init: true
+
+volumes:
+  models: # the embedding model (about 500 MB) downloads here on the first start

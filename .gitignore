@@ -38,6 +38,6 @@ venv/
 CLAUDE.local.md
 .claude/settings.local.json
 
-# Call lab: saved calls and the synthetic caller's voice (evals/call_lab)
-evals/call_lab/runs/
-evals/call_lab/voices/
+# Call lab: saved calls and the synthetic caller's voice. Finished runs go to call-lab/results/.
+call-lab/runs/
+call-lab/voices/

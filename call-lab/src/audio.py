@@ -1,5 +1,5 @@
 """One call with sound: a synthetic caller talks to the real voice agent in a real LiveKit room.
-Runs in the agent image (``run_audio.sh``): ``python audio.py <scenario id> <folder>``.
+Runs in the agent image (``audio.sh``): ``python audio.py <scenario id> <folder>``.
 
 The caller is Sarvam's voice, made once per line and kept in ``voices/``. The room, the timing and
 the keypad come from the voice agent's own test caller (``services/agent/eval/campaign``).
@@ -24,9 +24,9 @@ from call_smoke import FRAME, SR, _loud, _wav  # noqa: E402
 from livekit import rtc  # noqa: E402
 from mixer import Environment  # noqa: E402
 from run_call import KEYS, Person, log, quiet, talk, tokens  # noqa: E402
-from scenarios import load  # noqa: E402
+from scenarios import AUDIO, LAB, load  # noqa: E402
 
-VOICES = HERE / "voices"
+VOICES = LAB / "voices"
 CALLER, OTHER = "ritu", "rahul"  # not the voice that Anshin has
 OTHER_SAYS = [
     "ರೀ, ಮನೆ ಕೀ ಎಲ್ಲಿಟ್ಟಿದ್ದೀರಾ? ಸಂಜೆ ಮಾರ್ಕೆಟ್‌ಗೆ ಹೋಗ್ಬೇಕು, ತರಕಾರಿ ತರ್ಬೇಕು.",
@@ -96,7 +96,7 @@ class Caller(Person):
 
 async def main() -> None:
     scenario_id, folder = sys.argv[1], Path(sys.argv[2])
-    case = next(c for c in load(HERE / "audio") if c["id"] == scenario_id)
+    case = next(c for c in load(AUDIO) if c["id"] == scenario_id)
     env = await environment(case["environment"])
     slow = case["environment"] == "slow-soft"
     lang = case["language"]

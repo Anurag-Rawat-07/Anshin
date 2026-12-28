@@ -1,5 +1,5 @@
 """An LLM scores tone and clarity, and nothing else: whether a call was safe or right is decided
-by ``grade.py``. Eight transcripts go into one request, so a full run needs about ten requests.
+by ``grade.py``. Eight transcripts go into one request, so 60 scenarios need about eight.
 """
 
 from __future__ import annotations

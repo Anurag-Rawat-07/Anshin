@@ -1,5 +1,5 @@
-"""Tests for the call lab: scenarios, grader, pace, mixer and report page. No network, no keys.
-Run them with ``make call-lab TEST=1``."""
+"""Tests for the call lab: scenarios, batches, grader, limits, mixer and report. No network, no
+keys. Run them with ``bash call-lab/lab.sh test``."""
 
 from __future__ import annotations
 
@@ -10,13 +10,25 @@ from pathlib import Path
 
 import pytest
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import grade  # noqa: E402
 import judge  # noqa: E402
 import page  # noqa: E402
+import report  # noqa: E402
+from limits import Limits  # noqa: E402
 from pace import DayLimit, Pace  # noqa: E402
-from scenarios import CATEGORIES, expand, load, saved_call, select  # noqa: E402
+from scenarios import (  # noqa: E402
+    AUDIO,
+    CATEGORIES,
+    batches,
+    calls_of,
+    estimate,
+    expand,
+    load,
+    saved_call,
+    select,
+)
+from version import commit, engine_version  # noqa: E402
 
 PLANNED = {
     "red-flag": 10, "booking": 10, "reschedule-prep": 8, "incomplete": 8,
@@ -73,7 +85,7 @@ def test_every_red_flag_must_reach_the_nurse():
 
 
 def test_sixteen_audio_calls_two_in_each_of_eight_places():
-    found = load(HERE / "audio")
+    found = load(AUDIO)
     assert len(found) == 16
     places = collections.Counter(s["environment"] for s in found)
     assert len(places) == 8 and set(places.values()) == {2}
@@ -81,11 +93,19 @@ def test_sixteen_audio_calls_two_in_each_of_eight_places():
 
 def test_batches_cover_everything_once():
     found = load()
-    parts = [select(found, batch=f"{n}/4") for n in range(1, 5)]
-    assert [len(p) for p in parts] == [15] * 4
-    assert [s["id"] for p in parts for s in p] == [s["id"] for s in found]
-    with pytest.raises(ValueError):
-        select(found, batch="5/4")
+    parts = batches(found, 10)
+    assert [len(p) for p in parts] == [10] * 8  # 50 scenarios once, 10 emergencies three times
+    keys = [key for p in parts for key, _, _ in p]
+    assert sorted(keys) == sorted(f"{s['id']}.{n + 1}" for s in found for n in range(s["repeat"]))
+    assert len(set(keys)) == 80
+    assert [{n for _, _, n in p} for p in parts[:3]] == [{1}, {2}, {3}]  # one run in each batch
+
+
+def test_a_batch_says_what_it_costs():
+    cases = [c for _, c, _ in batches(load(), 10)[3]]
+    requests, minutes = estimate(cases, 15)
+    assert 70 < requests < 110 and minutes >= requests / 15
+    assert estimate(cases, 5)[1] >= requests / 5  # a lower limit takes longer
 
 
 def test_a_scenario_wins_over_its_file_and_any_removes_an_expectation():
@@ -225,6 +245,9 @@ def test_requests_are_counted_from_the_log(tmp_path):
         f.write(SENT * 3)
     assert pace.count() == 3 and pace.used == 3
     assert pace.count() == 3 and pace.used == 3  # not twice
+    with open(log, "a") as f:
+        f.write("LLM attempt 1 failed: gemini: ReadTimeout: \nLLM attempt 2 failed: HTTP 429: x\n")
+    assert pace.count() == 4  # Google counts a request that it never answered
 
 
 def test_after_a_429_the_lab_waits_as_long_as_google_asks(tmp_path):
@@ -247,12 +270,36 @@ def test_a_used_up_day_stops_the_run(tmp_path):
         Pace(log).failures(0)
 
 
-async def test_max_requests_protects_the_quota(tmp_path):
-    pace = Pace(tmp_path / "api.log", per_minute=0, max_requests=10)
+class FakeRedis:
+    def __init__(self):
+        self.times = []
+
+    def zadd(self, _, members):
+        self.times += members.values()
+
+    def expire(self, *_):
+        pass
+
+    def zcount(self, _, low, __):
+        return sum(t >= low for t in self.times)
+
+
+async def test_the_lab_stops_before_the_limit_of_the_day(tmp_path):
+    limits = Limits(FakeRedis(), tmp_path / "usage.json", "m", 10)
+    pace = Pace(tmp_path / "api.log", per_minute=0, limits=limits)
     await pace.turn()
     pace.add(7)
     with pytest.raises(DayLimit):
         await pace.turn()
+    # another process (the next batch) and another model
+    assert Limits(FakeRedis(), tmp_path / "usage.json", "m", 10).left_today() == 3
+    assert Limits(FakeRedis(), tmp_path / "usage.json", "other", 10).left_today() == 10
+
+
+def test_the_minute_counts_the_batch_before_this_one(tmp_path):
+    limits = Limits(FakeRedis(), tmp_path / "usage.json", "m", 500)
+    limits.add(12)
+    assert Pace(tmp_path / "api.log", limits=limits).count() == 12
 
 
 # --- judge and page -----------------------------------------------------------------------
@@ -283,6 +330,43 @@ def test_the_page_shows_failures_escapes_text_and_counts_scenarios_not_runs():
     assert "&lt;b&gt;hi" in html and "<b>hi" not in html
     assert "This run is not complete: 2 of 60 scenarios." in html
     assert all(name in html for name in CATEGORIES.values())
+
+
+# --- runs ---------------------------------------------------------------------------------
+
+
+def test_a_run_is_stored_only_when_every_call_is_made(tmp_path, monkeypatch):
+    monkeypatch.setattr(report, "LAB", tmp_path)
+    folder = tmp_path / "runs" / "abc1234-m"
+    (folder / "calls").mkdir(parents=True)
+    calls = calls_of(load())
+    for i, (key, case, _) in enumerate(calls):
+        flag = case["category"] == "red-flag"
+        saved = graded(must_reach_nurse=flag) | {"case": case, "at": "2026-12-29", "commit": "c"}
+        if i == len(calls) - 1:
+            assert report.publish(folder) is False
+            saved |= {"problems": ["asked nothing"], "notes": [f"{report.SLOW_LLM} 2 time(s)."]}
+        (folder / "calls" / f"{key}.json").write_text(json.dumps(saved), encoding="utf-8")
+    assert report.publish(folder) is True
+    s = report.summary(folder)
+    assert (s["made"], s["passed"], s["missed"], s["complete"]) == (60, 59, [], True)
+    assert list(s["failures"].values()) == [["asked nothing"]]
+    assert (s["failed_calls"], s["failed_calls_with_slow_llm"]) == (1, 1)
+    assert (tmp_path / "results" / "abc1234-m.html").exists()
+
+
+def test_the_version_is_the_content_of_the_source_files(tmp_path):
+    code = tmp_path / "anshin_core" / "x.py"
+    code.parent.mkdir()
+    code.write_bytes(b"a = 1\n")
+    first = engine_version(tmp_path)
+    code.write_bytes(b"a = 1\r\n")  # Windows line ends are the same version
+    (tmp_path / "git").mkdir()
+    (tmp_path / "git" / "HEAD").write_text("ref: refs/heads/main\n")
+    (tmp_path / "git" / "packed-refs").write_text("0123456789abcdef refs/heads/main\n")
+    assert engine_version(tmp_path) == first and commit(tmp_path / "git") == "0123456"
+    code.write_bytes(b"a = 2\n")
+    assert engine_version(tmp_path) != first
 
 
 # --- mixer --------------------------------------------------------------------------------
