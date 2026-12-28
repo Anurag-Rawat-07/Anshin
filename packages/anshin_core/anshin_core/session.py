@@ -37,6 +37,8 @@ class ConversationState(BaseModel):
     relations: dict[str, str] = Field(default_factory=dict)
     patient_id: str | None = None
     pending_otp: dict[str, str] | None = None
+    pending_registration: dict[str, Any] | None = None
+    caller_turns: int = 0
     verify_attempts: int = 0
     booking_failures: int = 0
     history: list[dict[str, Any]] = Field(default_factory=list)
@@ -59,6 +61,8 @@ class ConversationState(BaseModel):
             relations=dict(ctx.relations),
             patient_id=ctx.patient_id,
             pending_otp=ctx.pending_otp,
+            pending_registration=ctx.pending_registration,
+            caller_turns=ctx.caller_turns,
             verify_attempts=ctx.verify_attempts,
             booking_failures=ctx.booking_failures,
             history=[m.model_dump(exclude_none=True) for m in trim_history(ctx.history)],
@@ -84,6 +88,8 @@ class ConversationState(BaseModel):
         ctx.relations = dict(self.relations)
         ctx.patient_id = self.patient_id
         ctx.pending_otp = self.pending_otp
+        ctx.pending_registration = self.pending_registration
+        ctx.caller_turns = self.caller_turns
         ctx.verify_attempts = self.verify_attempts
         ctx.booking_failures = self.booking_failures
         ctx.history = [LLMMessage.model_validate(m) for m in self.history]

@@ -70,6 +70,9 @@ Send messages from the Lakshmi phone; re-send one captured webhook body with a v
 and check that no second reply arrives.
 
 ## Notes
+- Step 4 (one turn function, keyed by the phone number) is done earlier, in B-06:
+  `run_whatsapp_turn(db, phone, body, lang)` in `services/api/app/whatsapp_turn.py`. Unknown numbers
+  already have their own thread in the list (step 9).
 (Anything that differs.)
 
 ## Hand-off

@@ -9,11 +9,13 @@ from anshin_core.identity.resolver import apply_caller, resolve_caller
 from anshin_core.journey.states import Channel, Urgency
 from anshin_core.journey.states import JourneyState as S
 from anshin_core.llm import LLMError
-from anshin_core.models import Turn
+from anshin_core.models import ToolProposal, Turn
 from anshin_core.orchestrator import handle_turn, split_sentences
+from anshin_core.prompts import load_holding_line
 from anshin_core.prompts.builder import build_system_prompt
 from anshin_core.session import ConversationState, InMemorySessionStore, trim_history
 from anshin_core.tools.common import now_ist
+from anshin_core.tools.registry import run_tool
 from fakes import (
     RAVI_PHONE,
     FakeHospital,
@@ -143,17 +145,18 @@ async def test_escalated_journey_pauses_booking():
     apply_caller(ctx, await resolve_caller(store, ctx.hospital_id, "whatsapp", RAVI_PHONE))
     slot = h.slot_id("prac_rao", now_ist().date() + timedelta(days=1), 9, 0)
     llm = ScriptedLLM(
-        [
-            [call("verify_caller", method="dob", value="1962-03-14", patient_id="pat_lakshmi")],
-            [call("book_slot", patient_id="pat_lakshmi", slot_id=slot)],
-            say("A nurse is taking care of this. I can't book right now."),
-        ]
+        [[call("verify_caller", method="dob", value="1962-03-14", patient_id="pat_lakshmi")]]
     )
-    reply, events, _ = await turn(ctx, "book 9 am for amma, dob 14-3-1962", llm)
+    reply, _, _ = await turn(ctx, "book 9 am for amma, dob 14-3-1962", llm)
     assert ctx.journey.journey_id == "jrn_lakshmi" and ctx.journey.state is S.ESCALATED
-    book = next(e for e in events if e.type == "tool.result" and e.payload["tool"] == "book_slot")
-    assert not book.payload["ok"] and "paused" in book.payload["reason"]
-    assert not h.appointments and llm.calls[1]["tools"] == ["create_callback", "hospital_info"]
+    # the open case is found, and from there the LLM is silent (C-04)
+    assert reply == load_holding_line("waiting_person_1", "kn") and len(llm.calls) == 1
+    # the guard refuses a booking too, whoever proposes it
+    book = ToolProposal(
+        tool_call_id="b", tool="book_slot", args={"patient_id": "pat_lakshmi", "slot_id": slot}
+    )
+    refused = await run_tool(book, ctx)
+    assert not refused.ok and "paused" in refused.reason and not h.appointments
 
 
 async def test_chest_pain_escalates_without_asking_the_llm():

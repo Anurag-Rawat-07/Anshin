@@ -29,6 +29,9 @@ class CallContext:
     lang: str = "kn"
     #: channel_identity.id of whoever is on the line (hashed number), if known
     caller_identity_id: str | None = None
+    #: the number the caller is using now, when the channel knows it (WhatsApp). Proven, but
+    #: never saved with the session
+    caller_phone: str | None = None
     #: the number is on record (a known patient's phone / WhatsApp)
     caller_known: bool = False
     #: True only once verify_caller succeeded *in this call* (not a past call)
@@ -39,7 +42,7 @@ class CallContext:
     can_book_for: frozenset[str] = frozenset()
     #: patient id -> how that patient relates to the caller ("mother", "self", ...)
     relations: dict[str, str] = field(default_factory=dict)
-    #: the patient this conversation is about (set by verify_caller)
+    #: the patient this conversation is about (set by verify_caller or register_patient)
     patient_id: str | None = None
     idempotency: IdempotencyStore = field(default_factory=InMemoryIdempotencyStore)
     slot_is_free: SlotFreeLookup | None = None
@@ -60,6 +63,12 @@ class CallContext:
     keypad_open: bool = False
     #: {"otp_id", "patient_id"} while an OTP is waiting to be read back
     pending_otp: dict[str, str] | None = None
+    #: {"details", "turn"} while a new patient's details wait for the caller's yes
+    pending_registration: dict[str, Any] | None = None
+    #: how many turns the caller has had in this call or chat
+    caller_turns: int = 0
+    #: set by a tool: code says this line and the turn ends, so the LLM cannot reword it
+    closing_line: str | None = None
 
     # ---- wiring (set by the channel adapter; all optional so tests stay small)
     store: EngineStore | None = None

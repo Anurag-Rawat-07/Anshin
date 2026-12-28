@@ -30,6 +30,8 @@ SHARED_LINES = (
     "language_switched",
     "nurse_transfer",
     "front_desk",
+    "waiting_nurse_voice_1",
+    "waiting_nurse_voice_2",
     "one_moment",
     "checking_timings",
     "booking",

@@ -1,15 +1,24 @@
 #!/usr/bin/env bash
 # J1.1 "Done when": every mock under /mock/* works with curl and is documented in /docs.
-# Needs the stack up (make up) plus curl and python3 on the host. Leaves the demo data as
-# it found it: the test booking is cancelled (slot freed) and the booking toggle is reset.
+# Needs the stack up (make up) plus curl and Python 3 on the host. Leaves the demo data as
+# it found it: the test booking is cancelled (slot freed), the test patient is removed and
+# the booking toggle is reset.
 #   API=http://localhost:8000 bash services/api/scripts/mock_smoke.sh
 set -uo pipefail
 
 API="${API:-http://localhost:8000}"
 TMP="$(mktemp -d)"
+command -v cygpath >/dev/null && TMP="$(cygpath -m "$TMP")" # Git Bash: a path python can open
+PY="$(command -v python3 || command -v python)"
 PASS=0
 FAIL=0
-trap 'curl -s -o /dev/null -X PUT "$API/api/chaos/booking" -H "content-type: application/json" -d "{\"enabled\": false}"; rm -rf "$TMP"' EXIT
+NEW_PATIENT=""
+# There is no delete in the mock, so the test patient is removed in the database.
+drop_patient() {
+  [ -z "$NEW_PATIENT" ] || docker compose exec -T postgres psql -U anshin -d anshin -qc \
+    "DELETE FROM patient WHERE id = '$NEW_PATIENT'" || echo "  could not remove $NEW_PATIENT"
+}
+trap 'drop_patient; curl -s -o /dev/null -X PUT "$API/api/chaos/booking" -H "content-type: application/json" -d "{\"enabled\": false}"; rm -rf "$TMP"' EXIT
 
 # check NAME EXPECTED_STATUS METHOD PATH [JSON_BODY] [EXTRA_HEADER]
 check() {
@@ -29,7 +38,7 @@ check() {
 }
 
 # jget EXPR  (python expression over the last response, bound to d)
-jget() { python3 -c "import json,sys; d=json.load(open('$TMP/body')); print($1)"; }
+jget() { "$PY" -c "import json,sys; d=json.load(open('$TMP/body')); print($1)"; }
 
 expect() {  # expect NAME PYTHON_BOOL_EXPR
   if [ "$(jget "$2")" = "True" ]; then
@@ -51,6 +60,22 @@ expect "  telecom finds pat_lakshmi" 'd["entry"][0]["resource"]["id"] == "pat_la
 check "Patient read" 200 GET /mock/fhir/Patient/pat_ravi
 check "Patient read unknown -> OperationOutcome" 404 GET /mock/fhir/Patient/nope
 expect "  404 is an OperationOutcome" 'd["resourceType"] == "OperationOutcome"'
+
+PKEY="smoke-patient-$(date +%s)-$RANDOM"
+PATIENT_BODY='{"resourceType": "Patient", "name": [{"text": "Mock Smoke"}], "birthDate": "1990-02-28", "gender": "female", "telecom": [{"system": "phone", "value": "+91 00000 00002"}], "communication": [{"language": {"coding": [{"code": "hi"}]}}]}'
+check "Patient create (register)" 201 POST /mock/fhir/Patient "$PATIENT_BODY" "If-None-Exist: identifier=urn:anshin:idempotency|$PKEY"
+NEW_PATIENT="$(jget 'd["id"]')"
+expect "  name, birthDate, phone and language are kept" 'd["name"][0]["text"] == "Mock Smoke" and d["birthDate"] == "1990-02-28" and d["telecom"][0]["value"] == "+91 00000 00002" and d["communication"][0]["language"]["coding"][0]["code"] == "hi"'
+check "Patient create, same idempotency key -> same" 200 POST /mock/fhir/Patient "$PATIENT_BODY" "If-None-Exist: identifier=urn:anshin:idempotency|$PKEY"
+expect "  returns the first patient" "d['id'] == '$NEW_PATIENT'"
+check "Patient search by telecom finds the new patient" 200 GET "/mock/fhir/Patient?telecom=0000000002"
+expect "  exactly one" "[e['resource']['id'] for e in d['entry']] == ['$NEW_PATIENT']"
+check "Patient create without a name -> 400" 400 POST /mock/fhir/Patient '{"resourceType": "Patient", "birthDate": "1990-02-28"}'
+expect "  400 is an OperationOutcome" 'd["resourceType"] == "OperationOutcome"'
+check "Patient create without a birthDate -> 400" 400 POST /mock/fhir/Patient '{"resourceType": "Patient", "name": [{"text": "Mock Smoke"}]}'
+check "Patient create, impossible birthDate -> 400" 400 POST /mock/fhir/Patient '{"name": [{"text": "Mock Smoke"}], "birthDate": "1990-02-30"}'
+check "Patient create, birthDate in the future -> 400" 400 POST /mock/fhir/Patient '{"name": [{"text": "Mock Smoke"}], "birthDate": "2999-01-01"}'
+check "Patient create, malformed name -> 400" 400 POST /mock/fhir/Patient '{"name": "Mock Smoke", "birthDate": "1990-02-28"}'
 check "Practitioner search" 200 GET /mock/fhir/Practitioner
 PRAC="$(jget 'd["entry"][0]["resource"]["id"]')"
 check "Practitioner read" 200 GET "/mock/fhir/Practitioner/$PRAC"
@@ -85,6 +110,7 @@ check "Slot is free again" 200 GET "/mock/fhir/Slot/$SLOT"
 expect "  slot status free" 'd["status"] == "free"'
 check "Chaos: booking failure on" 200 PUT /api/chaos/booking '{"enabled": true}'
 check "Appointment create while booking is down -> 503" 503 POST /mock/fhir/Appointment "$APPT_BODY"
+check "Patient create while booking is down -> 503" 503 POST /mock/fhir/Patient "$PATIENT_BODY"
 check "Chaos: booking failure off" 200 PUT /api/chaos/booking '{"enabled": false}'
 
 echo "ABHA, ABDM sandbox v3 shape ($API/mock/abha)"
@@ -115,7 +141,7 @@ echo "Documentation (/docs)"
 check "OpenAPI schema" 200 GET /openapi.json
 expect "every /mock operation has a description" \
   'all(op.get("description") for p, ops in d["paths"].items() if p.startswith("/mock") for op in ops.values())'
-python3 - "$TMP/body" <<'EOF'
+"$PY" - "$TMP/body" <<'EOF'
 import json, sys
 d = json.load(open(sys.argv[1]))
 ops = [(m.upper(), p) for p, o in d["paths"].items() if p.startswith("/mock") for m in o]

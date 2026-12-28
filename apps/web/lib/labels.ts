@@ -52,6 +52,7 @@ export function outcomeOf(outcome: string | null | undefined) {
 /** What a tool call meant, for the call detail's activity log. */
 export const TOOL_LABEL: Record<string, string> = {
   verify_caller: "Checked who's calling",
+  register_patient: "Registered a new patient",
   lookup_patient: "Looked up the patient record",
   check_slots: "Looked for free times",
   book_slot: "Booked the slot",

@@ -19,8 +19,9 @@ from anshin_core.store import (
     IdentityRecord,
     OutboxRow,
     PatientRecord,
+    last_ten,
 )
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from .db.models import (
@@ -33,6 +34,7 @@ from .db.models import (
     JourneyEvent,
     Outbox,
     Patient,
+    SimMessage,
 )
 from .db.session import SessionLocal
 
@@ -89,6 +91,48 @@ class SqlEngineStore:
             )
             await s.commit()
 
+    async def ensure_identity(
+        self, hospital_id: str, kind: str, value_hash: str, last4: str
+    ) -> IdentityRecord:
+        """The row for a number that wrote to us; created without a patient when it is new.
+        Only the hash and the last four digits are kept, never the number."""
+        async with SessionLocal() as s:
+            await s.execute(
+                insert(ChannelIdentity)
+                .values(
+                    id=_new_id("ci"),
+                    hospital_id=hospital_id,
+                    kind=kind,
+                    value_hash=value_hash,
+                    last4=last4,
+                )
+                .on_conflict_do_nothing(index_elements=["hospital_id", "kind", "value_hash"])
+            )
+            await s.commit()
+        row = await self.identity(hospital_id, kind, value_hash)
+        assert row is not None
+        return row
+
+    async def link_identity(
+        self, hospital_id: str, kind: str, value_hash: str, last4: str, patient_id: str
+    ) -> IdentityRecord:
+        row = await self.ensure_identity(hospital_id, kind, value_hash, last4)
+        async with SessionLocal() as s:
+            linked = await s.scalar(
+                update(ChannelIdentity)
+                .where(ChannelIdentity.id == row.id, ChannelIdentity.patient_id.is_(None))
+                .values(patient_id=patient_id, verified_at=datetime.now(UTC))
+                .returning(ChannelIdentity.id)
+            )
+            if linked:
+                await s.execute(
+                    update(SimMessage)
+                    .where(SimMessage.identity_id == linked, SimMessage.patient_id.is_(None))
+                    .values(patient_id=patient_id)
+                )
+            await s.commit()
+        return await self.identity(hospital_id, kind, value_hash) or row
+
     async def patient(self, patient_id: str) -> PatientRecord | None:
         async with SessionLocal() as s:
             p = await s.get(Patient, patient_id)
@@ -101,6 +145,7 @@ class SqlEngineStore:
         name: str | None = None,
         dob: date | None = None,
         abha_number: str | None = None,
+        phone: str | None = None,
     ) -> list[PatientRecord]:
         q = select(Patient).where(Patient.hospital_id == hospital_id)
         if name:
@@ -109,6 +154,9 @@ class SqlEngineStore:
             q = q.where(Patient.dob == dob)
         if abha_number:
             q = q.where(Patient.abha_number == abha_number.strip())
+        if phone:
+            digits = func.regexp_replace(Patient.phone, r"\D", "", "g")
+            q = q.where(func.right(digits, 10) == last_ten(phone))
         async with SessionLocal() as s:
             return [_patient(p) for p in (await s.scalars(q.limit(10))).all()]
 

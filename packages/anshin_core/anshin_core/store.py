@@ -9,12 +9,17 @@ from __future__ import annotations
 
 import secrets
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any, Protocol
 
 from .journey.machine import JourneySnapshot
 from .journey.states import JourneyState, Urgency
 from .rag.retrieve import Passage, pick
+
+
+def last_ten(phone: str) -> str:
+    """'+91 98450 45567' and '09845045567' are the same number."""
+    return "".join(ch for ch in phone if ch.isdigit())[-10:]
 
 
 @dataclass(frozen=True)
@@ -82,6 +87,15 @@ class EngineStore(Protocol):
         self, hospital_id: str, kind: str, value_hash: str
     ) -> IdentityRecord | None: ...
     async def mark_identity_verified(self, identity_id: str) -> None: ...
+    async def link_identity(
+        self, hospital_id: str, kind: str, value_hash: str, last4: str, patient_id: str
+    ) -> IdentityRecord:
+        """Link a hashed number to a patient. Only for a number the caller has proven.
+
+        A number that already belongs to someone else is left alone, so check ``patient_id``
+        on the result. Chat messages from the number move to the patient."""
+        ...
+
     async def patient(self, patient_id: str) -> PatientRecord | None: ...
     async def find_patients(
         self,
@@ -90,7 +104,11 @@ class EngineStore(Protocol):
         name: str | None = None,
         dob: date | None = None,
         abha_number: str | None = None,
-    ) -> list[PatientRecord]: ...
+        phone: str | None = None,
+    ) -> list[PatientRecord]:
+        """Every filter given must match. ``phone`` compares the last ten digits."""
+        ...
+
     async def family_links(self, caller_patient_id: str) -> list[FamilyLinkRecord]: ...
     async def open_journey(self, hospital_id: str, patient_id: str) -> JourneySnapshot | None: ...
     async def get_journey(self, journey_id: str) -> JourneySnapshot | None: ...
@@ -166,6 +184,15 @@ class InMemoryStore:
     async def mark_identity_verified(self, identity_id: str) -> None:
         self.verified.add(identity_id)
 
+    async def link_identity(
+        self, hospital_id: str, kind: str, value_hash: str, last4: str, patient_id: str
+    ) -> IdentityRecord:
+        row = self.identities.get((kind, value_hash)) or IdentityRecord(_id("ci"), None)
+        if row.patient_id is None:
+            row = replace(row, patient_id=patient_id, verified_at=datetime.now(UTC))
+            self.identities[(kind, value_hash)] = row
+        return row
+
     async def patient(self, patient_id: str) -> PatientRecord | None:
         return self.patients.get(patient_id)
 
@@ -176,8 +203,11 @@ class InMemoryStore:
         name: str | None = None,
         dob: date | None = None,
         abha_number: str | None = None,
+        phone: str | None = None,
     ) -> list[PatientRecord]:
         out = list(self.patients.values())
+        if phone:
+            out = [p for p in out if p.phone and last_ten(p.phone) == last_ten(phone)]
         if name:
             out = [p for p in out if name.lower() in p.name.lower()]
         if dob:

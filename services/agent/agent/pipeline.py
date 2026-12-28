@@ -99,6 +99,8 @@ KEYPAD_LANG = {"1": "kn", "2": "hi", "3": "en"}
 WARM_LINES = (
     ("nurse_transfer", "calm"),
     ("front_desk", "calm"),
+    ("waiting_nurse_voice_1", "calm"),  # said on every turn after an escalation (C-04)
+    ("waiting_nurse_voice_2", "calm"),
     ("one_moment", "normal"),
     ("checking_timings", "normal"),
     ("booking", "normal"),

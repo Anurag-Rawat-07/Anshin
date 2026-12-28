@@ -26,12 +26,11 @@ names go in `.env.example`.
 ## Files you may edit
 - `services/api/app/routers/whatsapp_webhook.py`, new helpers in `services/api/app/`.
 - Shared, your lines only: `anshin_core/config.py` (the new settings), `.env.example`,
-  `docs/CONTRACTS.md` (`/webhooks/whatsapp` row; the api → bridge forward shape agreed with
-  Role A).
+  `docs/CONTRACTS.md` (`/webhooks/whatsapp` row; the call event shape agreed with Role A).
 - `infra/AWS.md` (the Meta setup steps, no secrets).
 
 ## Files you must not touch
-- `services/wa_call_bridge/` and `services/agent/` (Role A). `packages/anshin_core/` outside
+- `services/agent/` (Role A). `packages/anshin_core/` outside
   `config.py`.
 
 ## Steps
@@ -54,9 +53,10 @@ names go in `.env.example`.
 6. **Routing**: for each `entry[].changes[]`:
    - `field == "messages"`: `value.messages[]` → the receive handler (B-05; log only until
      then); `value.statuses[]` → the status handler (B-04; log only until then);
-   - `field == "calls"`: forward each `value.calls[]` item (with `value.contacts`) to the call
-     bridge, `POST {WA_CALL_BRIDGE_URL}/events` (A-03). Until the bridge exists, log it. A bridge
-     that is down must not fail the webhook.
+   - `field == "calls"`: hand each `value.calls[]` item (with `value.contacts`) to
+     `on_call_event(call, contacts)` in a new `services/api/app/whatsapp_calls.py`. It only logs
+     until A-03 connects it to LiveKit's WhatsApp connector (N13). An error there must not fail
+     the webhook.
 7. **Register the webhook**: App dashboard → **WhatsApp → Configuration** → Callback URL
    `https://<host>/webhooks/whatsapp`, Verify token = `WHATSAPP_VERIFY_TOKEN` → **Verify and
    save**. Then **Webhook fields → Manage** → subscribe **`messages`** and **`calls`**.
@@ -77,7 +77,7 @@ names go in `.env.example`.
       routed to the messages branch.
 - [ ] A POST with a wrong signature gets 401.
 - [ ] A call from a recipient phone shows a `calls` webhook (`event: "connect"`) in the api log
-      and is forwarded (or logged until A-03).
+      and reaches `on_call_event` (logged until A-03).
 - [ ] Calling is enabled (`{"success": true}`) or Notes says exactly why not.
 - [ ] With no WhatsApp keys, the stack starts and the simulator still works.
 
@@ -90,8 +90,10 @@ docker compose -f docker-compose.prod.yml logs -f api | grep -i webhook
 Then send "hi" and make a call from a recipient phone.
 
 ## Notes
+- **Checked on the live server, 27 December:** the GET check accepts any verify token (a wrong one
+  gets 200), and POSTs have no signature check in the code. Steps 4 and 5 fix this, so deploy them
+  before the callback URL is registered.
 (Graph version used, calling result, app mode, anything that differs.)
 
 ## Hand-off
-Tell Role A: calls webhooks reach the api and are forwarded to `WA_CALL_BRIDGE_URL` (A-03 can
-start). B-04 starts next.
+Tell Role A: verified call events reach `on_call_event` (A-03 can start). B-04 starts next.

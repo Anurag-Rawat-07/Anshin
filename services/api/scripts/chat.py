@@ -1,10 +1,10 @@
 """Terminal WhatsApp-simulator client: ``make chat ARGS="--phone 9845045567 --lang kn"``.
 
 Talks to the same endpoint as the web simulator (docs/CONTRACTS.md):
-  POST /api/whatsapp/threads/{patient_id}/messages  {"body", "lang"}  -> {inbound, reply}
+  POST /api/whatsapp/messages  {"phone", "body", "lang"}  -> {thread_id, inbound, reply}
 and prints live tool calls, state changes, urgency and escalations for that patient's
-journeys from /ws/dashboard. The phone number is resolved to a patient through the FHIR
-mock (GET /mock/fhir/Patient?telecom=...). Type /quit or press Ctrl-D to leave.
+journeys from /ws/dashboard. Any number works: one that is not on record writes as an
+unknown caller. Type /quit or press Ctrl-D to leave.
 """
 
 from __future__ import annotations
@@ -31,12 +31,12 @@ def say(line: str) -> None:
     print(f"\r{line}", flush=True)
 
 
-async def find_patient(http: httpx.AsyncClient, phone: str) -> dict:
+async def find_patient(http: httpx.AsyncClient, phone: str) -> dict | None:
     r = await http.get("/mock/fhir/Patient", params={"telecom": phone})
     r.raise_for_status()
     entries = r.json().get("entry") or []
     if not entries:
-        sys.exit(f"No patient with phone {phone}. Seed patients: see data/seed/patients.json.")
+        return None
     p = entries[0]["resource"]
     lang = p["communication"][0]["language"]["coding"][0]["code"] if p["communication"] else "kn"
     return {"id": p["id"], "name": p["name"][0]["text"], "preferred_lang": lang}
@@ -95,19 +95,21 @@ async def watch(watched: set[str], ready: asyncio.Event) -> None:
 
 async def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--phone", required=True, help="patient's phone, e.g. 9845045567")
-    ap.add_argument("--lang", choices=("kn", "hi", "en"), help="default: patient's preference")
+    ap.add_argument("--phone", required=True, help="any phone, e.g. 9845045567")
+    ap.add_argument("--lang", choices=("kn", "hi", "en"), help="default: chosen by the api")
     args = ap.parse_args()
 
     async with httpx.AsyncClient(base_url=API, timeout=60) as http:
         patient = await find_patient(http, args.phone)
-        lang = args.lang or patient["preferred_lang"]
-        watched = await journey_ids(http, patient["id"])
+        lang = args.lang or (patient["preferred_lang"] if patient else None)
+        watched = await journey_ids(http, patient["id"]) if patient else set()
         ready = asyncio.Event()
         watcher = asyncio.create_task(watch(watched, ready))
         await asyncio.wait_for(ready.wait(), 10)
         print(
-            f"{BOLD}Anshin WhatsApp simulator{RESET} · patient {patient['id']} · lang {lang}"
+            f"{BOLD}Anshin WhatsApp simulator{RESET} · "
+            f"{'patient ' + patient['id'] if patient else 'a number not on record'}"
+            f" · lang {lang or 'by script'}"
             f"\n{DIM}Same endpoint as the web simulator. /quit or Ctrl-D to leave.{RESET}"
         )
         try:
@@ -121,14 +123,16 @@ async def main() -> None:
                 if not text:
                     continue
                 r = await http.post(
-                    f"/api/whatsapp/threads/{patient['id']}/messages",
-                    json={"body": text, "lang": lang},
+                    "/api/whatsapp/messages",
+                    json={"phone": args.phone, "body": text, "lang": lang},
                 )
                 if r.status_code >= 400:
                     say(f"{RED}  HTTP {r.status_code}: {r.text[:300]}{RESET}")
                     continue
                 await asyncio.sleep(0.2)  # let live events for this turn print first
                 say(f"{GREEN}{BOLD}anshin ›{RESET} {r.json()['reply']['body']}")
+                if (thread := r.json()["thread_id"]).startswith("pat_"):
+                    watched |= await journey_ids(http, thread)  # a journey opened by this turn
         finally:
             watcher.cancel()
     print()

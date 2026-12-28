@@ -1,6 +1,6 @@
 # Anshin
 
-Anshin is a multilingual (Kannada, Hindi, English) AI voice receptionist for Indian hospitals. Patients call (a browser WebRTC call through LiveKit, or a WhatsApp voice call through our own bridge) or message on WhatsApp (Meta's Cloud API; a simulated inbox for local development when no token is set). Anshin verifies them, registers and books them, confirms on WhatsApp, and escalates anything clinical to a duty nurse. Staff watch every call live on a dashboard. This repo is a hackathon prototype for CodeRed'26 (Cassette Labs PS 01), built by three people in roles A, B and C, and it is public. The current plan is **`plan.md`**, with one file per task in **`tasks/`**.
+Anshin is a multilingual (Kannada, Hindi, English) AI voice receptionist for Indian hospitals. Patients call (a browser WebRTC call through LiveKit, or a WhatsApp voice call through LiveKit's WhatsApp connector) or message on WhatsApp (Meta's Cloud API; a simulated inbox for local development when no token is set). Anshin verifies them, registers and books them, confirms on WhatsApp, and escalates anything clinical to a duty nurse. Staff watch every call live on a dashboard. This repo is a hackathon prototype for CodeRed'26 (Cassette Labs PS 01), built by three people in roles A, B and C, and it is public. The current plan is **`plan.md`** (section 11 is the finale plan), with one file per task in **`tasks/`**.
 
 ## The three rules (never break them)
 
@@ -27,8 +27,8 @@ Anshin is a multilingual (Kannada, Hindi, English) AI voice receptionist for Ind
 
 ## Scope fence
 
-- Build what `plan.md` and `tasks/` list. `plan.md` moves these into scope: one AWS EC2 server (Docker Compose + Caddy; not ECS/EKS/RDS), LiveKit Cloud, Meta's WhatsApp Cloud API (messages, templates, calls through our bridge), Sarvam speech, and the patient app as a PWA.
-- Everything else in `docs/FUTURE_SCOPE.md` stays out of scope (Cerbos, RLS, KMS, MFA, hash-chained audit, SIP/Exotel telephony, Langfuse/OTel, React Native, the 50-caller test console...). **Don't build it, even if it seems useful.** Mention it instead.
+- Build what `plan.md` and `tasks/` list. `plan.md` moves these into scope: one AWS EC2 server (Docker Compose + Caddy; not ECS/EKS/RDS), LiveKit Cloud, Meta's WhatsApp Cloud API (messages, templates, calls through LiveKit's WhatsApp connector), Sarvam speech, the patient app as a PWA, and the finale tasks in section 11, including the call lab (60 simulated-caller scenarios, `evals/call_lab/`).
+- Everything else in `docs/FUTURE_SCOPE.md` stays out of scope (Cerbos, RLS, KMS, MFA, hash-chained audit, SIP/Exotel telephony, Langfuse/OTel, React Native...). **Don't build it, even if it seems useful.** Mention it instead.
 
 ## Commands that exist
 
@@ -55,7 +55,7 @@ docker compose exec api python -m app.db.seed
 cd apps/web && npm run lint && npm run typecheck && npm run build
 ```
 
-Added by `plan.md` tasks (they exist only after that task is done): `make eval-conversations` (C-01), `docker compose -f docker-compose.prod.yml …` and `bash infra/deploy.sh` on the server (B-02), `make stt-eval` on Sarvam (A-01).
+Added by `plan.md` tasks (they exist only after that task is done): `make eval-conversations` (C-01), `make call-lab` (C-09), `docker compose -f docker-compose.prod.yml …` and `bash infra/deploy.sh` on the server (B-02), `make stt-eval` on Sarvam (A-01).
 
 Useful URLs: http://localhost:3000 (dashboard), http://localhost:8000/docs (API + mocks), http://localhost:8000/status (keys, service health). Deployed: `https://<host>` (see `infra/AWS.md`).
 
@@ -70,13 +70,13 @@ docker compose run --rm --no-deps --user "$(id -u):$(id -g)" \
 
 | Role | Name | Folders |
 |---|---|---|
-| **A** Voice and calls | Monalisha | `packages/anshin_core/anshin_core/speech/`, `services/agent/`, `services/wa_call_bridge/` (new), `services/safety/`, `data/eval_audio/`, `data/safety/` |
+| **A** Voice and calls | Monalisha | `packages/anshin_core/anshin_core/speech/`, `services/agent/`, `services/safety/`, `data/eval_audio/`, `data/safety/` |
 | **B** Platform and channels | Anurag | `services/api/` (routers, mocks, outbox, db, ws, scripts), `docker-compose*.yml`, `infra/`, `data/seed/`, `apps/web/` except the patient app and PWA files |
-| **C** Agent brain, tests and PWA | Jiten | `packages/anshin_core/` outside `speech/` (prompts, tools, journey, identity, safety logic, RAG, LLM, orchestrator, tests), `data/approved_docs/`, `evals/` (new), `apps/web/app/patient/`, `apps/web/components/patient/`, `apps/web/lib/patient.ts`, the PWA files (manifest, icons, service worker, offline page), `apps/web/app/try/` (new) |
+| **C** Agent brain, tests and PWA | Jiten | `packages/anshin_core/` outside `speech/` (prompts, tools, journey, identity, safety logic, RAG, LLM, orchestrator, tests), `data/approved_docs/`, `evals/` (with the call lab, `evals/call_lab/`), `apps/web/app/patient/`, `apps/web/components/patient/`, `apps/web/lib/patient.ts`, the PWA files (manifest, icons, service worker, offline page), `apps/web/app/try/` (new) |
 | **Shared** | all | `docs/CONTRACTS.md` + `anshin_core/models.py` + `apps/web/lib/types.ts` (change together, in one commit that the owners review), `anshin_core/config.py` and `.env.example` (each role adds only its own settings), `Makefile`, `docs/DECISIONS.md`, `README.md`, `CLAUDE.md`, `plan.md` (Status column only) |
 
 - Start every session by saying your role. Edit only your role's folders; ask the owner before you touch theirs, and name the file and the reason in the PR description.
-- Branches: `role-<a|b|c>/<task-id>` (for example `role-b/b-03`). Small PRs into `main`. `git pull --rebase` before you start and before you push. Never `git add .`; stage your own files.
+- Branches: one per role and finale stage, `role-<a|b|c>/stage-<n>` (for example `role-b/stage-1`), with one commit per task. PRs into `main`. `git pull --rebase` before you start and before you push. Never `git add .`; stage your own files.
 - Stubs are marked `TODO(role-a)`, `TODO(role-b)` or `TODO(role-c)`, by the role that owns the folder. Fill your own; don't silently take another role's.
 
 ## Contracts
