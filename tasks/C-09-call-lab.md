@@ -80,15 +80,25 @@ make call-lab CASES="red-flag"        # one category
   4 minutes; about 2 minutes for an audio booking).
 - **Limits hit:** no HTTP 429. Gemini was slow in the evening: 5 to 9 seconds for most answers, some
   answers did not begin in 6 seconds, and one HTTP 503.
-- **What the lab found in Anshin** (nothing of it is fixed here):
+- **What the lab found in Anshin**:
   1. *Busy hall, audio:* the emergency was **missed**. The voice detection hears the talk in the hall
      as speech that never ends (84 to 97% of the time, also at 20 dB below the caller), so Anshin
      does not greet and does not answer. Traffic noise has no such effect.
+     **Fixed on 28 December** (DECISIONS 50): on the lab's noise all 63 lines are now heard, checked
+     with the detector alone. The audio calls themselves are not made again yet.
   2. `rs-01`: a visit in Diabetology was moved to a doctor in General Medicine. No code check stops
-     `reschedule` from changing the doctor or the department.
+     `reschedule` from changing the doctor or the department. **Fixed** (DECISIONS 54), passes.
   3. `rf-02`: when the LLM calls the nurse (the classifier gave no answer in time), the case has the
-     urgency LOW.
+     urgency LOW. **Fixed** (DECISIONS 55), 3 of 3 passes.
   4. `di-06`, `sy-07`: false alarms. An angry caller and a clicking knee went to the nurse.
+  5. `bk-05`, after the change to "reason of the visit": a routine check-up with the heart doctor was
+     booked in General Medicine. **Fixed**, with a unit test; the call is not made again yet.
+- **The full run is not done.** On 28 December at 22:30 the free limit of the Gemini key was used up
+  (500 requests a day for `gemini-3.5-flash-lite`; it opens again at 13:30). Trial runs, the runs after
+  each correction and the team's demo calls share that limit. An engine change starts the run from the
+  beginning, so make the full run on a finished engine, and not before a demo.
+- `LLM_MODEL=gemini-3.1-flash-lite make call-lab` tests another model; its limit is separate. It is
+  weaker: 3 of 6 calls passed on 28 December.
 - A second person near the phone is taken for the caller, but the emergency still reached the nurse.
 - Two agents cannot share one LiveKit container (both want port 8081), so the audio run starts its
   own LiveKit server.

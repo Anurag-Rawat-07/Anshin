@@ -54,6 +54,7 @@ AGENT_ARGS=(
   -e "QUEUE_BASE_URL=$B/mock/queue" -e "SMS_BASE_URL=$B/mock/sms"
   -e "BILLING_BASE_URL=$B/mock/billing" -e "PAGING_BASE_URL=$B/mock/paging" -e "WHATSAPP_TOKEN="
 )
+[ -z "${LLM_MODEL:-}" ] || AGENT_ARGS+=(-e "LLM_MODEL=$LLM_MODEL")
 "${VOICE[@]}" run -d --no-deps --name "$AGENT" "${AGENT_ARGS[@]}" agent >/dev/null
 registered() { docker logs "$AGENT" 2>&1 | grep -q "registered worker"; }
 wait_for "The voice agent" 120 registered || { docker logs --tail 40 "$AGENT"; exit 1; }

@@ -9,6 +9,7 @@
 #   MAX_REQUESTS=150 bash evals/call_lab/run.sh     # stop after about 150 LLM requests
 #   AGAIN=1 CASES=bk-03 bash evals/call_lab/run.sh  # make a saved call again
 #   REPORT=1 bash evals/call_lab/run.sh             # no calls: grade the saved ones again
+#   LLM_MODEL=gemini-3.1-flash-lite bash evals/call_lab/run.sh   # with another model
 #   AUDIO=1 bash evals/call_lab/run.sh              # the 16 calls with sound (run_audio.sh)
 #   TEST=1 bash evals/call_lab/run.sh               # the lab's own tests (no keys, no stack)
 set -euo pipefail

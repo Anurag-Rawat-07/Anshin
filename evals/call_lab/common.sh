@@ -12,6 +12,8 @@ PARTS=(packages/anshin_core/anshin_core services/api/app services/agent/agent se
 ENGINE_SHA="$(git log -1 --format=%h -- "${PARTS[@]}")"
 CHANGED="$(git status --porcelain -- "${PARTS[@]}"; git diff HEAD -- "${PARTS[@]}")"
 [ -z "$CHANGED" ] || ENGINE_SHA="$ENGINE_SHA-changed-$(printf %s "$CHANGED" | git hash-object --stdin | cut -c1-6)"
+# Another model than the one in .env (LLM_MODEL=... make call-lab) is a run of its own.
+[ -z "${LLM_MODEL:-}" ] || ENGINE_SHA="$ENGINE_SHA-$LLM_MODEL"
 RUN_DIR="/evals/call_lab/runs/$ENGINE_SHA"
 mkdir -p "evals/call_lab/runs/$ENGINE_SHA/audio"
 
@@ -38,3 +40,4 @@ API_ARGS=(
   -e "GIT_SHA=$(git rev-parse --short HEAD)" -e "EVAL_SERVER=${EVAL_SERVER:-laptop}"
   -e "CASES=" -e "LAB_CASES=${CASES:-}" -e "AGAIN=${AGAIN:-}"
 )
+[ -z "${LLM_MODEL:-}" ] || API_ARGS+=(-e "LLM_MODEL=$LLM_MODEL")
