@@ -107,6 +107,14 @@ llm_key_not_set:
   en: "I can hear you, but my language model key is not set yet, so I cannot answer. Please ask the team to add it."
   kn: "ನಿಮ್ಮ ಮಾತು ಕೇಳಿಸುತ್ತಿದೆ, ಆದರೆ ಉತ್ತರಿಸಲು ಬೇಕಾದ ಕೀ ಇನ್ನೂ ಸೇರಿಸಿಲ್ಲ."
   hi: "मैं आपको सुन पा रही हूँ, लेकिन जवाब देने के लिए ज़रूरी की अभी सेट नहीं है।"
+visit_booked:  # code says it when the LLM fails after the booking
+  en: "The visit is booked: {when} with {doctor}."
+  kn: "{when}, {doctor} ಅವರ ಬಳಿ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಬುಕ್ ಆಗಿದೆ."
+  hi: "{when}, {doctor} के साथ अपॉइंटमेंट बुक हो गया है।"
+visit_sent:
+  en: "I've sent the details on WhatsApp."
+  kn: "ವಿವರಗಳನ್ನು ವಾಟ್ಸಾಪ್‌ನಲ್ಲಿ ಕಳುಹಿಸಿದ್ದೇನೆ."
+  hi: "पूरी जानकारी WhatsApp पर भेज दी है।"
 engine_not_ready:
   en: "Sorry, I cannot help with that yet. The front desk will call you back."
   kn: "ಕ್ಷಮಿಸಿ, ಇದಕ್ಕೆ ಈಗ ಸಹಾಯ ಮಾಡಲು ಆಗುತ್ತಿಲ್ಲ. ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ ನಿಮಗೆ ಕರೆ ಬರುತ್ತದೆ."

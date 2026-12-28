@@ -80,6 +80,9 @@ class CallContext:
     case_id: str | None = None
     #: set by a tool: code says this line and the turn ends, so the LLM cannot reword it
     closing_line: str | None = None
+    #: the visit that was booked or moved in this turn (the tool's result, and "sent" once the
+    #: confirmation is on its way): if the LLM then fails, code tells the caller
+    turn_booking: dict[str, Any] | None = None
 
     # ---- wiring (set by the channel adapter; all optional so tests stay small)
     store: EngineStore | None = None
