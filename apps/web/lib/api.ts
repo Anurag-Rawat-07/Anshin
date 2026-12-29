@@ -1,4 +1,5 @@
 import type {
+  AlarmVerdict,
   CallbackTicket,
   CallDetail,
   CallSummary,
@@ -71,10 +72,16 @@ export const api = {
     post<Escalation>(`/api/dashboard/escalations/${id}/accept`, { staff }),
   joinEscalation: (id: string, staff = "nurse-on-duty") =>
     post<StaffJoinResponse>(`/api/dashboard/escalations/${id}/join`, { staff }),
-  resolveEscalation: (id: string, resume: ResolveMode, staff = "nurse-on-duty") =>
+  resolveEscalation: (
+    id: string,
+    resume: ResolveMode,
+    verdict: AlarmVerdict | null = null,
+    staff = "nurse-on-duty",
+  ) =>
     post<Escalation & { result: string }>(`/api/dashboard/escalations/${id}/resolve`, {
       staff,
       resume,
+      verdict,
     }),
   latency: () => req<LatencyResponse>("/api/dashboard/latency"),
   callbacks: () => req<CallbackTicket[]>("/api/dashboard/callbacks"),

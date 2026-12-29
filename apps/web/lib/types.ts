@@ -203,7 +203,13 @@ export interface Escalation {
   /** The number the caller used, else the patient's. Reveal with `escalation_id`. */
   phone_masked: string | null;
   callback: { id: string; status: string; due_at: string | null } | null;
+  /** What the alarm was. Only the person who closes the case says it. */
+  verdict: AlarmVerdict | null;
+  /** Calls to the nurse from the same number in the 30 days before; null: number not known. */
+  earlier_alarms: ({ times: number } & Record<AlarmVerdict, number>) | null;
 }
+
+export type AlarmVerdict = "emergency" | "worry" | "misuse";
 
 /** POST /api/dashboard/escalations/{id}/join: a staff token for the live call's room. */
 export interface StaffJoinResponse {

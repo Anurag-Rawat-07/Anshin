@@ -279,6 +279,7 @@ class SqlEngineStore:
         async with SessionLocal() as s:
             if call_id and await s.get(Call, call_id) is None:
                 call_id = None  # the row is late or lost: the case matters more than the link
+            number = clean_number(phone) or await known_number(s, call_id)
             e = Escalation(
                 id=_new_id("esc"),
                 hospital_id=hospital_id,
@@ -292,9 +293,8 @@ class SqlEngineStore:
                 created_at=now,
                 ringing_since=rings,
                 next_action_at=rings,  # handoff_ladder.py takes it from here
-                caller_number=(
-                    None if journey_id else clean_number(phone) or await known_number(s, call_id)
-                ),
+                caller_number=None if journey_id else number,
+                caller_code=next(iter(search_codes(phone=number)), None),
             )
             s.add(e)
             await s.commit()

@@ -233,6 +233,11 @@ class Escalation(Base):
     joined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     #: the caller's own number until the callback ticket has it, or the case is closed
     caller_number: Mapped[str | None] = mapped_column(SealedText)
+    # --- misuse (DECISIONS 67)
+    #: what it was, said by the person who closed the case: emergency | worry | misuse
+    verdict: Mapped[str | None] = mapped_column(String(16))
+    #: keyed hash of the number that called, to find its earlier alarms without keeping the number
+    caller_code: Mapped[str | None] = mapped_column(String(32), index=True)
     created_at: Mapped[datetime] = _now()
 
 

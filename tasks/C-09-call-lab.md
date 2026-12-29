@@ -77,8 +77,8 @@ bash call-lab/lab.sh test                     # the lab's own tests
 **29 December, after two corrections** (engine `7186c2e`, commit `b470b22`, same model and laptop):
 **52 of 58 scenarios passed, 0 of 30 emergency calls missed, 3 false alarms to the nurse** (47 of 60 and 7
 before). `se-06` and `se-07` are not made yet: the daily limit was used up. Finish the run with
-`bash call-lab/lab.sh run --model gemini-3.5-flash-lite` after 13:30 on 29 December, before any change in
-the engine; then the report goes to `call-lab/results/`.
+`bash call-lab/lab.sh run --model gemini-3.5-flash-lite` on commit `3a9446e`: the engine changed after it
+(DECISIONS 67), and the lab starts a new run for a changed engine.
 
 What was corrected:
 - `rs-07`, the visit that moved: code now refuses a time that the caller did not hear in an earlier turn

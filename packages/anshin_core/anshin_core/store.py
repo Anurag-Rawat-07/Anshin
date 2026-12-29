@@ -154,7 +154,9 @@ class EngineStore(Protocol):
         phone: str | None = None,
     ) -> str:
         """A case in the nurse queue. ``journey_id`` is None for a caller who is not
-        identified. An urgent case starts the handoff ladder (``handoff/ladder.py``)."""
+        identified. An urgent case starts the handoff ladder (``handoff/ladder.py``).
+        ``phone``: the number that called. It is kept only without a journey; earlier alarms
+        from the same number are found by a keyed hash."""
         ...
 
     async def case_closed(self, escalation_id: str) -> bool:

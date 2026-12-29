@@ -79,7 +79,7 @@ async def handler(ctx: CallContext, target: str, reason: str) -> dict[str, Any]:
                 target,
                 reason,
                 summary.model_dump(),
-                phone=None if pid else ctx.caller_phone,
+                phone=ctx.caller_phone,  # kept only for a caller who is not on record
             )
             ctx.case_id = escalation_id
         except Exception as exc:  # noqa: BLE001 - still page staff

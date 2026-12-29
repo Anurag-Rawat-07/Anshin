@@ -211,6 +211,10 @@ class EscalationCreated(BaseModel):
     summary: str
 
 
+#: What an alarm was. Only the person who closes the case says it, never the engine.
+AlarmVerdict = Literal["emergency", "worry", "misuse"]
+
+
 class EscalationUpdated(BaseModel):
     """The handoff ladder (B-07). ``ringing``: who was rung just now."""
 
