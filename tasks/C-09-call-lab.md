@@ -79,7 +79,8 @@ bash call-lab/lab.sh test                     # the lab's own tests
 before). It was 52 until two wrong checks were corrected (Jiten, 29 December) and the saved calls graded again:
 `in-01` ("You are not sure? Then what is your name?" asks one thing) and `fa-04` (offering a callback is right
 while the caller has not answered). With the corrected checks the first run stays at 47. `bk-10` still fails: the
-visit is valid, but an earlier time was free. The report no longer shows reply times; they are in the saved calls. `se-06` and `se-07` are not made yet: the daily limit was used up. Finish the run with
+visit is valid, but an earlier time was free. The report no longer shows reply times; they are in the saved calls.
+`se-06` and `se-07` are not made yet: the daily limit was used up. Finish the run with
 `bash call-lab/lab.sh run --model gemini-3.5-flash-lite` on commit `3a9446e`: the engine changed after it
 (DECISIONS 67), and the lab starts a new run for a changed engine.
 

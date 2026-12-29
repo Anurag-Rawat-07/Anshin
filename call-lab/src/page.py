@@ -231,10 +231,10 @@ def render(
     old = sum(passed_before(runs) for runs in by_id.values())
     changed = sum(passed(runs) != passed_before(runs) for runs in by_id.values())
     corrected = (
-        f"<p class='soft' style='margin-top:16px'>After this run we corrected checks that were wrong in {changed} "
-        f"{'scenario' if changed == 1 else 'scenarios'}, and graded all saved calls "
-        f"again; no call was made again. Before that, {old} of {len(by_id)} passed. The corrected "
-        "calls say so.</p>"
+        "<p class='soft' style='margin-top:16px'>After this run we corrected checks that were "
+        f"wrong in {changed} {'scenario' if changed == 1 else 'scenarios'}, and graded all saved "
+        f"calls again; no call was made again. Before that, {old} of {len(by_id)} passed. The "
+        "corrected calls say so.</p>"
         if changed
         else ""
     )
