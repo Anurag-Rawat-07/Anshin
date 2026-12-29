@@ -26,6 +26,7 @@ x-anshin: &anshin
   LIVEKIT_API_KEY: devkey
   LIVEKIT_API_SECRET: secret
   DATA_DIR: /engine/data
+  LLM_BACKUP_MODEL: ""  # a run tests one model
   JOURNEY_SCHEDULER_ENABLED: "false"
   # Encryption is on, as in the real product. This database has only made-up patients.
   PII_KEY: only-for-the-made-up-patients-of-the-call-lab

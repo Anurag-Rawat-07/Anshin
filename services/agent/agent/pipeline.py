@@ -117,7 +117,7 @@ WAKE_TRIES = 10  # requests to the safety classifier at the start of a call
 MAX_REPROMPTS = 2  # in a row, for silence and for speech we could not make out
 MIN_UNHEARD_S = 0.6  # shorter sounds without words are noise, not a caller to ask again
 MAX_KEYPAD_PROMPTS = 2  # speech recognition fails more often than this in a row -> callback
-FIRST_WORD_S = 1.2  # nothing to say for this long -> "one moment", also during a tool round
+FIRST_WORD_S = 2.5  # nothing to say for this long -> "one moment"; a typing sound plays before it
 STILL_WORKING_S = 6.0  # no word of the answer for this long -> "I'm still checking"
 WAIT_FOR_CALLER_S = 5.0  # a line that is not an answer waits for the caller to finish
 #: speech without a pause for this long is checked for an emergency at once; after twice this
@@ -1117,6 +1117,8 @@ class CallPipeline:
                 filtered = filter_sentence(out.text, lang=self.lang)
                 if out.kind == "holding_line":
                     plain_wait = filtered.text.strip() == holding_line("one_moment", self.lang)
+                    if plain_wait and not reply.said:
+                        continue  # _from_queue says it, if there is no word after FIRST_WORD_S
                     text = self._one_moment(reply) if plain_wait else filtered.text
                     if text:
                         await reply.queue.put(text)

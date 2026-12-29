@@ -503,7 +503,7 @@ async def test_a_quick_answer_has_no_one_moment(call):
 
 
 async def test_one_moment_is_not_always_the_same(call, monkeypatch):
-    call.p.s.llm_first_token_timeout_ms = 10
+    monkeypatch.setattr(pl, "FIRST_WORD_S", 0.01)
     await call.start()
     for n in range(2):
         call.p.llm = slow(0.05, f"Answer {n}.")
@@ -671,7 +671,9 @@ def test_connections_outlive_a_pause_between_turns():
         gemini_api_key="x",
         llm_api_key="",
     )
-    clients = [net.http_client(), net.get_agent_stt(s)._client, net.get_agent_llm(s)._client]
+    llm = net.get_agent_llm(s)
+    clients = [net.http_client(), net.get_agent_stt(s)._client]
+    clients += [llm.first._client, llm.second._client]
     for c in clients:
         assert c._transport._pool._keepalive_expiry == net.KEEP_OPEN_S
     assert not net.get_agent_llm(Settings(_env_file=None, gemini_api_key="", llm_api_key=""))

@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     openai_compatible_base_url: str = ""
     openai_compatible_api_key: str = ""
     llm_model: str = "gemini-3.5-flash-lite"
+    #: asked too when the model has said nothing after LLM_BACKUP_AFTER_MS, or fails; the first
+    #: answer counts (llm/backup.py). Only with LLM_PROVIDER=gemini; empty = off
+    llm_backup_model: str = "gemini-3.1-flash-lite"
+    llm_backup_after_ms: int = 1200
     # No LLM key: answer from the rule-based demo script (llm/scripted.py) instead of
     # "Key not set". Its proposals still go through the guards. false -> listen-only.
     demo_script: bool = True

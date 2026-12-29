@@ -59,7 +59,9 @@ def test_key_not_set_for_openai_compatible_needs_url_and_key() -> None:
 
 
 def test_key_set_returns_provider_with_config_timeout() -> None:
-    p = get_llm(Settings(_env_file=None, gemini_api_key="k", llm_http_timeout_ms=4000))
+    p = get_llm(
+        Settings(_env_file=None, gemini_api_key="k", llm_http_timeout_ms=4000, llm_backup_model="")
+    )
     assert isinstance(p, GeminiProvider) and p
     assert p._client.timeout.read == 4.0
 

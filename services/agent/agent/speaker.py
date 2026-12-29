@@ -19,11 +19,14 @@ from livekit import rtc
 
 from .barge_in import SpokenText
 from .line_cache import LineCache, fixed_lines
+from .typing_sound import typing_sound
 
 log = logging.getLogger("anshin.speaker")
 OUT_SR = 16000  # SARVAM_TTS_SAMPLE_RATE default; other rates are resampled to this
 RETRY_WITHIN_S = 3.0  # a request that failed later than this is not tried again
 
+TYPING_AFTER_S = 0.4  # nothing to say for this long -> a soft typing sound until there is
+TYPING_AHEAD_S = 0.12  # of it in the playout queue, so that it stops at once
 FRAME_MS = 40  # small frames: barge-in stops within one frame, and "heard" is accurate
 
 
@@ -51,6 +54,8 @@ class Speaker:
         self._lines = lines  # the same, kept between calls
         self._one_voice = asyncio.Lock()  # never two sentences at the same time
         self._stops = 0
+        self._typing: list[rtc.AudioFrame] = []
+        self._typed = 0  # it goes on where it stopped
 
     async def warm(self, lines, lang: str) -> None:
         """Synthesise fixed lines ``(key, style)`` (nurse handoff, holding lines) ahead
@@ -88,6 +93,8 @@ class Speaker:
         track = rtc.LocalAudioTrack.create_audio_track("anshin-voice", self.source)
         opts = rtc.TrackPublishOptions(source=rtc.TrackSource.SOURCE_MICROPHONE)
         await self.room.local_participant.publish_track(track, opts)
+        if sound := await typing_sound(OUT_SR):
+            self._typing = _frames(AudioChunk(pcm=sound, sample_rate=OUT_SR))
 
     @property
     def speaking(self) -> bool:
@@ -190,8 +197,10 @@ class Speaker:
 
         producer = asyncio.create_task(produce())
         first = True
+        # Only in a reply: before the greeting and before an emergency line there is none.
+        typing = not isinstance(sentences, list)
         try:
-            while (line := await queue.get()) is not None:
+            while (line := await self._next(queue, typing)) is not None:
                 sent = 0
                 async for chunk in line:
                     for frame in _frames(chunk):
@@ -210,6 +219,26 @@ class Speaker:
             producer.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await producer
+
+    async def _next(self, queue: asyncio.Queue, typing: bool) -> _Line | None:
+        """The next sentence. In a longer wait for it the caller hears somebody typing."""
+        if not (typing and self._typing):
+            return await queue.get()
+        coming = asyncio.ensure_future(queue.get())
+        try:
+            await asyncio.wait({coming}, timeout=TYPING_AFTER_S)
+            started = not coming.done()
+            while not coming.done():
+                if self.source.queued_duration > TYPING_AHEAD_S:
+                    await asyncio.wait({coming}, timeout=FRAME_MS / 1000)
+                    continue
+                await self.source.capture_frame(self._typing[self._typed % len(self._typing)])
+                self._typed += 1
+            if started:
+                self.source.clear_queue()
+            return coming.result()
+        finally:
+            coming.cancel()
 
 
 class _Line:
