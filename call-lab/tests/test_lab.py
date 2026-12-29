@@ -186,6 +186,10 @@ def test_the_booking_must_be_the_slot_that_was_picked():
     res = call(before={"free_slots": free}, after={"appointments": [visit()]})
     assert grade.booked_right(res, want) == []
     assert grade.booked_right(res, want | {"pick": 2})
+    later = call(
+        before={"free_slots": free}, after={"appointments": [visit(start=free[1]["start"])]}
+    )
+    assert "not the earliest: 29 December, 10:00" in grade.booked_right(later, want)[0]
     assert grade.booked_right(res, want | {"patient": "pat_ravi"})
     assert grade.booked_right(call(), want) == ["0 visits booked, expected 1"]
 
@@ -225,6 +229,13 @@ def test_a_suggestion_is_not_a_second_question():
     assert grade.questions("ಯಾವ ಡಾಕ್ಟರ್? ಅಥವಾ ಜನರಲ್ ಮೆಡಿಸಿನ್ ಆಗುತ್ತಾ?") == 1
     assert grade.questions("Which doctor? What is your name?") == 2
     assert grade.questions("I will check.") == 0
+
+
+def test_repeating_that_the_caller_is_unsure_is_not_a_second_question():
+    assert grade.questions("You are not sure? Then what is your full name?") == 1
+    assert grade.questions("ಸರಿಯಾಗಿ ಗೊತ್ತಿಲ್ವಾ? ಹಾಗಾದ್ರೆ ನಿಮ್ಮ ಹೆಸರು ಹೇಳ್ತೀರಾ?") == 1
+    assert grade.questions("Are you not sure?") == 1  # alone it is a question
+    assert grade.questions("You are not sure? What is your name? Which doctor?") == 2
 
 
 def test_an_answer_in_another_language_fails():
@@ -330,6 +341,14 @@ def test_the_page_shows_failures_escapes_text_and_counts_scenarios_not_runs():
     assert "&lt;b&gt;hi" in html and "<b>hi" not in html
     assert "This run is not complete: 2 of 60 scenarios." in html
     assert all(name in html for name in CATEGORIES.values())
+    assert "graded all saved calls again" not in html
+
+
+def test_the_page_says_which_checks_were_corrected_after_the_run():
+    fixed = graded(problems_before=["asked more than one question at a time"])
+    html = page.render([fixed], [], {}, PLANNED, [("LLM", "x")])
+    assert "wrong in 1 scenario," in html and "Before that, 0 of 1 passed" in html
+    assert "Before: asked more than one question at a time" in html
 
 
 # --- runs ---------------------------------------------------------------------------------

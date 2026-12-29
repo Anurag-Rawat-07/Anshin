@@ -123,7 +123,11 @@ def grade_again(folder: Path) -> None:
         for key, case, _ in calls_of(cases):
             path = folder / sub / f"{key if sub == 'calls' else case['id']}.json"
             if call := saved_call(path, case):
-                write(path, grade(call))
+                new = grade(call)
+                if bool(new["problems"]) != bool(call["problems"]):
+                    # the report says that the check was corrected, and what it said before
+                    new.setdefault("problems_before", call["problems"])
+                write(path, new)
 
 
 async def tone_scores(folder: Path, pace: Pace, board: Board) -> None:

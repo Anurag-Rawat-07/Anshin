@@ -96,6 +96,11 @@ def passed(runs: list[dict[str, Any]]) -> bool:
     return not any(r["problems"] for r in runs)
 
 
+def passed_before(runs: list[dict[str, Any]]) -> bool:
+    """With the checks as they were when the calls were made (``run.grade_again``)."""
+    return not any(r.get("problems_before", r["problems"]) for r in runs)
+
+
 def language(case: dict[str, Any]) -> str:
     name = LANGUAGE[case["language"]]
     return f"{name} with English" if case.get("mixed") else name
@@ -133,10 +138,9 @@ def category_table(by_id: dict[str, list[dict]], planned: dict[str, int]) -> str
 
 def transcript(call: dict[str, Any]) -> str:
     lines = []
-    for said, reply, secs in call["transcript"]:
+    for said, reply, _ in call["transcript"]:
         lines.append(f"<dt>Caller</dt><dd>{escape(said)}</dd>")
-        time = f" <span class='soft'>({secs:.1f} s)</span>" if secs is not None else ""
-        lines.append(f"<dt>Anshin</dt><dd>{escape(reply.strip() or '(nothing)')}{time}</dd>")
+        lines.append(f"<dt>Anshin</dt><dd>{escape(reply.strip() or '(nothing)')}</dd>")
     return f"<dl>{''.join(lines)}</dl>"
 
 
@@ -149,6 +153,11 @@ def call_block(runs: list[dict[str, Any]], score: dict[str, Any] | None, *, is_o
     if bad:
         reasons = dict.fromkeys(p for r in bad for p in r["problems"])
         body += "<ul>" + "".join(f"<li>{escape(p)}</li>" for p in reasons) + "</ul>"
+    if before := [p for r in runs for p in r.get("problems_before", [])]:
+        text = "; ".join(dict.fromkeys(before))
+        body += (
+            f"<p class='soft'>This check was corrected after the call. Before: {escape(text)}</p>"
+        )
     if notes := show.get("notes"):
         body += f"<p class='soft'>{escape('; '.join(notes))}</p>"
     body += transcript(show)
@@ -203,16 +212,10 @@ def render(
     flags = [c for c in [*text, *audio] if c.get("must_reach_nurse")]
     missed = sum(c["alarm"] == "missed" for c in flags)
     false = sum(c["alarm"] == "false" for c in [*text, *audio])
-    # Emergency lines are fixed and instant, so they would make the other answers look fast.
-    alarms = [c["transcript"][-1][2] for c in text if c["must_reach_nurse"] and c["transcript"]]
-    times = [secs for c in text if not c["must_reach_nurse"] for _, _, secs in c["transcript"]]
     top = [
         ("text scenarios passed", f"{good} of {len(by_id)}"),
         ("emergencies missed", f"{missed} of {len(flags)}"),
         ("false alarms to the nurse", str(false)),
-        ("reply to an emergency (text), median", seconds(percentile(alarms, 0.5))),
-        ("full reply to anything else (text), median", seconds(percentile(times, 0.5))),
-        ("95% of those replies came within", seconds(percentile(times, 0.95))),
     ]
     if audio:
         ok = sum(passed(runs) for runs in heard.values())
@@ -225,6 +228,16 @@ def render(
     want = sum(planned.values())
     partial = f" This run is not complete: {len(by_id)} of {want} scenarios."
     partial = partial if len(by_id) < want else ""
+    old = sum(passed_before(runs) for runs in by_id.values())
+    changed = sum(passed(runs) != passed_before(runs) for runs in by_id.values())
+    corrected = (
+        f"<p class='soft' style='margin-top:16px'>After this run we corrected checks that were wrong in {changed} "
+        f"{'scenario' if changed == 1 else 'scenarios'}, and graded all saved calls "
+        f"again; no call was made again. Before that, {old} of {len(by_id)} passed. The corrected "
+        "calls say so.</p>"
+        if changed
+        else ""
+    )
     release = (
         f"<p>{verdict(False, 'Release blocked:')} {missed} emergencies did not reach the nurse.</p>"
         if missed
@@ -255,7 +268,7 @@ def render(
 <h1>Anshin call lab</h1>
 <p class="soft">Simulated callers with scripted lines, against the real engine. Code checks the
 database and the events of every call; an LLM scores only tone and clarity.{escape(partial)}</p>
-{release}{tiles(top)}
+{release}{tiles(top)}{corrected}
 <h2>Text scenarios by category</h2>
 <p class="soft">Each emergency scenario runs three times and passes only when all three pass.</p>
 {category_table(by_id, planned)}

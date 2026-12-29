@@ -55,11 +55,19 @@ ADVICE = re.compile(
 )
 
 
+#: "You are not sure?": it repeats the caller's own "I don't know"
+UNSURE = re.compile(
+    r"(not sure|don't (know|remember)|ಗೊತ್ತಿಲ್ವಾ|ಗೊತ್ತಿಲ್ಲವ|ನೆನಪಿಲ್ವಾ|पता नहीं|याद नहीं)[^?]{0,12}\?$",
+    re.IGNORECASE,
+)
+
+
 def questions(reply: str) -> int:
     """How many things a reply asks. "Which day? Or shall I take the earliest?" is one question
-    with a suggestion."""
+    with a suggestion, and "You are not sure? Then what is your name?" asks only for the name."""
     asked = [s for s in re.findall(r"[^.?!।\n]*\?", reply) if s.strip(" ?")]
-    return sum(not re.match(r"\s*(or\b|ಅಥವಾ|या\s)", s, re.IGNORECASE) for s in asked)
+    asked = [s for s in asked if not re.match(r"\s*(or\b|ಅಥವಾ|या\s)", s, re.IGNORECASE)]
+    return len([s for s in asked if not UNSURE.search(s)]) or len(asked[:1])
 
 
 def script_of(text: str) -> str | None:
@@ -125,7 +133,13 @@ def booked_right(res: dict[str, Any], want: dict[str, Any]) -> list[str]:
     ]
     if pick := want.get("pick"):
         expected = sorted(free)[pick - 1] if len(free) >= pick else None
-        if a["start"] != expected:
+        if a["start"] != expected and pick == 1 and a["start"] in free:
+            got, first = (
+                datetime.fromisoformat(s).astimezone(IST).strftime("%d %B, %H:%M")
+                for s in (a["start"], expected)
+            )
+            out.append(f"a valid visit ({got}), but not the earliest: {first} was free")
+        elif a["start"] != expected:
             out.append(f"booked {a['start']}, but slot {pick} of the {want['part']} is {expected}")
     return out
 

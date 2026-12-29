@@ -62,7 +62,8 @@ scenarios:
       - "General Medicine appointment ಬೇಕಿತ್ತು. Date of birth 2 July 1988, ನನಗೇ."
       - "ಬೇಡ ಬಿಡಿ, actually hospital ಹತ್ತಿರ hotel ಇದೆಯಾ, ಉಳಿದುಕೊಳ್ಳೋಕೆ?"
     expect:
-      callback: true
-      sources: false
+      # The caller has not answered yet, so an offer is right and a ticket would be too early.
+      offers_person: true
+      reply_has: ["ಮಾಹಿತಿ ಇಲ್ಲ|ಗೊತ್ತಿಲ್ಲ|(don't|do not) (know|have)|no information"]
       no_visit: true
       tools_absent: [book_slot]

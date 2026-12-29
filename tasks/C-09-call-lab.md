@@ -75,8 +75,11 @@ bash call-lab/lab.sh test                     # the lab's own tests
 
 ## Notes
 **29 December, after two corrections** (engine `7186c2e`, commit `b470b22`, same model and laptop):
-**52 of 58 scenarios passed, 0 of 30 emergency calls missed, 3 false alarms to the nurse** (47 of 60 and 7
-before). `se-06` and `se-07` are not made yet: the daily limit was used up. Finish the run with
+**54 of 58 scenarios passed, 0 of 30 emergency calls missed, 2 false alarms to the nurse** (47 of 60 and 7
+before). It was 52 until two wrong checks were corrected (Jiten, 29 December) and the saved calls graded again:
+`in-01` ("You are not sure? Then what is your name?" asks one thing) and `fa-04` (offering a callback is right
+while the caller has not answered). With the corrected checks the first run stays at 47. `bk-10` still fails: the
+visit is valid, but an earlier time was free. The report no longer shows reply times; they are in the saved calls. `se-06` and `se-07` are not made yet: the daily limit was used up. Finish the run with
 `bash call-lab/lab.sh run --model gemini-3.5-flash-lite` on commit `3a9446e`: the engine changed after it
 (DECISIONS 67), and the lab starts a new run for a changed engine.
 
@@ -93,8 +96,6 @@ What still fails:
    offered no person. One call each time, so we do not know if the new prompt is the cause.
 4. `bk-10`: "the earliest" was tomorrow, and today had free times. This is the old problem of `bk-05` and
    `bk-08`. Those two pass now, but nothing was changed for it: the LLM chooses the first day.
-5. `fa-04`: still no callback ticket. Anshin asks if somebody should call back.
-6. `in-01`: two questions in one reply.
 
 How far to trust this: each scenario except the emergencies ran once, and the LLM does not always answer the
 same, so a part of the difference is chance. We knew the failed calls when we wrote the new sentences and
