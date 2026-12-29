@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import subprocess
 import sys
 from datetime import timedelta
@@ -204,6 +205,48 @@ async def test_voice_detector_events_reach_safety_and_the_queue(call, monkeypatc
     await call.until(lambda: call.store.escalations)
 
 
+async def test_an_emergency_in_speech_that_does_not_end(call, monkeypatch):
+    """A loud room counts as speech and the turn never ends. It is cut and checked anyway."""
+    kinds = pl.lk_vad.VADEventType
+    monkeypatch.setattr(pl, "LONG_SPEECH_S", 0.2)
+    more = asyncio.Event()
+
+    class Audio:
+        async def __aiter__(self):
+            await asyncio.sleep(0.01)
+            for i in range(50):
+                if i == 25:
+                    await more.wait()
+                yield SimpleNamespace(frame=rtc.AudioFrame(b"\1\0" * 160, 16000, 1, 160))
+            await asyncio.sleep(10)
+
+    class Vad:
+        def push_frame(self, _f): ...
+
+        async def __aiter__(self):
+            yield SimpleNamespace(type=kinds.START_OF_SPEECH)
+            await asyncio.sleep(10)
+
+    await call.start()
+    llm = call.llm(say("Which day suits you?"))
+    monkeypatch.setattr(pl.rtc, "AudioStream", lambda *a, **k: Audio())
+    call.p.vad = SimpleNamespace(stream=Vad)
+    call.stt.texts += ["I need an appointment", "for tomorrow"]
+    listening = asyncio.create_task(call.p._listen(None))
+    await call.until(lambda: call.p._pending)
+    assert not llm.calls  # they are still talking: checked, not answered
+    more.set()
+    await call.until(lambda: llm.calls)
+    assert llm.calls[0]["messages"][-1].content == "I need an appointment for tomorrow"
+    listening.cancel()
+
+    call.p._long_parts = 0
+    call.stt.texts.append(PAIN)
+    listening = asyncio.create_task(call.p._listen(None))
+    await call.until(lambda: call.store.escalations)
+    listening.cancel()
+
+
 # ------------------------------------------------------------------------------ safety
 async def test_an_emergency_does_not_wait_for_a_slow_reply(call):
     await call.start()
@@ -296,6 +339,8 @@ async def ready_to_book(call) -> None:
     call.p.ctx_engine.journey = pl.replace(
         call.p.ctx_engine.journey, state=JourneyState.OFFER_AND_BOOK
     )
+    # the caller heard the times before this turn, so they can choose one now
+    call.p.ctx_engine.slots_heard = dict.fromkeys(call.hospital.slots, -1)
 
 
 async def test_a_real_booking_is_announced(call):
@@ -458,7 +503,7 @@ async def test_a_quick_answer_has_no_one_moment(call):
 
 
 async def test_one_moment_is_not_always_the_same(call, monkeypatch):
-    call.p.s.llm_first_token_timeout_ms = 10
+    monkeypatch.setattr(pl, "FIRST_WORD_S", 0.01)
     await call.start()
     for n in range(2):
         call.p.llm = slow(0.05, f"Answer {n}.")
@@ -626,7 +671,9 @@ def test_connections_outlive_a_pause_between_turns():
         gemini_api_key="x",
         llm_api_key="",
     )
-    clients = [net.http_client(), net.get_agent_stt(s)._client, net.get_agent_llm(s)._client]
+    llm = net.get_agent_llm(s)
+    clients = [net.http_client(), net.get_agent_stt(s)._client]
+    clients += [llm.first._client, llm.second._client]
     for c in clients:
         assert c._transport._pool._keepalive_expiry == net.KEEP_OPEN_S
     assert not net.get_agent_llm(Settings(_env_file=None, gemini_api_key="", llm_api_key=""))
@@ -641,3 +688,48 @@ def test_outcomes_follow_the_tools(call):
     assert call.p._booked is False
     call.p._note_outcome(result(True))
     assert call.p._booked is True and call.p._outcome == "booked"
+
+
+# ------------------------------------------------------------------------- a code by SMS
+def press(call, digit: str, **extra) -> None:
+    data = json.dumps({"digit": digit, **extra}).encode()
+    call.room.fire("data_received", SimpleNamespace(topic="dtmf", data=data, participant=None))
+
+
+async def test_a_code_typed_on_the_keypad_is_one_turn(call):
+    await call.start(known=False)
+    ctx = call.p.ctx_engine
+    ctx.pending_otp = {"otp_id": "x", "patient_id": "pat_asha"}
+    llm = call.llm(say("Thank you."))
+    for digit in "99*12":  # a wrong start, and then the code
+        press(call, digit)
+    press(call, "2", language=True)  # the page's Hindi button is not a digit of the code
+    await call.until(lambda: call.p.lang == "hi")
+    assert not llm.calls
+    for digit in "0012":  # neither a language nor "a person, please"
+        press(call, digit)
+    await call.until(lambda: llm.calls)
+    assert "120012" in llm.calls[0]["messages"][-1].content
+    shown = [m["text"] for topic, m in call.room.data if topic == "captions"]
+    assert "[keypad ••••••]" in shown and not any("120012" in t for t in shown)
+    assert not call.store.escalations and call.p.lang == "hi"
+
+    press(call, "0")  # no code starts with it: a person, please
+    await call.until(lambda: call.store.escalations)
+
+
+async def test_keys_mean_the_same_as_before_without_a_code(call):
+    await call.start()
+    press(call, "2")
+    await call.until(lambda: call.p.lang == "hi")
+    press(call, "0")
+    await call.until(lambda: call.store.escalations)
+
+
+async def test_the_number_of_the_call_is_known_to_the_engine(call):
+    """So a new caller does not have to say ten digits."""
+    await call.p.redis.set("anshin:caller-number:call-test", "919800000001")
+    await call.start(known=False, channel="whatsapp")
+    assert call.p.ctx_engine.caller_phone == "919800000001"
+    assert not call.p.ctx_engine.keypad and not call.p.ctx_engine.caller_known
+    assert not any("9800000001" in json.dumps(m) for _, m in call.room.data)

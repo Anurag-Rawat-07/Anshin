@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { api } from "./api";
 
 /** The current time, refreshed every `ms` (for live timers and "updated 5s ago"). */
 export function useNow(ms = 1000): number {
@@ -35,4 +36,16 @@ export function useArrivals(ids: string[]): Set<string> {
     }
   }, [key]);
   return fresh;
+}
+
+/** The name of a clinic that uploaded its own doctors (/setup), or null for the demo hospital. */
+export function useClinicName(): string | null {
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    api
+      .clinic()
+      .then((c) => setName(c.uploaded ? c.name : null))
+      .catch(() => {});
+  }, []);
+  return name;
 }

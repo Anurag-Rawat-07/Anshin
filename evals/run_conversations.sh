@@ -22,12 +22,12 @@ drop_db
 
 SELF=http://localhost:8000
 docker compose run --rm --no-deps -T \
-  -v "$HOST_DIR/evals:/evals" \
+  -v "$HOST_DIR/evals:/evals" -v "$HOST_DIR/call-lab/src:/lab/src:ro" -e "LAB_SRC=/lab/src" \
   -e "DATABASE_URL=postgresql+asyncpg://anshin:anshin@postgres:5432/$DB" \
   -e "REDIS_URL=redis://redis:6379/1" \
   -e "FHIR_BASE_URL=$SELF/mock/fhir" -e "ABHA_BASE_URL=$SELF/mock/abha" \
   -e "QUEUE_BASE_URL=$SELF/mock/queue" -e "SMS_BASE_URL=$SELF/mock/sms" \
-  -e "PAGING_BASE_URL=$SELF/mock/paging" \
+  -e "BILLING_BASE_URL=$SELF/mock/billing" -e "PAGING_BASE_URL=$SELF/mock/paging" \
   -e "WHATSAPP_TOKEN=" -e "WHATSAPP_PHONE_NUMBER_ID=" \
   -e "JOURNEY_SCHEDULER_ENABLED=false" \
   -e "API_URL=$SELF" -e "API_LOG=/tmp/api.log" -e "EVALS_DIR=/evals" -e "CASES=${CASES:-}" -e "TURN_GAP_S=${TURN_GAP_S:-2}" \

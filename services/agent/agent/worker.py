@@ -59,12 +59,13 @@ def prewarm(proc) -> None:  # proc: livekit.agents.JobProcess
     """Load the Silero VAD once per process (bundled model, no download)."""
     from livekit.plugins import silero
 
+    from .near import NearVAD
     from .pipeline import load_early
 
     load_early()  # heavy imports and files now, not during the first call
-    proc.userdata["vad"] = silero.VAD.load(
-        min_silence_duration=get_settings().vad_min_silence_ms / 1000
-    )
+    min_silence_s = get_settings().vad_min_silence_ms / 1000
+    detector = silero.VAD.load(min_silence_duration=min_silence_s)
+    proc.userdata["vad"] = NearVAD(detector, min_silence_s)
 
 
 async def entrypoint(ctx) -> None:  # ctx: livekit.agents.JobContext

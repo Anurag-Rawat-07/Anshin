@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Headphones,
   HeartPulse,
+  History,
   Languages,
   PhoneOutgoing,
   UserCheck,
@@ -19,9 +20,15 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, Segmented } from "@/components/ui/card";
 import { LIVEKIT_URL, api } from "@/lib/api";
 import { useArrivals, useNow } from "@/lib/hooks";
-import { isSample, rungText } from "@/lib/labels";
-import type { Escalation, EventType, ResolveMode, StaffJoinResponse } from "@/lib/types";
-import { LANG_LABEL, clock, cn, lowerFirst, waited } from "@/lib/utils";
+import { VERDICT, VERDICTS, isSample, needsTalk, rungText, verdictCounts } from "@/lib/labels";
+import type {
+  AlarmVerdict,
+  Escalation,
+  EventType,
+  ResolveMode,
+  StaffJoinResponse,
+} from "@/lib/types";
+import { LANG_LABEL, clock, cn, errorText, lowerFirst, waited } from "@/lib/utils";
 import { useLiveEvents } from "@/lib/ws";
 
 // livekit-client touches browser APIs; load it on the client only.
@@ -33,17 +40,6 @@ const RELOAD_ON = new Set<EventType>([
   "journey.state_changed",
   "call.ended",
 ]);
-
-function errorText(err: unknown): string {
-  const raw = String(err).replace(/^Error: \d+ /, "");
-  try {
-    const detail = JSON.parse(raw).detail;
-    if (typeof detail === "string") return detail;
-  } catch {
-    /* not JSON */
-  }
-  return raw;
-}
 
 function UrgencyLabel({ e }: { e: Escalation }) {
   if (e.urgency === "HIGH") return <Badge variant="destructive">Urgent</Badge>;
@@ -158,6 +154,26 @@ function Ladder({
   );
 }
 
+const TALK = "Three times misuse in 30 days: a staff member should speak with this caller.";
+
+/** Earlier alarms from the same number. Only information: nothing about this call changes. */
+function EarlierAlarms({ e }: { e: Escalation }) {
+  const n = e.earlier_alarms;
+  if (!n?.times || e.target !== "duty_nurse") return null;
+  const said = verdictCounts(n);
+  return (
+    <div className="flex gap-2 text-sm">
+      <History className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+      <p>
+        {n.times === 1 ? "1 earlier alarm" : `${n.times} earlier alarms`} from this number in 30
+        days{said && `: ${said}`}.{" "}
+        <span className="text-muted-foreground">This call can still be real.</span>
+        {needsTalk(e) && <span className="block font-medium">{TALK}</span>}
+      </p>
+    </div>
+  );
+}
+
 function CaseCard({
   e,
   onChange,
@@ -173,6 +189,9 @@ function CaseCard({
   const [joined, setJoined] = useState<StaffJoinResponse | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [verdict, setVerdict] = useState<AlarmVerdict | "">("");
+  const alarm = e.target === "duty_nurse";
+  const cannotClose = busy || (alarm && !verdict);
 
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -191,7 +210,7 @@ function CaseCard({
   const calledBack = () => act(async () => e.callback && (await api.closeCallback(e.callback.id)));
   const resolve = (mode: ResolveMode) =>
     act(async () => {
-      await api.resolveEscalation(e.id, mode);
+      await api.resolveEscalation(e.id, mode, verdict || null);
       setJoined(null);
     });
 
@@ -251,6 +270,7 @@ function CaseCard({
           )}
         </div>
 
+        <EarlierAlarms e={e} />
         <Ladder e={e} busy={busy} onCalledBack={calledBack} />
 
         {s.last_utterances && s.last_utterances.length > 0 && (
@@ -268,7 +288,26 @@ function CaseCard({
           />
         )}
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+        {alarm && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-3">
+            <span className="text-sm">What was it?</span>
+            <Segmented
+              value={verdict}
+              onChange={setVerdict}
+              options={VERDICTS.map((v) => ({ value: v, label: VERDICT[v] }))}
+            />
+            {!verdict && (
+              <span className="text-xs text-muted-foreground">Choose one to close the case.</span>
+            )}
+          </div>
+        )}
+
+        <div
+          className={cn(
+            "flex flex-wrap items-center gap-2",
+            !alarm && "border-t border-border pt-3",
+          )}
+        >
           {e.call_live && !joined && (
             <Button
               size="sm"
@@ -299,7 +338,7 @@ function CaseCard({
                   size="sm"
                   variant="outline"
                   onClick={() => resolve("previous")}
-                  disabled={busy}
+                  disabled={cannotClose}
                   title="Bookings resume and Anshin picks up where she stopped"
                 >
                   <CheckCircle2 className="h-4 w-4 text-success" /> Anshin can carry on
@@ -308,7 +347,7 @@ function CaseCard({
                   size="sm"
                   variant="ghost"
                   onClick={() => resolve("close")}
-                  disabled={busy}
+                  disabled={cannotClose}
                   title="Nothing more for Anshin to do on this patient's journey"
                 >
                   Close the journey
@@ -319,7 +358,7 @@ function CaseCard({
                 size="sm"
                 variant="outline"
                 onClick={() => resolve("close")}
-                disabled={busy}
+                disabled={cannotClose}
                 title="The caller was not identified, so there is no journey to change"
               >
                 <CheckCircle2 className="h-4 w-4 text-success" /> Close the case
@@ -341,6 +380,11 @@ function ResolvedRow({ e }: { e: Escalation }) {
       <span className="min-w-0 flex-1 truncate text-muted-foreground">
         {e.summary.reason ?? e.reason}
       </span>
+      {e.verdict && (
+        <Badge variant={e.verdict === "emergency" ? "destructive" : "muted"}>
+          {VERDICT[e.verdict]}
+        </Badge>
+      )}
       <span className="text-xs text-muted-foreground">
         {e.accepted_by ? `by ${e.accepted_by}` : "closed"} · {clock(e.created_at)}
       </span>
@@ -351,6 +395,9 @@ function ResolvedRow({ e }: { e: Escalation }) {
         >
           Open call
         </Link>
+      )}
+      {e.verdict === "misuse" && needsTalk(e) && (
+        <p className="w-full pl-8 text-sm font-medium">{TALK}</p>
       )}
     </li>
   );
@@ -384,6 +431,11 @@ export default function NurseQueuePage() {
     .sort((a, b) => Number(b.urgency === "HIGH") - Number(a.urgency === "HIGH"));
   const done = items.filter((e) => e.status === "closed");
   const fresh = useArrivals(items.map((e) => e.id));
+  const said = verdictCounts({
+    emergency: done.filter((e) => e.verdict === "emergency").length,
+    worry: done.filter((e) => e.verdict === "worry").length,
+    misuse: done.filter((e) => e.verdict === "misuse").length,
+  });
 
   return (
     <div className="space-y-5">
@@ -432,11 +484,14 @@ export default function NurseQueuePage() {
       ) : done.length === 0 ? (
         <EmptyState icon={CheckCircle2} title="Nothing resolved yet" />
       ) : (
-        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-          {done.map((e) => (
-            <ResolvedRow key={e.id} e={e} />
-          ))}
-        </ul>
+        <div className="space-y-3">
+          {said && <p className="text-sm text-muted-foreground">What the alarms were: {said}.</p>}
+          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+            {done.map((e) => (
+              <ResolvedRow key={e.id} e={e} />
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

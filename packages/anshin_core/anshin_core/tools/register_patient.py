@@ -1,9 +1,12 @@
-"""Register a new patient (C-05). Two steps, and code owns both.
+"""Register a new patient (C-05). Three steps, and code owns them all.
 
 1. The first call saves nothing. Code reads the details back to the caller itself
    (``ctx.closing_line`` ends the turn), so the LLM cannot skip or reword it.
-2. A call with ``confirm`` saves, but only the same details and only in a *later* caller
-   turn, so the LLM cannot confirm for the caller. A changed detail is read back again.
+2. A call with ``confirm`` sends a code to the phone number, but only for the same details and
+   only in a *later* caller turn, so the LLM cannot confirm for the caller. A changed detail
+   is read back again.
+3. A call with the right ``code`` saves. The number is then proven, so it is linked to the
+   patient and the next call from it is known.
 """
 
 from __future__ import annotations
@@ -21,17 +24,20 @@ from ..journey.states import Channel
 from ..llm.base import ToolSpec
 from ..prompts import load_holding_line
 from . import fhir
+from .codes import check_code, send_code
 from .common import MONTHS, ToolError, now_ist, parse_date, store_of
 from .context import CallContext
 from .create_callback import open_ticket
 from .guards import GuardResult, check_state
 from .idempotency import idempotency_key
+from .verify_caller import MAX_ATTEMPTS
 
 log = logging.getLogger("anshin.register")
 
 HOLDING_LINE = "one_moment"
 SELF = "self"
 MAX_AGE_YEARS = 120
+MAX_CODES = 3  # sent for one registration
 # Latin letters only: hospital records use them, so the same person is found again, and a
 # name goes into later prompts, so it must not carry anything but a name.
 NAME = re.compile(r"[A-Za-z][A-Za-z .'-]{0,59}")
@@ -41,8 +47,9 @@ SPEC = ToolSpec(
     description=(
         "Register a patient who has no record yet. First call: give the details; nothing is "
         "saved, and the caller hears them read back. Only after the caller says they are "
-        "right, call again with confirm true and no other field. If they correct something, "
-        "call with the corrected field and without confirm."
+        "right, call again with confirm true and no other field: a 6-digit code is then sent "
+        "to their phone. When the caller gives the code, call with code and no other field. "
+        "If they correct something, call with the corrected field and without confirm."
     ),
     parameters={
         "type": "object",
@@ -67,6 +74,14 @@ SPEC = ToolSpec(
                 "type": "boolean",
                 "description": "true only after the caller agreed to the details read back",
             },
+            "code": {
+                "type": "string",
+                "description": "the 6 digits of the code, as the caller gave them",
+            },
+            "resend": {
+                "type": "boolean",
+                "description": "true only if the caller says that the code did not arrive",
+            },
         },
     },
 )
@@ -75,6 +90,14 @@ READ_BACK_SENT = (
     "Not saved yet. The details were just read back to the caller. Wait for the answer: if "
     "they agree, call register_patient with confirm true and no other field; if they correct "
     "something, call it with the corrected field."
+)
+CODE_SENT = (
+    "Not saved yet. A 6-digit code was just sent to the caller's phone and the caller was asked "
+    "for it. When they give it, call register_patient with code and no other field."
+)
+CODE_WAITING = (
+    "Not saved yet: the code is still missing. Ask the caller for the 6-digit code from the SMS. "
+    "If it did not arrive, call register_patient with resend true."
 )
 ON_RECORD = (
     "This person may already be on record, so they are not registered again. Tell the caller "
@@ -169,8 +192,10 @@ async def guard(
     phone: str | None = None,
     relation: str | None = None,
     confirm: bool = False,
+    code: str | None = None,
+    resend: bool = False,
 ) -> GuardResult:
-    """Real details, and nobody on record already. Checked on both calls."""
+    """Real details, and nobody on record already. Checked on every call."""
     state = check_state(ctx, SPEC.name)
     if not state.ok:
         return state
@@ -196,11 +221,57 @@ def read_back(ctx: CallContext, d: Details) -> str:
     own = normalize_phone(ctx.caller_phone or "")
     if d.phone == own:
         return load_holding_line("register_read_back", lang).format(name=d.name, dob=said)
-    tail = last4(d.phone)
-    if ctx.channel is Channel.VOICE:
-        tail = " ".join(tail)  # digit by digit, not "four thousand"
     line = load_holding_line("register_read_back_phone", lang)
-    return line.format(name=d.name, dob=said, last4=tail)
+    return line.format(name=d.name, dob=said, last4=_tail(ctx, d.phone))
+
+
+def _tail(ctx: CallContext, phone: str) -> str:
+    """The last four digits; on a call digit by digit, not "four thousand"."""
+    return (" " if ctx.channel is Channel.VOICE else "").join(last4(phone))
+
+
+async def _send_code(ctx: CallContext, pending: dict[str, Any]) -> None:
+    """Send the code and let code ask for it. Always raises: nothing is saved yet."""
+    if pending.get("sent", 0) >= MAX_CODES:
+        raise await _give_up(ctx, pending, f"{MAX_CODES} codes did not arrive")
+    phone = pending["details"]["phone"]
+    pending["otp_id"] = await send_code(ctx, f"+{phone}", "new patient")
+    pending["sent"] = pending.get("sent", 0) + 1
+    key = "code_sent_keypad" if ctx.keypad else "code_sent"
+    ctx.closing_line = load_holding_line(key, ctx.lang).format(last4=_tail(ctx, phone))
+    raise ToolError(CODE_SENT)
+
+
+async def _check_code(ctx: CallContext, pending: dict[str, Any], code: str) -> None:
+    if await check_code(ctx, pending["otp_id"], code) is not None:
+        del pending["otp_id"]
+        pending["proven"] = True  # if saving fails, the caller does not need a new code
+        ctx.verify_attempts = 0
+        return
+    ctx.verify_attempts += 1
+    if ctx.verify_attempts >= MAX_ATTEMPTS:
+        raise await _give_up(ctx, pending, "the code was wrong")
+    raise ToolError(
+        "Not saved: that code is wrong or has expired. Ask the caller to read it once more, "
+        "digit by digit."
+    )
+
+
+async def _give_up(ctx: CallContext, pending: dict[str, Any], why: str) -> ToolError:
+    """A person calls back: code opens the ticket and says so."""
+    d = pending["details"]
+    ctx.pending_registration = None
+    await open_ticket(
+        ctx,
+        "new patient could not confirm the phone number",
+        f"{d['name'].split()[0]}, phone ending {last4(d['phone'])} ({why})",
+        within_minutes=60,
+    )
+    ctx.closing_line = load_holding_line("front_desk_callback", ctx.lang)
+    return ToolError(
+        f"The patient is NOT registered: {why}. A callback ticket was opened and the caller was "
+        "told that the front desk will call back. Do not try again in this call."
+    )
 
 
 async def _save(ctx: CallContext, d: Details) -> str:
@@ -233,18 +304,20 @@ async def _save(ctx: CallContext, d: Details) -> str:
     )
 
 
-async def _link_number(ctx: CallContext, patient_id: str) -> None:
-    """Link the number the caller is writing from: that one is proven. A number they only
-    said could belong to a stranger, so it is never linked here."""
-    if not ctx.caller_phone or ctx.caller_known:
+async def _link_number(ctx: CallContext, patient_id: str, phone: str) -> None:
+    """Link the number the caller is using now: the network proves that one. If we cannot see
+    it (a browser call), link the number that got the code: the caller read the code from it."""
+    if ctx.caller_known:
         return
-    store, tail = store_of(ctx), last4(ctx.caller_phone)
+    number = ctx.caller_phone or phone
+    store, tail = store_of(ctx), last4(number)
+    own = "phone" if ctx.channel is Channel.VOICE else ctx.channel.value
     try:
-        for kind in ("whatsapp", "phone"):  # so a later voice call knows them too
+        for kind in ("whatsapp", "phone"):  # so the other channel knows them too
             row = await store.link_identity(
-                ctx.hospital_id, kind, hash_identity(kind, ctx.caller_phone), tail, patient_id
+                ctx.hospital_id, kind, hash_identity(kind, number), tail, patient_id
             )
-            if kind == ctx.channel.value and row.patient_id == patient_id:
+            if kind == own and row.patient_id == patient_id:
                 ctx.caller_identity_id, ctx.caller_known = row.id, True
     except Exception:  # noqa: BLE001 - the patient is saved; the number can be linked later
         log.exception("could not link the number of %s", patient_id)
@@ -257,30 +330,48 @@ async def handler(
     phone: str | None = None,
     relation: str | None = None,
     confirm: bool = False,
+    code: str | None = None,
+    resend: bool = False,
 ) -> dict[str, Any]:
+    if ctx.verify_attempts >= MAX_ATTEMPTS:
+        raise ToolError("Too many failed attempts in this call. Offer a callback instead.")
     details = await _details(ctx, name, dob, phone, relation)
     pending = ctx.pending_registration
-    agreed = (
-        confirm
-        and pending is not None
-        and pending["details"] == asdict(details)
-        and pending["turn"] < ctx.caller_turns
-    )
-    if not agreed:
-        ctx.pending_registration = {"details": asdict(details), "turn": ctx.caller_turns}
+    if pending is None or pending["details"] != asdict(details):  # new, or something changed
+        sent = (pending or {}).get("sent", 0)
+        ctx.pending_registration = {
+            "details": asdict(details),
+            "turn": ctx.caller_turns,
+            "sent": sent,
+        }
         ctx.closing_line = read_back(ctx, details)
         raise ToolError(READ_BACK_SENT)  # a refusal, so the journey does not advance
+    if not pending.get("proven"):
+        if pending.get("otp_id"):
+            if code:
+                await _check_code(ctx, pending, code)
+            elif resend:
+                await _send_code(ctx, pending)
+            else:
+                raise ToolError(CODE_WAITING)
+        elif confirm and pending["turn"] < ctx.caller_turns:
+            await _send_code(ctx, pending)
+        else:
+            ctx.closing_line = read_back(ctx, details)
+            raise ToolError(READ_BACK_SENT)
 
     patient_id = await _save(ctx, details)
     ctx.pending_registration = None
     if details.relation == SELF:
-        await _link_number(ctx, patient_id)
-    # In this call the caller may act for the new patient and nobody else. Nobody proved who
-    # they are, so what the number could do before (its owner, linked family) must not open.
+        await _link_number(ctx, patient_id, details.phone)
+    # In this call the caller may act for the new patient and nobody else. The code proves the
+    # phone, not a date of birth, so what the number could do before (its owner, linked family)
+    # must not open.
     ctx.caller_verified, ctx.verify_attempts, ctx.pending_otp = True, 0, None
     ctx.patient_id = patient_id
     ctx.caller_patient_id = patient_id if details.relation == SELF else None
     ctx.can_book_for = frozenset({patient_id})
+    ctx.reports_consent_for = frozenset()
     ctx.relations = {patient_id: details.relation}
     return {
         "registered": True,

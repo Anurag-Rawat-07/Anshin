@@ -4,16 +4,18 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
 from anshin_core.config import Settings
-from anshin_core.journey.states import Channel
+from anshin_core.journey.states import Channel, JourneyState
 from anshin_core.keypad import keypad_prompt
+from anshin_core.llm import LLMError
 from anshin_core.models import Turn
 from anshin_core.orchestrator import handle_turn
 from anshin_core.resilience import chaos
 from anshin_core.session import InMemorySessionStore
 from anshin_core.tools.common import now_ist
 from fakes import FakeHospital, ScriptedLLM, call, demo_store, make_ctx, say
-from test_orchestrator import ravi_session
+from test_orchestrator import confirm, pick_1030, ravi_session
 
 TOMORROW = (now_ist().date() + timedelta(days=1)).isoformat()
 OFFERS = [
@@ -98,3 +100,34 @@ async def test_llm_chaos_on_whatsapp_also_ends_in_a_callback():
     s = Settings(llm_hard_timeout_ms=30)
     reply, _ = await run(ctx, ScriptedLLM([]), text="hi", settings=s)
     assert reply == "The front desk will call you back within the hour."  # WhatsApp drops holding
+
+
+@pytest.mark.parametrize("sent", [False, True])  # the LLM fails before or after the confirmation
+async def test_a_booked_visit_is_told_when_the_llm_fails_after_it(sent):
+    """Found in a call with sound: the visit was booked, and the caller only heard that the
+    front desk would call back."""
+    h, store, sessions = FakeHospital(), demo_store(), InMemorySessionStore()
+    ctx = await ravi_session(h, store, sessions)
+    ctx.lang = "en"
+    down = [LLMError("no first token")]
+    rounds = [
+        [call("verify_caller", method="dob", value="1962-03-14", patient_id="pat_lakshmi")],
+        [call("check_slots", department="General Medicine", date_from=TOMORROW)],
+        say("Tomorrow at 10 or 10:30?"),
+        pick_1030,
+        *([confirm] if sent else []),
+        down,
+        down,
+    ]
+    llm = ScriptedLLM(rounds)
+    await run(ctx, llm, text="Amma's BP check-up, born 14 March 1962")
+    reply, outs = await run(ctx, llm, text="10:30 please")
+    assert "10:30" in reply and "is booked" in reply and "Dr. Ananya Rao" in reply
+    assert reply.endswith("I've sent the details on WhatsApp.")
+    assert not store.callbacks and len(store.outbox) == 1  # one message, no ticket
+    tools = [o.event.payload["tool"] for o in outs if o.event and o.event.type == "tool.result"]
+    assert tools == ["book_slot", "send_confirmation"]
+    assert ctx.journey.state is JourneyState.REMIND_RESCHEDULE
+
+    reply, _ = await run(ctx, ScriptedLLM([down, down]), text="thank you")
+    assert reply == "The front desk will call you back within the hour."  # only in that turn

@@ -31,13 +31,14 @@ from dataclasses import replace
 from functools import lru_cache
 from typing import Any, Literal
 
+import httpx
 from pydantic import BaseModel
 
 from .config import Settings, get_settings, key_status
 from .handoff.waiting import next_waiting_line
-from .journey.machine import JourneySnapshot, apply_tool_result, raise_urgency
+from .journey.machine import JourneySnapshot, apply_tool_result, raise_urgency, transition
 from .journey.states import Actor, Channel, JourneyState, Urgency
-from .keypad import keypad_accept_text, keypad_prompt, remember_offers
+from .keypad import keypad_accept_text, keypad_prompt, remember_offers, typed_code_text
 from .llm import KeyNotSet, LLMError, LLMMessage, get_llm
 from .llm.base import LLMChunk, LLMProvider
 from .llm.scripted import ScriptedProvider
@@ -51,6 +52,7 @@ from .safety import KeywordRules, UrgencyScorer
 from .safety.classifier_client import classify_sentence
 from .safety.output_filter import filter_sentence
 from .tools import escalate as escalate_tool
+from .tools import fhir
 from .tools.common import ToolError
 from .tools.context import CallContext
 from .tools.create_callback import open_ticket
@@ -315,7 +317,8 @@ async def _stream_with_fallback(
 ) -> None:
     """Stream one LLM round into ``out``: text chunks, ``("holding", line)``, and finally
     ``("done", calls)``. ``calls`` is None if the LLM failed twice (a callback was opened
-    and the caller is told). Unexpected errors arrive as ``("error", exc)``."""
+    and the caller is told, unless a visit was just booked: ``_say_the_booking``). Unexpected
+    errors arrive as ``("error", exc)``."""
     try:
         await out.put(("done", await _one_round(ctx, llm, messages, s, out)))
     except Exception as exc:  # noqa: BLE001 - re-raised by the consumer
@@ -366,6 +369,8 @@ async def _one_round(
             if on_llm_timeout(retries_done=attempt).value == "holding_line_and_retry":
                 await holding()
                 continue
+    if ctx.turn_booking:
+        return None
     try:
         await open_ticket(ctx, "LLM unavailable", "No reply from the language model twice.", 60)
     except ToolError as exc:
@@ -383,9 +388,13 @@ async def _silent_llm(hard_ms: int) -> AsyncIterator[LLMChunk]:
 
 
 async def _keypad_turn(ctx: CallContext, digit: str, reply: list[str]) -> str | None:
-    """A key pressed after the keypad prompt (STT failed). 1 accepts the offered slot and
-    becomes the caller's turn for the LLM (returned). 2 moves to the next offered slot;
-    after the last one a callback is opened. Code answers those in ``reply``."""
+    """Keys the caller pressed. A typed code (several digits) becomes the caller's turn for the
+    LLM. After the keypad prompt (STT failed), 1 accepts the offered slot and also becomes the
+    caller's turn; 2 moves to the next offered slot, and after the last one a callback is
+    opened. Code answers those in ``reply``."""
+    if len(digit) > 1:
+        ctx.keypad_open = False
+        return typed_code_text(digit)
     if digit == "1" and (accept := keypad_accept_text(ctx)) is not None:
         ctx.keypad_open = False
         return accept
@@ -425,6 +434,23 @@ async def _run_tool_with_holding(
     yield result
 
 
+async def _reopen_booking(ctx: CallContext, patient_id: str) -> dict[str, Any] | None:
+    """A visit that was cancelled or is over leaves the journey at REMIND_RESCHEDULE with
+    nothing to move. The patient may then book again. If the scheduling system does not
+    answer, nothing changes."""
+    if ctx.journey.state is not JourneyState.REMIND_RESCHEDULE:
+        return None
+    try:
+        if await fhir.upcoming_appointments(ctx, patient_id):
+            return None
+    except (ToolError, httpx.HTTPError):
+        return None
+    ctx.journey, changed = transition(
+        ctx.journey, JourneyState.OFFER_AND_BOOK, reason="no visit is booked any more"
+    )
+    return changed
+
+
 async def _after_tool(
     ctx: CallContext, proposal: ToolProposal, result: ToolResult
 ) -> AsyncIterator[OrchestratorOutput]:
@@ -432,8 +458,22 @@ async def _after_tool(
         return
     if proposal.tool in ("verify_caller", "register_patient") and result.result:
         await bind_journey(ctx, result.result["patient_id"])
+        if reopened := await _reopen_booking(ctx, result.result["patient_id"]):
+            await save_journey(ctx)
+            yield _event(ctx, "journey.state_changed", reopened)
     if proposal.tool == "check_slots":
         remember_offers(ctx, result.result)
+    if proposal.tool in ("book_slot", "reschedule") and result.result:
+        ctx.turn_booking = dict(result.result)
+    if proposal.tool == "send_confirmation" and ctx.turn_booking:
+        ctx.turn_booking["sent"] = True
+    if proposal.tool == "escalate" and (result.result or {}).get("target") == "duty_nurse":
+        # The nurse is called for something clinical: urgency HIGH, which also escalates.
+        why = f"Anshin called the nurse: {proposal.args.get('reason') or 'clinical'}"
+        ctx.journey, changes = raise_urgency(ctx.journey, Urgency.HIGH, reason=why[:200])
+        await save_journey(ctx)
+        for type_, payload in changes:
+            yield _event(ctx, type_, payload)
     ctx.journey, changed = apply_tool_result(ctx.journey, proposal.tool, True)
     if changed:
         await save_journey(ctx)
@@ -442,11 +482,35 @@ async def _after_tool(
         yield _escalation_event(ctx, result.result)
 
 
+async def _say_the_booking(ctx: CallContext) -> AsyncIterator[OrchestratorOutput]:
+    """The LLM failed right after a visit was booked or moved. The visit is real, so code sends
+    the confirmation and says it, from what the booking system returned. "We will call you
+    back" would leave the caller without knowing that they have an appointment."""
+    visit = ctx.turn_booking or {}
+    if not visit.get("sent"):
+        args = {"template": "booking_confirmed", "appointment_id": visit["appointment_id"]}
+        proposal = ToolProposal(
+            tool_call_id=f"code_{visit['appointment_id']}", tool="send_confirmation", args=args
+        )
+        yield _event(ctx, "tool.proposed", proposal.model_dump())
+        result = await run_tool(proposal, ctx)
+        yield _event(ctx, "tool.result", result.model_dump())
+        async for out in _after_tool(ctx, proposal, result):
+            yield out
+    text = load_holding_line("visit_booked", ctx.lang).format(
+        when=visit["label"], doctor=visit["doctor"]
+    )
+    if visit.get("sent"):
+        text += " " + load_holding_line("visit_sent", ctx.lang)
+    ctx.history.append(LLMMessage(role="assistant", content=text))
+    yield OrchestratorOutput(kind="sentence", text=text)
+
+
 def masked_args(args: dict[str, Any]) -> dict[str, Any]:
     """Tool arguments for the event: it is stored, and staff see it live, so a name, a date
     of birth, a one-time code or a phone number is masked. The tool gets the real values."""
     out = dict(args)
-    for key in out.keys() & {"name", "dob", "value", "phone", "abha_number"}:
+    for key in out.keys() & {"name", "dob", "value", "code", "phone", "abha_number"}:
         text = str(out[key] or "")
         if key == "name":
             out[key] = " ".join(f"{w[0]}••••" for w in text.split())
@@ -464,6 +528,7 @@ async def _converse(
         queue: asyncio.Queue = asyncio.Queue()
         producer = asyncio.create_task(_stream_with_fallback(ctx, llm, messages, s, queue))
         text, buffer = "", ""
+        quoted = quoted_prices(ctx)
         calls: list[LLMChunk] | None = []
         while True:
             item = await queue.get()
@@ -484,7 +549,7 @@ async def _converse(
             text += item
             sentences, buffer = split_sentences(buffer)
             for sentence in sentences:
-                filtered = filter_sentence(sentence.strip(), lang=ctx.lang)
+                filtered = filter_sentence(sentence.strip(), lang=ctx.lang, quoted=quoted)
                 if not filtered.allowed:
                     producer.cancel()
                     yield OrchestratorOutput(kind="sentence", text=filtered.text)
@@ -495,10 +560,12 @@ async def _converse(
                     if ctx.turn_holding_said:  # already said this turn: don't repeat it
                         continue
                     ctx.turn_holding_said = True
+                if filtered.text != sentence.strip():  # the filter added "this is an estimate"
+                    sentence = filtered.text + " "
                 yield OrchestratorOutput(kind="sentence", text=sentence)
         await producer
         if buffer.strip():
-            filtered = filter_sentence(buffer.strip(), lang=ctx.lang)
+            filtered = filter_sentence(buffer.strip(), lang=ctx.lang, quoted=quoted)
             # trailing space: the next round's text must not run into this sentence
             yield OrchestratorOutput(kind="sentence", text=filtered.text + " ")
             if not filtered.allowed:
@@ -506,6 +573,9 @@ async def _converse(
                 await _blocked_ticket(ctx, filtered.reason)
                 return
         if calls is None:  # LLM failed twice: callback opened, caller told
+            if ctx.turn_booking:
+                async for out in _say_the_booking(ctx):
+                    yield out
             return
         ctx.history.append(_assistant_message(text, calls))
         if not calls:
@@ -553,6 +623,17 @@ def _escalated_reply(ctx: CallContext, handoff_line: str | None = None) -> Orche
     return OrchestratorOutput(kind="sentence", text=text, voice_style="calm")
 
 
+def quoted_prices(ctx: CallContext) -> frozenset[int]:
+    """Amounts that billing gave in this conversation: the only ones the LLM may repeat."""
+    amounts = set()
+    for m in ctx.history:
+        if m.role == "tool" and m.name == "bill_estimate":
+            amount = json.loads(m.content or "{}").get("amount_inr")
+            if amount is not None:
+                amounts.add(int(amount))
+    return frozenset(amounts)
+
+
 def _is_one_moment(ctx: CallContext, sentence: str) -> bool:
     """The model sometimes writes the holding line itself before a tool call."""
     norm = sentence.strip().rstrip(".।!").strip().lower()
@@ -585,7 +666,7 @@ async def handle_turn(
     s = settings or get_settings()
     ctx.turn_sources = []
     ctx.turn_holding_said = False
-    ctx.closing_line = None
+    ctx.closing_line = ctx.turn_booking = None
     ctx.caller_turns += 1
     text = turn.text
     if turn.keypad and ctx.journey.state is JourneyState.ESCALATED:

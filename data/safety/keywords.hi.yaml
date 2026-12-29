@@ -27,6 +27,20 @@ high:
   - जहर
   - आत्महत्या          # suicide
   - मरना चाहत          # wants to die
+  - जीना नहीं चाह        # does not want to live
+  - जीने का मन नहीं
+  - जीने का कोई मतलब
+  - मर जाना चाह
+  - मरने का मन
+  - मरने के ख्याल        # thinks about dying
+  - मरने के ख़याल
+  - खुद को नुकसान       # self-harm
+  - ख़ुद को नुक़सान
+  - सीने में जकड़न       # tight chest
+  - छाती में जकड़न
+  - बहुत ब्लीडिंग        # heavy bleeding
+  - बहुत bleeding
+  - कीटनाशक पी         # drank pesticide
 medium:
   - चक्कर              # dizziness
   - तेज़ बुखार           # high fever

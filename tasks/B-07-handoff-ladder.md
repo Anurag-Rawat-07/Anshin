@@ -1,7 +1,7 @@
 # B-07: Handoff ladder
 
 **Owner:** Role B (name: Anurag), with Role C's rules  **Size:** L  **Needs:** C-04  **Stage:** 1
-**Status:** In review (tested end to end on a computer, also with real speech; not on the server, and no person has made the call yet)
+**Status:** Merged, PR #23 (tested end to end on a computer, also with real speech; not on the server, and no person has made the call yet)
 
 ## Goal
 No urgent caller is ever dropped. Code owns an urgent call until a person is speaking with the

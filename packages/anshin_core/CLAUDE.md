@@ -10,7 +10,8 @@ The shared engine, installed into the api, agent and safety images. Every channe
   2. the caller was verified *in this call*;
   3. the caller may book for this patient (self, or `family_link.can_book`);
   4. the idempotency key is new (a repeat returns the earlier result, never runs twice);
-  5. the slot is still free in FHIR.
+  5. the caller heard this time in an earlier turn (`ctx.slots_heard`): the LLM may not look for times and take one in the same turn;
+  6. the slot is still free in FHIR.
   A failed check returns a `reason` that goes back to the LLM so it asks instead of guessing. `run_tool` never raises.
 - **Urgency only rises** within a call (`safety/scorer.py`, `journey.machine.raise_urgency`). HIGH → `ESCALATED`, bookings paused. Only `Actor.STAFF` leaves `ESCALATED`.
 - **The LLM is silent while a journey is `ESCALATED`.** `handle_turn` answers with the fixed lines in `prompts/holding_lines.yaml` (`waiting_*`, picked by `handoff/waiting.py`). They never promise a time.
@@ -22,7 +23,9 @@ The shared engine, installed into the api, agent and safety images. Every channe
   - safety classifier down → keyword rules alone, with a lower bar.
   The decisions live in `resilience/fallbacks.py` as pure functions. Keep them pure and tested.
 - **Spoken or sent facts need a RAG source** (approved docs in pgvector). With no source, say "I don't know, a person will call you" and open a ticket. `safety/output_filter.py` blocks diagnoses and doses.
-- **Outgoing messages go through the outbox** (`events/outbox.py`), keyed by an idempotency key. Never call WhatsApp or SMS directly from a tool.
+- **Reports and prices (C-06):** `report_status` gives only "ready" or "not ready", to the patient or with `family_link.reports_consent`; code says the refusal, and nobody learns whether a report exists. `bill_estimate` lets code say the price. The output filter blocks what a report says and any price that billing did not give in this conversation.
+- **Registration (C-05):** code reads the details back, then a code by SMS proves the phone, and only then the patient is saved. `visit_reason.py` turns the reason of the visit into a department (a fixed list, never the LLM). `reschedule` keeps the doctor of the visit.
+- **Outgoing messages go through the outbox** (`events/outbox.py`), keyed by an idempotency key. Never call WhatsApp or SMS directly from a tool. The one exception is a one-time code (`tools/codes.py`): it is worth nothing later, so it is not queued.
 - Chaos flags (`resilience/chaos.py`, Redis `anshin:chaos:<flag>`) must be honoured where the matching failure is simulated.
 - Speech goes only through the `STTProvider` / `TTSProvider` interfaces in `speech/` (Role A). The implementations are `speech/sarvam_stt.py` and `speech/sarvam_tts.py` (Sarvam REST, `SARVAM_API_KEY`). Keep the interfaces.
 

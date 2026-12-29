@@ -13,11 +13,17 @@ def _key(otp_id: str) -> str:
 
 
 async def issue_otp(redis: Any, subject: str) -> tuple[str, str]:
-    """Return ``(otp_id, code)``. ``subject`` is a channel_identity id or hashed number."""
+    """Return ``(otp_id, code)``. ``subject`` is a channel_identity id or hashed number.
+    The code never starts with 0: on the keypad that key means "a person, please"."""
     otp_id = secrets.token_hex(8)
-    code = f"{secrets.randbelow(1_000_000):06d}"
+    code = str(100_000 + secrets.randbelow(900_000))
     await redis.set(_key(otp_id), f"{subject}|{code}", ex=OTP_TTL_S)
     return otp_id, code
+
+
+async def otp_works(redis: Any, otp_id: str) -> bool:
+    """Not used yet, and not too old."""
+    return bool(await redis.exists(_key(otp_id)))
 
 
 async def verify_otp(redis: Any, otp_id: str, code: str) -> str | None:

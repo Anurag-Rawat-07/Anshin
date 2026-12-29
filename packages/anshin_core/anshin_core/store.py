@@ -17,9 +17,13 @@ from .journey.states import JourneyState, Urgency
 from .rag.retrieve import Passage, pick
 
 
+def digits_of(value: str) -> str:
+    return "".join(ch for ch in value if ch.isdigit())
+
+
 def last_ten(phone: str) -> str:
     """'+91 98450 45567' and '09845045567' are the same number."""
-    return "".join(ch for ch in phone if ch.isdigit())[-10:]
+    return digits_of(phone)[-10:]
 
 
 @dataclass(frozen=True)
@@ -106,7 +110,12 @@ class EngineStore(Protocol):
         abha_number: str | None = None,
         phone: str | None = None,
     ) -> list[PatientRecord]:
-        """Every filter given must match. ``phone`` compares the last ten digits."""
+        """Every filter given must match. ``phone`` compares the last ten digits. A ``name``
+        on its own is compared by whole words, because the stored names are encrypted."""
+        ...
+
+    async def save_abha(self, patient_id: str, abha_number: str) -> None:
+        """Only for a number that ABDM has confirmed (``identity/abha.py``)."""
         ...
 
     async def family_links(self, caller_patient_id: str) -> list[FamilyLinkRecord]: ...
@@ -145,7 +154,9 @@ class EngineStore(Protocol):
         phone: str | None = None,
     ) -> str:
         """A case in the nurse queue. ``journey_id`` is None for a caller who is not
-        identified. An urgent case starts the handoff ladder (``handoff/ladder.py``)."""
+        identified. An urgent case starts the handoff ladder (``handoff/ladder.py``).
+        ``phone``: the number that called. It is kept only without a journey; earlier alarms
+        from the same number are found by a keyed hash."""
         ...
 
     async def case_closed(self, escalation_id: str) -> bool:
@@ -227,8 +238,12 @@ class InMemoryStore:
         if dob:
             out = [p for p in out if p.dob == dob]
         if abha_number:
-            out = [p for p in out if p.abha_number == abha_number]
+            want = digits_of(abha_number)
+            out = [p for p in out if want and digits_of(p.abha_number or "") == want]
         return out
+
+    async def save_abha(self, patient_id: str, abha_number: str) -> None:
+        self.patients[patient_id] = replace(self.patients[patient_id], abha_number=abha_number)
 
     async def family_links(self, caller_patient_id: str) -> list[FamilyLinkRecord]:
         return [link for link in self.links if link.caller_patient_id == caller_patient_id]
@@ -292,6 +307,7 @@ class InMemoryStore:
         eid = _id("esc")
         self.escalations[eid] = {
             "journey_id": journey_id,
+            "urgency": urgency,
             "target": target,
             "summary": summary,
             "phone": phone,

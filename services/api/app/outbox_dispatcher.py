@@ -289,7 +289,10 @@ async def _apply_status(status: dict[str, Any]) -> str:
             .limit(1)
             .with_for_update()
         )
-        if row is None:
+        if row is None:  # for example a test message sent from Meta's dashboard
+            errors = status.get("errors")
+            if new == "failed" and isinstance(errors, list) and errors:
+                return f"unknown message, {error_text(errors[0])}"
             return "unknown message"
         if row.status not in RANK or RANK[row.status] >= RANK.get(new, RANK["delivered"]):
             return "nothing new"

@@ -14,7 +14,7 @@ from typing import Literal
 from anshin_core.config import livekit_client_url
 from anshin_core.journey.machine import JourneySnapshot, TransitionError, transition
 from anshin_core.journey.states import Actor, JourneyState, Urgency
-from anshin_core.models import Event
+from anshin_core.models import AlarmVerdict, Event
 from fastapi import APIRouter, Depends, HTTPException
 from livekit import api as lk
 from pydantic import BaseModel
@@ -40,6 +40,8 @@ class ResolveBody(StaffBody):
     #: previous = resume the journey where it was escalated from;
     #: close = end the journey, the patient's next contact starts a new one
     resume: Literal["previous", "close"] = "previous"
+    #: what the alarm was. A person says it; it never changes how the next call is handled
+    verdict: AlarmVerdict | None = None
     note: str = ""
 
 
@@ -166,6 +168,7 @@ async def resolve(esc_id: str, body: ResolveBody, db: AsyncSession = Depends(get
     else:
         reason = "journey already left ESCALATED"
     e.status, e.next_action_at, e.caller_number = "closed", None, None
+    e.verdict = body.verdict or e.verdict
     if e.joined_at is not None:  # they have spoken: no need to call back as well
         await db.execute(
             update(CallbackTicket)
@@ -179,7 +182,7 @@ async def resolve(esc_id: str, body: ResolveBody, db: AsyncSession = Depends(get
         body.staff,
         "escalation.resolve",
         esc_id,
-        {"resume": body.resume, "result": reason, "note": body.note},
+        {"resume": body.resume, "result": reason, "verdict": body.verdict, "note": body.note},
     )
     call = await db.get(Call, e.call_id) if e.call_id else None
     await db.commit()

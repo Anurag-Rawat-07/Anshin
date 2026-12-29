@@ -14,10 +14,13 @@ from pathlib import Path
 from typing import Any
 
 from anshin_core.identity.hashing import hash_identity, last4, normalize_phone
+from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert
 
 from ..deps import IST, settings
+from .crypto import search_codes
 from .models import (
+    SEARCHED,
     Call,
     CallbackTicket,
     ChannelIdentity,
@@ -27,6 +30,7 @@ from .models import (
     Journey,
     JourneyEvent,
     MockAppointment,
+    MockDiagnosticReport,
     MockPractitioner,
     MockSlot,
     Outbox,
@@ -93,6 +97,28 @@ async def _use_real_phones(s) -> None:
             )
 
 
+async def _use_seeded_phones(s, patients: list[dict]) -> None:
+    """Who is no longer in ``DEMO_PHONE_MAP`` gets the made-up number back, and the real one is
+    unknown again: its owner can call as a new patient."""
+    mapped = demo_phones(settings.demo_phone_map)
+    for p in patients:
+        patient = None if p["id"] in mapped else await s.get(Patient, p["id"])
+        if patient is None:
+            continue
+        patient.phone = p["phone"]
+        seeded = [(kind, p["phone"]) for kind in ("phone", "whatsapp")]
+        seeded += [(i["kind"], i["value"]) for i in p.get("identities", [])]
+        await s.execute(
+            update(ChannelIdentity)
+            .where(
+                ChannelIdentity.patient_id == p["id"],
+                ChannelIdentity.kind.in_(("phone", "whatsapp")),
+                ChannelIdentity.value_hash.not_in([hash_identity(k, v) for k, v in seeded]),
+            )
+            .values(patient_id=None, verified_at=None)
+        )
+
+
 async def _upsert(session, model, rows: list[dict]) -> None:
     if rows:
         await session.execute(insert(model).values(rows).on_conflict_do_nothing())
@@ -139,6 +165,8 @@ async def seed() -> None:
         )
 
         patients = _load("patients.json")
+        for p in patients:
+            p["dob"] = date.fromisoformat(p["dob"])
         await _upsert(
             s,
             Patient,
@@ -148,11 +176,12 @@ async def seed() -> None:
                     "hospital_id": p["hospital_id"],
                     "name": p["name"],
                     "gender": p["gender"],
-                    "dob": date.fromisoformat(p["dob"]),
+                    "dob": p["dob"],
                     "preferred_lang": p["preferred_lang"],
                     "phone": p["phone"],
                     "abha_number": p.get("abha_number"),
                     "medicines": p.get("medicines", []),
+                    "codes": search_codes(**{f: p.get(f) for f in SEARCHED}),
                 }
                 for p in patients
             ],
@@ -174,8 +203,24 @@ async def seed() -> None:
                 for i in p.get("identities", [])
             ],
         )
+        await _use_seeded_phones(s, patients)
         await _use_real_phones(s)
         await _upsert(s, FamilyLink, _load("family_links.json"))
+        await _upsert(
+            s,
+            MockDiagnosticReport,
+            [
+                {
+                    "id": r["id"],
+                    "hospital_id": settings.hospital_id,
+                    "patient_id": r["patient_id"],
+                    "test_name": r["test_name"],
+                    "status": r["status"],
+                    "taken_at": now - timedelta(days=r["taken_days_ago"]),
+                }
+                for r in _load("reports.json")
+            ],
+        )
 
         # Slots: next N days, relative to today.
         cfg = _load("slots.json")

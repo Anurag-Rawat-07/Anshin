@@ -1,7 +1,7 @@
 // Mirrors docs/CONTRACTS.md and packages/anshin_core/anshin_core/models.py.
 // Change all three in the same PR.
 
-export type KeyName = "LLM" | "WHATSAPP" | "SARVAM";
+export type KeyName = "LLM" | "WHATSAPP" | "SARVAM" | "PII";
 export type Urgency = "LOW" | "MEDIUM" | "HIGH";
 export type JourneyState =
   | "VERIFY_CALLER"
@@ -35,6 +35,40 @@ export interface KeyStatus {
 }
 
 export type ServiceHealth = "ok" | "down" | "unknown";
+
+/** 0 = Monday. Times are "HH:MM" in the clinic's own time. */
+export interface ClinicHours {
+  days: number[];
+  start: string;
+  end: string;
+}
+
+/** One doctor of a clinic's own list. `by_reason`: Anshin can choose this department from the
+ *  reason of the visit; otherwise only when the caller names the department or the doctor. */
+export interface ClinicDoctor {
+  name: string;
+  department: string;
+  hours: ClinicHours[];
+  minutes: number;
+  languages: string[];
+  qualification: string;
+  by_reason: boolean;
+  slots_per_week: number;
+}
+
+/** POST /api/clinic/preview: what the sheet says. `row` as Excel counts; 0 = the whole sheet. */
+export interface ClinicPreview {
+  clinic_name: string | null;
+  doctors: ClinicDoctor[];
+  problems: { row: number; text: string }[];
+}
+
+/** GET /api/clinic: who Anshin works for now. `uploaded` is false for the demo hospital. */
+export interface ClinicNow {
+  name: string;
+  uploaded: boolean;
+  doctors: { name: string; department: string; free_this_week: number }[];
+}
 
 /** Speech readiness (Sarvam): "ready" when SARVAM_API_KEY is set, else "down". */
 export interface SpeechStatus {
@@ -169,7 +203,13 @@ export interface Escalation {
   /** The number the caller used, else the patient's. Reveal with `escalation_id`. */
   phone_masked: string | null;
   callback: { id: string; status: string; due_at: string | null } | null;
+  /** What the alarm was. Only the person who closes the case says it. */
+  verdict: AlarmVerdict | null;
+  /** Calls to the nurse from the same number in the 30 days before; null: number not known. */
+  earlier_alarms: ({ times: number } & Record<AlarmVerdict, number>) | null;
 }
+
+export type AlarmVerdict = "emergency" | "worry" | "misuse";
 
 /** POST /api/dashboard/escalations/{id}/join: a staff token for the live call's room. */
 export interface StaffJoinResponse {
@@ -260,6 +300,15 @@ export type OutboxTemplate =
 export type OutboxStatus = "pending" | "sent" | "delivered" | "read" | "failed";
 
 /** GET /api/dashboard/outbox: an update sent to a patient (J4.2). */
+/** GET /api/dashboard/demo-codes: a code that the SMS mock "sent". Only in the demo. */
+export interface DemoCode {
+  id: string;
+  code: string;
+  to_last4: string;
+  call_id: string | null;
+  expires_at: string;
+}
+
 export interface OutboxItem {
   id: string;
   journey_id: string | null;
@@ -521,6 +570,8 @@ export function isEvent<K extends EventType>(
 
 export interface DtmfMessage {
   digit: string;
+  /** From the language buttons: never a digit of a code. */
+  language?: boolean;
 }
 
 export interface CaptionMessage {

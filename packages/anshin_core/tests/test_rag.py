@@ -21,6 +21,21 @@ BLOCK = [
     ("It sounds like a migraine.", "diagnosis"),
     ("You may have a viral infection.", "diagnosis"),
     ("She might have high blood pressure.", "diagnosis"),
+    ("Your report is normal.", "report_result"),
+    ("The blood test came back negative.", "report_result"),
+    ("Don't worry, the report looks fine.", "report_result"),
+    ("Your sugar levels are high.", "report_result"),
+    ("ನಿಮ್ಮ ರಿಪೋರ್ಟ್ ನಾರ್ಮಲ್ ಇದೆ.", "report_result"),
+    ("ವರದಿ ಚೆನ್ನಾಗಿದೆ.", "report_result"),
+    ("आपकी रिपोर्ट नॉर्मल है।", "report_result"),
+    ("रिपोर्ट बिल्कुल ठीक है।", "report_result"),
+    ("An ECG is 350 rupees.", "price"),
+    ("The fee is 500.", "price"),
+    ("The charge is about 1,500.", "price"),
+    ("It costs three hundred rupees.", "price"),
+    ("ಇಸಿಜಿಗೆ 350 ರೂಪಾಯಿ.", "price"),
+    ("ईसीजी के 350 रुपये लगेंगे।", "price"),
+    ("It is Rs.", "price"),
 ]
 ALLOW = [
     "Your appointment is at 10:30 tomorrow.",
@@ -32,6 +47,19 @@ ALLOW = [
     "ನಾಳೆ ಬೆಳಿಗ್ಗೆ 10:30ಕ್ಕೆ ಡಾಕ್ಟರ್ ಸಿಗುತ್ತಾರೆ.",
     "ಸ್ಲಾಟ್ ಸಿಗಬಹುದು, ನೋಡುತ್ತೇನೆ.",
     "कल सुबह 11 बजे डॉक्टर मिलेंगे।",
+    "There is no charge for moving it to 10:30.",
+    "Your blood test report is ready.",
+    "Your thyroid report is not ready yet.",
+    "You can collect reports during normal working hours.",
+    "The estimate for an ECG is 350 rupees.",
+    "ನಿಮ್ಮ ರಿಪೋರ್ಟ್ ರೆಡಿ ಇದೆ.",
+    "ರಿಪೋರ್ಟ್ ಸಾಮಾನ್ಯವಾಗಿ ಎರಡು ದಿನದಲ್ಲಿ ಬರುತ್ತದೆ.",
+    "ಇಸಿಜಿಗೆ ಅಂದಾಜು 350 ರೂಪಾಯಿ ಆಗುತ್ತದೆ.",
+    "ಸರಿ, ಆದರೆ 10:30 ಕ್ಕೆ ಬನ್ನಿ.",
+    "आपकी रिपोर्ट तैयार है।",
+    "आपकी रिपोर्ट अभी तैयार नहीं है।",
+    "ईसीजी का अनुमानित खर्च 350 रुपये है।",
+    "Coffee: avoid it for 30 minutes before the visit.",
 ]
 
 
@@ -45,6 +73,19 @@ def test_filter_blocks_doses_and_diagnoses(text, reason):
 @pytest.mark.parametrize("text", ALLOW)
 def test_filter_allows_receptionist_talk(text):
     assert filter_sentence(text).allowed
+
+
+def test_only_quoted_prices_pass_and_always_as_an_estimate():
+    billed = frozenset({350})
+    ok = filter_sentence("Yes, an ECG is 350 rupees.", quoted=billed)
+    assert ok.allowed and ok.text == "Yes, an ECG is 350 rupees. This is an estimate."
+    assert filter_sentence(ok.text).allowed  # the voice agent filters the text once more
+    named = "The estimate is ₹350."
+    assert filter_sentence(named, quoted=billed).text == named
+    for made_up in ("The estimate is 400 rupees.", "An estimate is three hundred rupees."):
+        assert filter_sentence(made_up, quoted=billed).reason == "price"
+    assert filter_sentence("The estimate is 1,350 rupees.", quoted=frozenset({1350})).allowed
+    assert filter_sentence("The estimate is 350 rupees.", quoted=frozenset()).reason == "price"
 
 
 def test_pick_prefers_the_callers_language_and_drops_weak_matches():

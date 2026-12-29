@@ -1,8 +1,13 @@
 import type {
+  AlarmVerdict,
   CallbackTicket,
   CallDetail,
   CallSummary,
   ChaosResponse,
+  ClinicDoctor,
+  ClinicNow,
+  ClinicPreview,
+  DemoCode,
   DevReplayResponse,
   Escalation,
   JourneyStep,
@@ -67,10 +72,16 @@ export const api = {
     post<Escalation>(`/api/dashboard/escalations/${id}/accept`, { staff }),
   joinEscalation: (id: string, staff = "nurse-on-duty") =>
     post<StaffJoinResponse>(`/api/dashboard/escalations/${id}/join`, { staff }),
-  resolveEscalation: (id: string, resume: ResolveMode, staff = "nurse-on-duty") =>
+  resolveEscalation: (
+    id: string,
+    resume: ResolveMode,
+    verdict: AlarmVerdict | null = null,
+    staff = "nurse-on-duty",
+  ) =>
     post<Escalation & { result: string }>(`/api/dashboard/escalations/${id}/resolve`, {
       staff,
       resume,
+      verdict,
     }),
   latency: () => req<LatencyResponse>("/api/dashboard/latency"),
   callbacks: () => req<CallbackTicket[]>("/api/dashboard/callbacks"),
@@ -93,6 +104,20 @@ export const api = {
       `/api/dashboard/journeys/${encodeURIComponent(journeyId)}/visit-notes`,
       notes,
     ),
+  demoCodes: (callId?: string) =>
+    req<DemoCode[]>(
+      `/api/dashboard/demo-codes${callId ? `?call_id=${encodeURIComponent(callId)}` : ""}`,
+    ),
+  clinic: () => req<ClinicNow>("/api/clinic"),
+  clinicPreview: (file: File) =>
+    req<ClinicPreview>(`/api/clinic/preview?filename=${encodeURIComponent(file.name)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: file,
+    }),
+  useClinic: (clinic_name: string, doctors: ClinicDoctor[]) =>
+    post<ClinicNow>("/api/clinic", { clinic_name, doctors }),
+  resetClinic: () => post<ClinicNow>("/api/clinic/reset", {}),
   livekitToken: (lang: string, caller_patient_id: string | null = null, display_name = "Caller") =>
     post<LivekitTokenResponse>("/api/livekit/token", { lang, display_name, caller_patient_id }),
   waThreads: () => req<WhatsAppThread[]>("/api/whatsapp/threads"),

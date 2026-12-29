@@ -24,6 +24,7 @@ x-py-env: &py-env
   FHIR_BASE_URL: ${FHIR_BASE_URL:-http://api:8000/mock/fhir}
   ABHA_BASE_URL: ${ABHA_BASE_URL:-http://api:8000/mock/abha}
   SAFETY_URL: ${SAFETY_URL:-http://safety:8100}
+  PII_KEY: ${PII_KEY:-}
   ENABLE_EMOTION2VEC: ${ENABLE_EMOTION2VEC:-false}
   SPEECH_PROVIDER: ${SPEECH_PROVIDER:-sarvam}
   SARVAM_API_KEY: ${SARVAM_API_KEY:-}

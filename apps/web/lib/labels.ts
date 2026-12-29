@@ -1,4 +1,4 @@
-import type { Escalation, JourneyState, LadderPerson } from "./types";
+import type { AlarmVerdict, Escalation, JourneyState, LadderPerson } from "./types";
 import { clock } from "./utils";
 
 /**
@@ -50,6 +50,27 @@ export function rungText(rung: Escalation["rung_to"]): string {
     .join(" · ");
 }
 
+/** What an alarm was, in the nurse's words. */
+export const VERDICT: Record<AlarmVerdict, string> = {
+  emergency: "Real emergency",
+  worry: "Honest worry",
+  misuse: "Misuse",
+};
+export const VERDICTS = Object.keys(VERDICT) as AlarmVerdict[];
+
+/** "1 real emergency, 2 misuse", without the ones that are zero. */
+export function verdictCounts(n: Record<AlarmVerdict, number>): string {
+  return VERDICTS.filter((v) => n[v] > 0)
+    .map((v) => `${n[v]} ${VERDICT[v].toLowerCase()}`)
+    .join(", ");
+}
+
+/** After this many in 30 days, a person speaks with the caller. The number is never blocked. */
+const MISUSE_LIMIT = 3;
+export function needsTalk(e: Escalation): boolean {
+  return (e.earlier_alarms?.misuse ?? 0) + Number(e.verdict === "misuse") >= MISUSE_LIMIT;
+}
+
 /** How a call ended, in the words the front desk would use. */
 export const OUTCOME: Record<
   string,
@@ -76,6 +97,8 @@ export const TOOL_LABEL: Record<string, string> = {
   reschedule: "Moved the appointment",
   send_confirmation: "Sent a WhatsApp update",
   queue_status: "Checked the token queue",
+  report_status: "Checked if a report is ready",
+  bill_estimate: "Gave a price estimate",
   create_callback: "Asked the front desk to call back",
   escalate: "Handed over to a person",
   hospital_info: "Checked the hospital's documents",

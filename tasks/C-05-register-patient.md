@@ -52,6 +52,10 @@ make eval-conversations
 ```
 
 ## Notes
+- **28 December, changed on Jiten's request:** Anshin first asks if the caller is new. After the
+  read-back and the yes, a code goes to the phone, and only the code saves the patient (DECISIONS
+  51, 52). Tests 01 and 03 have a turn with `{otp}`. Two calls with sound registered and booked: one
+  in English with a typed code, one in Kannada (simulated WhatsApp call) with a spoken code.
 - **Code says the read-back itself** (`ctx.closing_line`), and the turn ends. The LLM cannot skip it
   or change the words.
 - **Test runs on 27 December:** the first full run was 10 of 10. The final run, on the finished code,

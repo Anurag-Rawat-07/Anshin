@@ -3,8 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from dataclasses import replace
+from datetime import UTC, datetime
 
 from agent import pipeline as pl
+from anshin_core.identity.hashing import hash_identity
+from anshin_core.journey.states import JourneyState
+from anshin_core.prompts import load_holding_line
+from anshin_core.store import HistoryLine
+from fakes import LAKSHMI_PHONE
 
 PAIN = "I have severe chest pain"
 
@@ -134,3 +142,35 @@ async def test_classifier_is_woken_before_the_first_words(call):
     await call.until(lambda: len(asked) == 4)
     await asyncio.sleep(0.05)
     assert len(asked) == 4
+
+
+async def _calls(call) -> None:
+    meta = {"lang": "kn", "channel": "whatsapp"}
+    meta["caller_hash"] = hash_identity("phone", LAKSHMI_PHONE)
+    call.room.join("caller-1", json.dumps(meta))
+    call.task = asyncio.create_task(call.p.run())
+    await call.until(lambda: call.p._greeted)
+
+
+async def test_a_caller_who_was_cut_off_is_greeted_where_they_stopped(call):
+    snap = await call.store.create_journey(call.p.s.hospital_id, "pat_lakshmi", "en")
+    snap = replace(snap, state=JourneyState.OFFER_AND_BOOK)
+    call.store.journeys[snap.journey_id] = ("pat_lakshmi", snap, True)
+    line = HistoryLine(datetime.now(UTC), "voice", "agent", "10:30 or 11:00?", "call-0")
+    call.store.history[snap.journey_id] = [line]
+    await _calls(call)
+    assert load_holding_line("greeting_again", "en") in " ".join(call.tts.lines)
+    assert call.p.lang == "en" and call.p.lang_locked  # the language of the last call
+    assert not call.p.ctx_engine.caller_verified  # the date of birth is asked again
+    await call.hang_up()
+
+
+async def test_a_known_caller_gets_the_usual_greeting(call, monkeypatch):
+    async def down(*_a):
+        raise RuntimeError("the api is down")
+
+    monkeypatch.setattr(call.store, "open_journey", down)
+    await _calls(call)
+    assert load_holding_line("greeting", "kn") in " ".join(call.tts.lines)
+    assert not call.p.ctx_engine.calls_again and not call.p.lang_locked
+    await call.hang_up()

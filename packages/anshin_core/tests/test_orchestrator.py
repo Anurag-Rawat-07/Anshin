@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
 from anshin_core.config import Settings
 from anshin_core.identity.resolver import apply_caller, resolve_caller
 from anshin_core.journey.states import Channel, Urgency
@@ -238,6 +239,37 @@ async def test_session_round_trip_and_history_trim():
         LLMMessage(role="tool", content="t", tool_call_id="x") for _ in range(40)
     ]
     assert trim_history(msgs) == []  # never starts with an orphan tool result
+
+
+@pytest.mark.parametrize("visit", ["cancelled", "over", "booked"])
+async def test_a_patient_without_a_booked_visit_can_book_again(visit):
+    """Found in the first real WhatsApp call: after a cancelled visit the journey stayed at
+    REMIND_RESCHEDULE, where book_slot is refused and there is nothing to reschedule."""
+    h, store = FakeHospital(), demo_store()
+    old = store.add_journey("pat_lakshmi", state=S.REMIND_RESCHEDULE)
+    slot = next(iter(h.slots.values()))
+    h.appointments["appt_1"] = {
+        "id": "appt_1",
+        "status": "cancelled" if visit == "cancelled" else "booked",
+        "start": slot["start"] - timedelta(days=30 if visit == "over" else 0),
+        "slot": slot["id"],
+        "patient": "pat_lakshmi",
+        "prac": slot["prac"],
+        "key": "",
+    }
+    verify = call("verify_caller", method="dob", value="1962-03-14", patient_id="pat_lakshmi")
+    ctx = await ravi_session(h, store, InMemorySessionStore())
+    llm = ScriptedLLM([[verify], say("Which day suits you?")])
+    _, events, _ = await turn(ctx, "I want an appointment for my mother, 14 March 1962", llm)
+    assert ctx.journey.journey_id == old.journey_id
+    moves = [e.payload["to"] for e in events if e.type == "journey.state_changed"]
+    if visit == "booked":
+        assert ctx.journey.state is S.REMIND_RESCHEDULE and moves == []
+        assert "reschedule" in llm.calls[1]["tools"] and "book_slot" not in llm.calls[1]["tools"]
+    else:
+        assert ctx.journey.state is S.OFFER_AND_BOOK and moves == ["OFFER_AND_BOOK"]
+        assert "book_slot" in llm.calls[1]["tools"]
+        assert (await store.get_journey(old.journey_id)).state is S.OFFER_AND_BOOK  # saved
 
 
 async def test_prompt_languages_and_unknown_caller():

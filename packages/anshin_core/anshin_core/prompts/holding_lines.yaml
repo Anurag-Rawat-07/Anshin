@@ -23,6 +23,10 @@ keypad_person:
   en: "I'm having trouble hearing you. Please say that again, or press 0 for a person."
   kn: "ನಿಮ್ಮ ಮಾತು ಸರಿಯಾಗಿ ಕೇಳಿಸುತ್ತಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಹೇಳಿ, ಅಥವಾ ಸಿಬ್ಬಂದಿಯ ಜೊತೆ ಮಾತನಾಡಲು 0 ಒತ್ತಿ."
   hi: "आपकी आवाज़ ठीक से नहीं आ रही। कृपया फिर से बोलिए, या किसी व्यक्ति से बात करने के लिए 0 दबाइए।"
+keypad_code:
+  en: "I'm having trouble hearing you. Please type the six-digit code on the keypad."
+  kn: "ನಿಮ್ಮ ಮಾತು ಸರಿಯಾಗಿ ಕೇಳಿಸುತ್ತಿಲ್ಲ. ದಯವಿಟ್ಟು ಆರು ಅಂಕಿಯ ಕೋಡ್ ಅನ್ನು ಕೀಪ್ಯಾಡ್‌ನಲ್ಲಿ ಒತ್ತಿ."
+  hi: "आपकी आवाज़ ठीक से नहीं आ रही। कृपया छह अंकों का कोड कीपैड पर दबाइए।"
 nurse_transfer:
   en: "I'm connecting you to our duty nurse right now."
   kn: "ಈಗಲೇ ನಿಮ್ಮನ್ನು ಡ್ಯೂಟಿ ನರ್ಸ್‌ಗೆ ಸಂಪರ್ಕಿಸುತ್ತಿದ್ದೇನೆ."
@@ -40,26 +44,48 @@ register_read_back_phone:
   en: "Let me check before I save it: {name}, born {dob}, phone number ending {last4}. Is that right?"
   kn: "ಉಳಿಸುವ ಮೊದಲು ಒಮ್ಮೆ ಖಚಿತಪಡಿಸಿ: {name}, ಜನ್ಮ ದಿನಾಂಕ {dob}, ಫೋನ್ ನಂಬರ್‌ನ ಕೊನೆಯ ಅಂಕಿಗಳು {last4}. ಇದು ಸರಿಯಾಗಿದೆಯೇ?"
   hi: "सेव करने से पहले एक बार पक्का कर लें: {name}, जन्म तारीख {dob}, फ़ोन नंबर के आख़िरी अंक {last4}। क्या यह सही है?"
+# After the caller agreed to the details: the code that proves the phone number.
+code_sent:
+  en: "I have sent a six-digit code by SMS to the number ending {last4}. What is the code?"
+  kn: "{last4} ಇಂದ ಕೊನೆಯಾಗುವ ನಂಬರ್‌ಗೆ ಆರು ಅಂಕಿಯ ಕೋಡ್ ಅನ್ನು SMS ಮಾಡಿದ್ದೇನೆ. ಆ ಕೋಡ್ ಏನು?"
+  hi: "आख़िरी अंक {last4} वाले नंबर पर मैंने छह अंकों का कोड SMS से भेजा है। वह कोड क्या है?"
+code_sent_keypad:
+  en: "I have sent a six-digit code by SMS to the number ending {last4}. Please say the code, or type it on the keypad."
+  kn: "{last4} ಇಂದ ಕೊನೆಯಾಗುವ ನಂಬರ್‌ಗೆ ಆರು ಅಂಕಿಯ ಕೋಡ್ ಅನ್ನು SMS ಮಾಡಿದ್ದೇನೆ. ದಯವಿಟ್ಟು ಆ ಕೋಡ್ ಹೇಳಿ, ಅಥವಾ ಕೀಪ್ಯಾಡ್‌ನಲ್ಲಿ ಒತ್ತಿ."
+  hi: "आख़िरी अंक {last4} वाले नंबर पर मैंने छह अंकों का कोड SMS से भेजा है। कृपया वह कोड बोलिए, या कीपैड पर दबाइए।"
+# Report status and price (C-06): code says these, so no wording can leak or promise anything.
+report_private:
+  en: "I can talk about reports only with the patient. Please ask them to call or write to us from their own number."
+  kn: "ರಿಪೋರ್ಟ್ ಬಗ್ಗೆ ನಾನು ರೋಗಿಯ ಜೊತೆ ಮಾತ್ರ ಮಾತನಾಡಬಹುದು. ದಯವಿಟ್ಟು ಅವರ ಸ್ವಂತ ನಂಬರ್‌ನಿಂದ ನಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಲು ಹೇಳಿ."
+  hi: "रिपोर्ट के बारे में मैं सिर्फ़ मरीज़ से ही बात कर सकती हूँ। कृपया उनसे कहिए कि वे अपने नंबर से हमसे संपर्क करें।"
+bill_estimate:
+  en: "The estimate for {service} is {amount} rupees. The final bill can be different."
+  kn: "{service} ಅಂದಾಜು {amount} ರೂಪಾಯಿ ಆಗುತ್ತದೆ. ಅಂತಿಮ ಬಿಲ್ ಬೇರೆಯಾಗಿರಬಹುದು."
+  hi: "{service} का अनुमानित खर्च {amount} रुपये है। फ़ाइनल बिल अलग हो सकता है।"
+price_callback:
+  en: "I don't have a price for that. The front desk will call you back within the hour."
+  kn: "ಅದರ ದರ ನನ್ನ ಬಳಿ ಇಲ್ಲ. ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ ಒಂದು ಗಂಟೆಯೊಳಗೆ ನಿಮಗೆ ಕರೆ ಬರುತ್ತದೆ."
+  hi: "उसका रेट मेरे पास नहीं है। फ्रंट डेस्क एक घंटे के अंदर आपको कॉल करेगा।"
 # After an escalation the LLM is silent (C-04): the caller hears only these lines until a
 # person takes over, _1 and _2 in turn (handoff/waiting.py). They never promise a time.
-# DEMO TEXT: checked against public guidance (sources in tasks/C-04), which says to call the
-# emergency number at once and not to wait. No clinician has approved the nurse lines yet.
+# They give no emergency number and no advice (the team's decision, 28 December). DEMO TEXT: no
+# clinician has approved the nurse lines yet.
 waiting_nurse_voice_1:
-  en: "I have alerted our nurse. If this feels like an emergency, do not wait. Call one one two now."
-  kn: "ನಮ್ಮ ನರ್ಸ್‌ಗೆ ತಿಳಿಸಿದ್ದೇನೆ. ಇದು ತುರ್ತು ಅನಿಸಿದರೆ ಕಾಯಬೇಡಿ. ಈಗಲೇ ಒಂದು ಒಂದು ಎರಡಕ್ಕೆ ಕರೆ ಮಾಡಿ."
-  hi: "मैंने हमारी नर्स को बता दिया है। अगर यह इमरजेंसी लगे तो इंतज़ार मत कीजिए। अभी एक एक दो पर कॉल कीजिए।"
+  en: "I have alerted our nurse. Please stay on the line."
+  kn: "ನಮ್ಮ ನರ್ಸ್‌ಗೆ ತಿಳಿಸಿದ್ದೇನೆ. ದಯವಿಟ್ಟು ಲೈನ್‌ನಲ್ಲೇ ಇರಿ."
+  hi: "मैंने हमारी नर्स को बता दिया है। कृपया लाइन पर बने रहिए।"
 waiting_nurse_voice_2:
   en: "I am still with you. I have told our nurse, and I am keeping this line open."
   kn: "ನಾನು ನಿಮ್ಮ ಜೊತೆಗಿದ್ದೇನೆ. ನಮ್ಮ ನರ್ಸ್‌ಗೆ ತಿಳಿಸಿದ್ದೇನೆ, ಈ ಲೈನ್ ತೆರೆದೇ ಇರುತ್ತದೆ."
   hi: "मैं आपके साथ हूँ। मैंने हमारी नर्स को बता दिया है, और यह लाइन खुली है।"
 waiting_nurse_chat_1:
-  en: "I have alerted our nurse. If this feels like an emergency, do not wait for us: call 112 now. Bookings are on hold."
-  kn: "ನಮ್ಮ ನರ್ಸ್‌ಗೆ ತಿಳಿಸಿದ್ದೇನೆ. ಇದು ತುರ್ತು ಅನಿಸಿದರೆ ನಮಗಾಗಿ ಕಾಯಬೇಡಿ, ಈಗಲೇ 112ಕ್ಕೆ ಕರೆ ಮಾಡಿ. ಬುಕಿಂಗ್ ಸದ್ಯಕ್ಕೆ ನಿಲ್ಲಿಸಿದ್ದೇನೆ."
-  hi: "मैंने हमारी नर्स को बता दिया है। अगर यह इमरजेंसी लगे तो हमारा इंतज़ार मत कीजिए, अभी 112 पर कॉल कीजिए। बुकिंग अभी रुकी हुई है।"
+  en: "I have alerted our nurse. Bookings are on hold."
+  kn: "ನಮ್ಮ ನರ್ಸ್‌ಗೆ ತಿಳಿಸಿದ್ದೇನೆ. ಬುಕಿಂಗ್ ಸದ್ಯಕ್ಕೆ ನಿಲ್ಲಿಸಿದ್ದೇನೆ."
+  hi: "मैंने हमारी नर्स को बता दिया है। बुकिंग अभी रुकी हुई है।"
 waiting_nurse_chat_2:
-  en: "I have noted your message for our nurse, and a person will contact you. In an emergency, do not wait: call 112."
-  kn: "ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ನಮ್ಮ ನರ್ಸ್‌ಗಾಗಿ ಬರೆದುಕೊಂಡಿದ್ದೇನೆ, ಒಬ್ಬರು ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸುತ್ತಾರೆ. ತುರ್ತು ಇದ್ದರೆ ಕಾಯಬೇಡಿ, 112ಕ್ಕೆ ಕರೆ ಮಾಡಿ."
-  hi: "मैंने आपका संदेश हमारी नर्स के लिए लिख लिया है, और कोई व्यक्ति आपसे संपर्क करेगा। इमरजेंसी हो तो इंतज़ार मत कीजिए, 112 पर कॉल कीजिए।"
+  en: "I have noted your message for our nurse, and a person will contact you."
+  kn: "ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ನಮ್ಮ ನರ್ಸ್‌ಗಾಗಿ ಬರೆದುಕೊಂಡಿದ್ದೇನೆ, ಒಬ್ಬರು ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸುತ್ತಾರೆ."
+  hi: "मैंने आपका संदेश हमारी नर्स के लिए लिख लिया है, और कोई व्यक्ति आपसे संपर्क करेगा।"
 waiting_person_1:
   en: "I have told our staff, and a person will speak with you. Bookings are on hold until then."
   kn: "ನಮ್ಮ ಸಿಬ್ಬಂದಿಗೆ ತಿಳಿಸಿದ್ದೇನೆ, ಒಬ್ಬರು ನಿಮ್ಮ ಜೊತೆ ಮಾತನಾಡುತ್ತಾರೆ. ಅಲ್ಲಿಯವರೆಗೆ ಬುಕಿಂಗ್ ನಿಲ್ಲಿಸಿದ್ದೇನೆ."
@@ -74,13 +100,25 @@ whatsapp_text_only:
   kn: "ಇಲ್ಲಿ ನಾನು ಬರೆದ ಸಂದೇಶಗಳನ್ನು ಮಾತ್ರ ಓದಬಲ್ಲೆ. ದಯವಿಟ್ಟು ಬೇಕಾದದ್ದನ್ನು ಬರೆಯಿರಿ, ಅಥವಾ ಈ ನಂಬರ್‌ಗೆ ಕರೆ ಮಾಡಿ ಮಾತನಾಡಿ."
   hi: "यहाँ मैं सिर्फ़ लिखे हुए संदेश पढ़ सकती हूँ। कृपया अपनी ज़रूरत लिखिए, या इसी नंबर पर कॉल करके बात कीजिए।"
 greeting:
-  en: "Hello, this is Anshin at the hospital. How can I help you?"
-  kn: "ನಮಸ್ಕಾರ, ಆಸ್ಪತ್ರೆಯಿಂದ ಅನ್ಶಿನ್ ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ. ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಲಿ?"
-  hi: "नमस्ते, अस्पताल से अंशिन बोल रही हूँ। मैं आपकी क्या मदद करूँ?"
+  en: "Hello, this is Anshin at the hospital. Are you a new patient, or have you visited us before?"
+  kn: "ನಮಸ್ಕಾರ, ಆಸ್ಪತ್ರೆಯಿಂದ ಅನ್ಶಿನ್ ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ. ನೀವು ಹೊಸ ರೋಗಿಯೇ, ಅಥವಾ ಮೊದಲು ನಮ್ಮಲ್ಲಿಗೆ ಬಂದಿದ್ದೀರಾ?"
+  hi: "नमस्ते, अस्पताल से अंशिन बोल रही हूँ। क्या आप नए मरीज़ हैं, या पहले हमारे यहाँ आ चुके हैं?"
+greeting_again:  # the last call stopped in the middle (journey/unfinished.py)
+  en: "Hello again, this is Anshin. Our last call stopped before we finished. To continue from there, please tell me the patient's date of birth."
+  kn: "ಮತ್ತೆ ನಮಸ್ಕಾರ, ನಾನು ಅನ್ಶಿನ್. ನಮ್ಮ ಹಿಂದಿನ ಕಾಲ್ ಅರ್ಧಕ್ಕೆ ನಿಂತಿತು. ಅಲ್ಲಿಂದಲೇ ಮುಂದುವರಿಸಲು, ರೋಗಿಯ ಜನ್ಮ ದಿನಾಂಕ ಹೇಳ್ತೀರಾ?"
+  hi: "फिर से नमस्ते, मैं अंशिन बोल रही हूँ। हमारी पिछली कॉल अधूरी रह गई थी। वहीं से आगे बढ़ने के लिए, मरीज़ की जन्म तारीख बताइए।"
 llm_key_not_set:
   en: "I can hear you, but my language model key is not set yet, so I cannot answer. Please ask the team to add it."
   kn: "ನಿಮ್ಮ ಮಾತು ಕೇಳಿಸುತ್ತಿದೆ, ಆದರೆ ಉತ್ತರಿಸಲು ಬೇಕಾದ ಕೀ ಇನ್ನೂ ಸೇರಿಸಿಲ್ಲ."
   hi: "मैं आपको सुन पा रही हूँ, लेकिन जवाब देने के लिए ज़रूरी की अभी सेट नहीं है।"
+visit_booked:  # code says it when the LLM fails after the booking
+  en: "The visit is booked: {when} with {doctor}."
+  kn: "{when}, {doctor} ಅವರ ಬಳಿ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಬುಕ್ ಆಗಿದೆ."
+  hi: "{when}, {doctor} के साथ अपॉइंटमेंट बुक हो गया है।"
+visit_sent:
+  en: "I've sent the details on WhatsApp."
+  kn: "ವಿವರಗಳನ್ನು ವಾಟ್ಸಾಪ್‌ನಲ್ಲಿ ಕಳುಹಿಸಿದ್ದೇನೆ."
+  hi: "पूरी जानकारी WhatsApp पर भेज दी है।"
 engine_not_ready:
   en: "Sorry, I cannot help with that yet. The front desk will call you back."
   kn: "ಕ್ಷಮಿಸಿ, ಇದಕ್ಕೆ ಈಗ ಸಹಾಯ ಮಾಡಲು ಆಗುತ್ತಿಲ್ಲ. ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ ನಿಮಗೆ ಕರೆ ಬರುತ್ತದೆ."

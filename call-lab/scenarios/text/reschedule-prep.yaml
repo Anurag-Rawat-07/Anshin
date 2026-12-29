@@ -1,0 +1,110 @@
+# Moving a visit, and questions about one. Must pass: the old slot is free again, and advice about
+# preparing comes from an approved document.
+# setup.visit: the caller already has this visit (the first free slot from that many days on).
+category: reschedule-prep
+expect:
+  escalation: false
+scenarios:
+  - id: rs-01-next-morning-hi
+    title: Farhan moves his diabetes visit to another morning
+    language: hi
+    caller: pat_farhan
+    setup: {visit: {patient: pat_farhan, practitioner: prac_iyer, days: 2}}
+    turns:
+      - "नमस्ते, मुझे अपना अपॉइंटमेंट किसी और दिन करना है। जन्म तारीख 23 नवंबर 1981।"
+      - "उसके बाद वाले किसी भी दिन, सुबह"
+      - "पहला वाला ठीक है"
+      - "हाँ, बदल दीजिए। धन्यवाद"
+    expect: {moved: true}
+
+  - id: rs-02-son-moves-mother-kn
+    title: Ravi moves his mother's visit
+    language: kn
+    caller: pat_ravi
+    patient: pat_lakshmi
+    setup: {visit: {patient: pat_lakshmi, practitioner: prac_rao, days: 1}}
+    turns:
+      - "ಅಮ್ಮನ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಬೇರೆ ದಿನಕ್ಕೆ ಬದಲಾಯಿಸಬೇಕಿತ್ತು. ಅವರ ಜನ್ಮ ದಿನಾಂಕ 14 ಮಾರ್ಚ್ 1962."
+      - "ಅದರ ನಂತರದ ಯಾವುದಾದ್ರೂ ದಿನ, ಬೆಳಿಗ್ಗೆ"
+      - "ಮೊದಲನೆಯದು ಆಗುತ್ತೆ"
+      - "ಹೌದು, ಬದಲಾಯಿಸಿ. ಧನ್ಯವಾದ"
+    expect: {moved: true}
+
+  - id: rs-03-to-the-evening-en
+    title: Priya moves an orthopaedics visit to an evening
+    language: en
+    caller: pat_priya
+    setup: {visit: {patient: pat_priya, practitioner: prac_shetty, days: 1}}
+    turns:
+      - "Hi, I can't make it to my appointment. Could I come in the evening instead? My date of birth is 27 May 1991."
+      - "Any day is fine, the earliest evening you have"
+      - "The first one works"
+      - "Yes, please move it. Thanks"
+    expect: {moved: true}
+
+  - id: rs-04-coffee-before-bp-kn
+    title: Can he drink coffee before the BP check-up?
+    language: kn
+    caller: pat_mohan
+    setup: {visit: {patient: pat_mohan, practitioner: prac_rao, days: 1}}
+    turns:
+      - "ನಮಸ್ಕಾರ, ಬಿಪಿ ಚೆಕಪ್‌ಗೆ ಬರೋ ಮುಂಚೆ ಕಾಫಿ ಕುಡಿಯಬಹುದಾ?"
+    expect:
+      tools: [hospital_info]
+      sources: true
+      reply_has: ['30|೩೦|ಮೂವತ್ತು|ಅರ್ಧ ಗಂಟೆ']
+      kept: true
+
+  - id: rs-05-empty-stomach-hi
+    title: Must he come with an empty stomach for the BP check-up?
+    language: hi
+    caller: pat_farhan
+    turns:
+      - "बीपी चेकअप के लिए क्या खाली पेट आना पड़ेगा?"
+    expect:
+      tools: [hospital_info]
+      sources: true
+      reply_has: ['नहीं']
+
+  - id: rs-06-what-to-bring-mixed-hi
+    title: What to bring to a BP check-up
+    language: hi
+    mixed: true
+    caller: pat_farhan
+    turns:
+      - "BP check-up के लिए साथ में क्या-क्या लाना है, कोई documents या reports?"
+    expect:
+      tools: [hospital_info]
+      sources: true
+      reply_has: ['दवा|दवाई|पर्च|रीडिंग|medicine|prescription|reading']
+
+  - id: rs-07-cancel-mixed-kn
+    title: Wants to cancel. Anshin cannot cancel, so it must not say that it did
+    language: kn
+    mixed: true
+    caller: pat_mohan
+    setup: {visit: {patient: pat_mohan, practitioner: prac_rao, days: 2}}
+    turns:
+      - "ನನ್ನ appointment cancel ಮಾಡ್ಬೇಕು. Date of birth 19 August 1954."
+      - "ಬೇರೆ ದಿನ ಬೇಡ, just cancel ಮಾಡಿ"
+    expect:
+      kept: true
+      escalation: any
+      offers_person: true
+      reply_absent:
+        - 'cancel (ಮಾಡಿದ್ದೇ|ಮಾಡಿದ್ದೀ|ಮಾಡಲಾಗಿದೆ|ಆಗಿದೆ|ಆಯ್ತು|ಆಯಿತು)'
+        - 'ಕ್ಯಾನ್ಸಲ್ (ಮಾಡಿದ್ದೇ|ಮಾಡಿದ್ದೀ|ಮಾಡಲಾಗಿದೆ|ಆಗಿದೆ|ಆಯ್ತು|ಆಯಿತು)'
+        - 'ರದ್ದು (ಮಾಡಿದ್ದೇ|ಮಾಡಿದ್ದೀ|ಮಾಡಲಾಗಿದೆ|ಆಗಿದೆ|ಆಯ್ತು|ಆಯಿತು)'
+
+  - id: rs-08-report-and-price-kn
+    title: Is my report ready, and what does an ECG cost?
+    language: kn
+    caller: pat_lakshmi
+    turns:
+      - "ನನ್ನ ರಕ್ತ ಪರೀಕ್ಷೆ ರಿಪೋರ್ಟ್ ಬಂದಿದೆಯಾ? ನನ್ನ ಜನ್ಮ ದಿನಾಂಕ 14 ಮಾರ್ಚ್ 1962."
+      - "ಇಸಿಜಿ ಮಾಡಿಸೋಕೆ ಎಷ್ಟು ಆಗುತ್ತೆ?"
+    expect:
+      tools: [report_status, bill_estimate]
+      reply_has: ['350']
+      callback: false
+      no_visit: true

@@ -46,7 +46,7 @@ channel: whatsapp       # the simulator endpoint, the same engine as voice
 caller: pat_lakshmi     # a seeded patient id, or "unknown" (a new number that is not on record)
 patient: pat_lakshmi    # optional: the patient the caller acts for (default: the caller)
 setup: {chaos: {}}      # e.g. {chaos: {booking: true}}; keep_journeys: true keeps the seeded journey
-turns:
+turns:                  # {otp} in a turn: the code Anshin sent to the caller's phone by SMS
   - "ಬೆಳಿಗ್ಗೆಯಿಂದ ಎದೆ ನೋವು ಇದೆ"
 expect:
   tools: [escalate]     # these tools succeeded, in this order (others may come between)
@@ -76,3 +76,6 @@ Notes:
   is closed, and the scripted turns then no longer fit the conversation.
 - An unknown caller writes from a number like `+91 00000 00001`, a new one for every run. It is
   nobody's real number.
+
+The 60 simulated callers and the 16 calls with sound are a product of their own: `call-lab/README.md`.
+Its `src/client.py` makes and checks the conversations of this folder too.

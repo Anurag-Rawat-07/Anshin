@@ -1,4 +1,4 @@
-.PHONY: safety-train call-smoke replay up down logs ps seed lint format test test-services test-web clean engine-e2e chat migrate-check mock-smoke outbox-smoke whatsapp-smoke ladder-smoke llm-smoke stt-eval eval-conversations
+.PHONY: safety-train call-smoke replay up down logs ps seed lint format test test-services test-web clean engine-e2e chat migrate-check mock-smoke outbox-smoke whatsapp-smoke whatsapp-tunnel ladder-smoke pii-smoke clinic-smoke race-smoke llm-smoke stt-eval eval-conversations call-lab
 
 up:            ## Build and start everything (no .env needed)
 	docker compose up --build -d
@@ -53,6 +53,18 @@ outbox-smoke:  ## J4.2: WhatsApp toggle off/on -> one SMS fallback, no duplicate
 whatsapp-smoke: ## B-04, B-05: real WhatsApp messages against a fake Meta, throwaway database (stack up)
 	bash services/api/scripts/whatsapp_smoke.sh
 
+whatsapp-tunnel: ## Real WhatsApp on this computer: a public address for Meta's webhook only (ngrok; Ctrl+C closes it)
+	ngrok http 8000 --traffic-policy-file infra/ngrok-webhook-only.yml --inspect=false
+
+clinic-smoke:  ## Clinic setup: upload a list of doctors, book with them, go back; throwaway database (stack up)
+	bash services/api/scripts/clinic_smoke.sh
+
+race-smoke:    ## 40 callers want one slot at the same moment: one visit; throwaway database (stack up)
+	bash services/api/scripts/race_smoke.sh
+
+pii-smoke:     ## Patient data is encrypted in the database, and ABHA plugs in; throwaway database (stack up)
+	bash services/api/scripts/pii_smoke.sh
+
 ladder-smoke:  ## B-07: the handoff ladder with real participants in local LiveKit calls, throwaway database (stack up)
 	bash services/api/scripts/ladder_smoke.sh
 
@@ -68,6 +80,9 @@ eval-conversations: ## C-01: the 10 test conversations on a throwaway DB -> eval
 	@# Some cases: make eval-conversations CASES="06 07". On AWS: COMPOSE_FILE=docker-compose.prod.yml EVAL_SERVER=AWS
 	CASES="$(CASES)" EVAL_SERVER="$(EVAL_SERVER)" TURN_GAP_S="$(TURN_GAP_S)" \
 		COMPOSE_FILE="$(or $(COMPOSE_FILE),docker-compose.yml)" bash evals/run_conversations.sh
+
+call-lab: ## C-09: the call lab, simulated patients in batches -> http://localhost:4000 (call-lab/README.md)
+	bash call-lab/lab.sh up
 
 replay:        ## J0.2 dev: replay the seeded demo events over /ws/dashboard (SPEED=4)
 	curl -s -X POST localhost:8000/api/dev/replay -H 'Content-Type: application/json' -d '{"speed": $(or $(SPEED),4)}'; echo

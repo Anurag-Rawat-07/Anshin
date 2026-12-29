@@ -27,6 +27,7 @@ METHODS = (
     "link_identity",
     "patient",
     "find_patients",
+    "save_abha",
     "family_links",
     "open_journey",
     "get_journey",
@@ -192,6 +193,9 @@ class HttpEngineStore:
             abha_number=abha_number,
             phone=phone,
         )
+
+    async def save_abha(self, patient_id: str, abha_number: str) -> None:
+        await self._call("save_abha", patient_id=patient_id, abha_number=abha_number)
 
     async def family_links(self, caller_patient_id: str):
         return await self._call("family_links", caller_patient_id=caller_patient_id)

@@ -1,7 +1,8 @@
 # B-05: WhatsApp receive
 
 **Owner:** Role B (name: Anurag)  **Size:** M  **Needs:** B-04  **Due:** 22:00 IST
-**Status:** In review (built and tested against a fake Meta; no real message received yet: needs the server)
+**Status:** Merged, PR #22. Tested against a fake Meta, and on 28 December real messages and calls from a phone
+arrived on a team computer; the test on the server is open
 
 ## Goal
 A patient's real WhatsApp message reaches the same journey as their call and gets a reply in

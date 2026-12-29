@@ -8,7 +8,7 @@ Any call can become a permanent test in the call lab's format.
 
 ## Files you may edit
 - `services/api/app/` (an export endpoint), `apps/web/app/dashboard/calls/`.
-- Role C's files, with their review: `evals/call_lab/`.
+- Role C's files, with their review: `call-lab/`.
 - Shared: `docs/CONTRACTS.md` + `models.py` + `types.ts`.
 
 ## Steps
@@ -20,14 +20,14 @@ Any call can become a permanent test in the call lab's format.
 4. The api never writes to the repo. The file is a download.
 
 ## Done when
-- [ ] A failed call becomes a case that `make call-lab` runs.
+- [ ] A failed call becomes a case that the call lab runs.
 - [ ] A test proves that no seeded name, number or date of birth is in the export.
 - [ ] `make test` and `make lint` pass.
 
 ## Test
 ```bash
 make test
-make call-lab CASES="<the exported id>"
+bash call-lab/lab.sh run <the exported id>
 ```
 
 ## Notes

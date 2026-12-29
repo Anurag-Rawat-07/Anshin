@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useContext, useEffect, useState } from "react";
 import { ArrowUpRight, Loader2, Phone } from "lucide-react";
+import { DemoCodes } from "@/components/DemoCodes";
 import { DemoCues } from "@/components/DemoCues";
 import { KeyNotSetBanner } from "@/components/KeyNotSetBanner";
 import { LogoMark } from "@/components/Logo";
@@ -13,6 +14,7 @@ import { VoiceLoadingBanner } from "@/components/VoiceLoadingBanner";
 import { PhoneFrame } from "@/components/patient/ui";
 import { LIVEKIT_URL, api } from "@/lib/api";
 import { CALL_SCENARIOS } from "@/lib/demo";
+import { useClinicName } from "@/lib/hooks";
 import { LangContext, useT } from "@/lib/i18n";
 import type { WhatsAppThread } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -20,21 +22,26 @@ import { cn } from "@/lib/utils";
 // livekit-client touches browser APIs; load it on the client only.
 const CallRoom = dynamic(() => import("@/components/CallRoom"), { ssr: false });
 
-/** Seeded demo callers (first names are demo data). Picking one stands for caller ID. */
+/**
+ * Who is calling. "Your own phone" is you, a person the hospital does not know yet. The others
+ * are seeded demo patients (first names are demo data); picking one stands for caller ID.
+ */
 const CALLERS: { id: string; name: string; note: string }[] = [
+  { id: "", name: "Your own phone", note: "Register as yourself" },
   { id: "pat_ravi", name: "Ravi", note: "Lakshmi's son" },
   { id: "pat_farhan", name: "Farhan", note: "Visit booked" },
   { id: "pat_asha", name: "Asha", note: "Last booking failed" },
   { id: "pat_mohan", name: "Mohan", note: "No visit yet" },
-  { id: "", name: "Unknown number", note: "Not on record" },
 ];
 
 function IdleScreen({
+  hospital,
   callerLabel,
   busy,
   onCall,
   error,
 }: {
+  hospital: string;
   callerLabel: string;
   busy: boolean;
   onCall: () => void;
@@ -46,7 +53,7 @@ function IdleScreen({
   return (
     <div className="flex flex-1 flex-col items-center px-6 pb-14 pt-16 text-white">
       <LogoMark className="h-24 w-24 text-[#2a7aa0]" />
-      <p className="mt-4 text-[26px] font-semibold">{t("hospital_name")}</p>
+      <p className="mt-4 text-center text-[26px] font-semibold">{hospital}</p>
       <p className="text-[15px] text-white/60">080-0000-0000</p>
       <p className="mt-6 rounded-full bg-white/10 px-3 py-1 text-[13px] text-white/80">
         {t("calling_from")}: {callerLabel}
@@ -74,6 +81,7 @@ function IdleScreen({
 
 export default function CallPage() {
   const t = useT();
+  const hospital = useClinicName() ?? t("hospital_name");
   const { lang } = useContext(LangContext);
   const [session, setSession] = useState<{
     token: string;
@@ -83,7 +91,7 @@ export default function CallPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [threads, setThreads] = useState<WhatsAppThread[]>([]);
-  const [caller, setCaller] = useState<string>("pat_ravi");
+  const [caller, setCaller] = useState<string>("");
 
   useEffect(() => {
     api
@@ -96,7 +104,7 @@ export default function CallPage() {
   const chosen = CALLERS.find((c) => c.id === caller) ?? CALLERS[0];
   const callerLabel = chosen.id
     ? `${chosen.name} ${phoneOf(chosen.id) ?? ""}`.trim()
-    : t("unknown_number");
+    : t("own_phone");
 
   const start = async () => {
     setBusy(true);
@@ -129,6 +137,7 @@ export default function CallPage() {
 
         <VoiceLoadingBanner />
         <KeyNotSetBanner keys={["SARVAM", "LLM"]} />
+        {session && <DemoCodes callId={session.room} />}
 
         <div className="space-y-3 rounded-xl border border-border bg-card p-4">
           <div>
@@ -136,7 +145,7 @@ export default function CallPage() {
             <div className="grid gap-1">
               {CALLERS.map((c) => (
                 <button
-                  key={c.id || "unknown"}
+                  key={c.id || "own"}
                   type="button"
                   disabled={!!session}
                   onClick={() => setCaller(c.id)}
@@ -179,10 +188,16 @@ export default function CallPage() {
               token={session.token}
               serverUrl={session.url ?? LIVEKIT_URL}
               onEnd={() => setSession(null)}
-              title={t("hospital_name")}
+              title={hospital}
             />
           ) : (
-            <IdleScreen callerLabel={callerLabel} busy={busy} onCall={start} error={error} />
+            <IdleScreen
+              hospital={hospital}
+              callerLabel={callerLabel}
+              busy={busy}
+              onCall={start}
+              error={error}
+            />
           )}
         </PhoneFrame>
       </div>
@@ -191,11 +206,12 @@ export default function CallPage() {
         <DemoCues
           scenarios={CALL_SCENARIOS}
           lang={lang}
-          onPick={session ? undefined : (s) => s.as && setCaller(s.as)}
+          onPick={session ? undefined : (s) => s.as !== undefined && setCaller(s.as)}
           footer={
             <>
               Keys work at any time: <b>1</b> ಕನ್ನಡ, <b>2</b> हिंदी, <b>3</b> English, and <b>0</b>{" "}
-              for a person. Say dates as numbers, the way you&apos;d read them off a form.
+              for a person. When Anshin asks for a code, type it on the keypad or say it. Say dates
+              as numbers, the way you&apos;d read them off a form.
             </>
           }
         />

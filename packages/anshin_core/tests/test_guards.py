@@ -3,7 +3,7 @@ from anshin_core.journey import JourneyState as S
 from anshin_core.journey.states import Channel
 from anshin_core.models import ToolProposal
 from anshin_core.tools.context import CallContext
-from anshin_core.tools.guards import guard_book_slot
+from anshin_core.tools.guards import guard_book_slot, guard_reschedule
 from anshin_core.tools.idempotency import idempotency_key
 from anshin_core.tools.registry import run_tool, tool_specs
 
@@ -20,6 +20,8 @@ def ctx(**kw):
         caller_patient_id="pat_ravi",
         can_book_for=frozenset({"pat_lakshmi"}),
         slot_is_free=free,
+        slots_heard={"slot_1": 1, "slot_taken": 1},
+        caller_turns=2,
     )
     base.update(kw)
     return CallContext(**base)
@@ -48,6 +50,15 @@ async def test_family_without_can_book_denied():
 async def test_taken_slot_denied():
     g = await guard_book_slot(ctx(), "pat_lakshmi", "slot_taken")
     assert not g.ok and "check_slots" in g.reason
+
+
+async def test_a_time_the_caller_has_not_heard_is_denied():
+    for turns in ({"slot_1": 2}, {}):  # found in this same turn, or never
+        g = await guard_book_slot(ctx(slots_heard=turns), "pat_lakshmi", "slot_1")
+        assert not g.ok and "has not chosen this time" in g.reason
+        booked = ctx(slots_heard=turns, journey=JourneySnapshot("j1", state=S.REMIND_RESCHEDULE))
+        g = await guard_reschedule(booked, "pat_lakshmi", "appt_1", "slot_1")
+        assert not g.ok and "Nothing was booked or moved" in g.reason
 
 
 async def test_repeat_returns_previous_result():

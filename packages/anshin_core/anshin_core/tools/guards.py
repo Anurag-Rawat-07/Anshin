@@ -5,7 +5,10 @@
   2. caller verified *in this call*
   3. caller may book for this patient (self, or ``family_link.can_book``)
   4. not a repeat (idempotency key) -> return the earlier result instead of re-running
-  5. slot still free in FHIR
+  5. the caller can have chosen this time: ``check_slots`` returned it in an earlier turn
+  6. slot still free in FHIR
+
+``reschedule`` has the same checks.
 
 A failed check returns a ``reason`` that goes back to the LLM so it asks a question
 instead of guessing.
@@ -57,12 +60,34 @@ def check_can_book_for(ctx: CallContext, patient_id: str) -> GuardResult:
     )
 
 
+def check_reports_for(ctx: CallContext, patient_id: str) -> GuardResult:
+    """Being allowed to book for somebody is not consent to hear about their reports."""
+    if patient_id == ctx.caller_patient_id or patient_id in ctx.reports_consent_for:
+        return GuardResult(ok=True)
+    return GuardResult.deny(
+        "This caller may not ask about that patient's reports. The caller was told that reports "
+        "are only for the patient. Never say or hint whether there is a report."
+    )
+
+
 async def check_idempotent(ctx: CallContext, tool: str, args: dict[str, Any]) -> GuardResult:
     key = idempotency_key(ctx.journey.journey_id, tool, args)
     previous = await ctx.idempotency.get(key)
     if previous is not None:
         return GuardResult(ok=True, duplicate_result=previous, idempotency_key=key)
     return GuardResult(ok=True, idempotency_key=key)
+
+
+def check_caller_chose(ctx: CallContext, slot_id: str) -> GuardResult:
+    """The LLM may not look for times and take one in the same turn: the caller has not heard
+    them yet. (The call lab: a caller asked to cancel, and the visit was moved to another day.)"""
+    if ctx.slots_heard.get(slot_id, ctx.caller_turns) < ctx.caller_turns:
+        return GuardResult(ok=True)
+    return GuardResult.deny(
+        "Nothing was booked or moved: the caller has not chosen this time. Say the times that "
+        "check_slots returned, ask which one they want, and call this only after their answer. "
+        "If they did not ask for a new time, do not look for one."
+    )
 
 
 async def _fhir_slot_is_free(ctx: CallContext, slot_id: str) -> bool:
@@ -104,6 +129,9 @@ async def guard_book_slot(ctx: CallContext, patient_id: str, slot_id: str) -> Gu
     idem = await check_idempotent(ctx, "book_slot", {"patient_id": patient_id, "slot_id": slot_id})
     if idem.duplicate_result is not None:
         return idem
+    chosen = check_caller_chose(ctx, slot_id)
+    if not chosen.ok:
+        return chosen
     slot = await check_slot_free(ctx, slot_id)
     if not slot.ok:
         return slot
@@ -111,9 +139,14 @@ async def guard_book_slot(ctx: CallContext, patient_id: str, slot_id: str) -> Gu
 
 
 async def guard_reschedule(
-    ctx: CallContext, patient_id: str, appointment_id: str, new_slot_id: str
+    ctx: CallContext,
+    patient_id: str,
+    appointment_id: str,
+    new_slot_id: str,
+    change_doctor: bool = False,
 ) -> GuardResult:
-    """Same checks as booking, keyed on the appointment being moved."""
+    """Same checks as booking, keyed on the appointment being moved. The tool itself checks
+    that the visit stays with the same doctor (it reads the appointment anyway)."""
     for res in (
         check_state(ctx, "reschedule"),
         check_verified(ctx),
@@ -126,5 +159,8 @@ async def guard_reschedule(
     )
     if idem.duplicate_result is not None:
         return idem
+    chosen = check_caller_chose(ctx, new_slot_id)
+    if not chosen.ok:
+        return chosen
     slot = await check_slot_free(ctx, new_slot_id)
     return slot if not slot.ok else GuardResult(ok=True, idempotency_key=idem.idempotency_key)

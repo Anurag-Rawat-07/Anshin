@@ -11,8 +11,11 @@ from __future__ import annotations
 
 from .states import JourneyState as S
 
-# Tools that are always available, whatever the state (the safety net).
-ALWAYS_ALLOWED: frozenset[str] = frozenset({"escalate", "create_callback", "hospital_info"})
+# Tools that are available in every state except ESCALATED: the safety net, and questions a
+# caller can ask at any time. They change nothing in the journey.
+ALWAYS_ALLOWED: frozenset[str] = frozenset(
+    {"escalate", "create_callback", "hospital_info", "report_status", "bill_estimate"}
+)
 
 ALLOWED_TOOLS: dict[S, frozenset[str]] = {
     S.VERIFY_CALLER: frozenset({"verify_caller", "lookup_patient", "register_patient"})

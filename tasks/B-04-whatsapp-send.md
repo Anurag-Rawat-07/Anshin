@@ -1,7 +1,8 @@
 # B-04: WhatsApp send through the Cloud API
 
 **Owner:** Role B (name: Anurag)  **Size:** M  **Needs:** B-03  **Due:** 21:00 IST
-**Status:** In review (built and tested against a fake Meta; no real message sent yet: needs the server)
+**Status:** Merged, PR #22. Tested against a fake Meta, and on 28 December with the real one: Meta accepts our
+messages but does not deliver them (error 131031, its check of the business account is open)
 
 ## Goal
 Every WhatsApp update in the outbox (booking confirmation, prep, token, reminders) reaches the

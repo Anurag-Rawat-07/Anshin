@@ -1,4 +1,4 @@
-"""FHIR R4-shaped mock: Patient, Practitioner, Schedule, Slot, Appointment.
+"""FHIR R4-shaped mock: Patient, Practitioner, Schedule, Slot, Appointment, DiagnosticReport.
 
 Responses use FHIR resource shapes and searchset Bundles so swapping in a real FHIR
 server is a ``FHIR_BASE_URL`` change. Honours the ``booking`` chaos flag (503 on
@@ -8,6 +8,7 @@ Supported search params (subset of the spec):
   GET /Slot?practitioner=<id>|schedule=Schedule/<id>&status=free&start=ge2026-01-01&start=le...
   GET /Appointment?patient=<id>&actor=<id>&status=booked
   GET /Patient?identifier=<abha>&name=<text>&telecom=<phone>
+  GET /DiagnosticReport?patient=<id>&status=final (status and test name only, never a result)
   POST /Patient (conditional create with ``If-None-Exist``, like POST /Appointment)
 Errors are FHIR ``OperationOutcome`` resources (404 not-found, 400 invalid, 409 conflict,
 503 transient).
@@ -25,7 +26,14 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..db.models import MockAppointment, MockPractitioner, MockSlot, Patient
+from ..db.crypto import search_codes
+from ..db.models import (
+    MockAppointment,
+    MockDiagnosticReport,
+    MockPractitioner,
+    MockSlot,
+    Patient,
+)
 from ..db.session import get_session
 from ..deps import HOSPITAL_ID, IST, get_redis
 
@@ -64,6 +72,7 @@ def fhir_practitioner(d: MockPractitioner) -> dict:
     return {
         "resourceType": "Practitioner",
         "id": d.id,
+        "active": d.active,
         "name": [{"text": d.name}],
         "gender": d.gender,
         "qualification": [{"code": {"text": d.qualification}}],
@@ -113,6 +122,18 @@ def fhir_appointment(a: MockAppointment) -> dict:
     }
 
 
+def fhir_report(r: MockDiagnosticReport) -> dict:
+    """No ``result``, ``conclusion`` or ``presentedForm``: this mock only knows the status."""
+    return {
+        "resourceType": "DiagnosticReport",
+        "id": r.id,
+        "status": r.status,
+        "code": {"text": r.test_name},
+        "subject": {"reference": f"Patient/{r.patient_id}"},
+        "effectiveDateTime": r.taken_at.isoformat(),
+    }
+
+
 def _r(body: dict, status: int = 200) -> JSONResponse:
     return JSONResponse(body, status_code=status, media_type=FHIR_JSON)
 
@@ -132,13 +153,9 @@ def not_found(resource: str, rid: str) -> JSONResponse:
     return outcome(404, "not-found", f"{resource}/{rid} not found")
 
 
-def _digits(phone: str | None) -> str:
-    return "".join(ch for ch in phone or "" if ch.isdigit())[-10:]
-
-
 @router.get("/metadata")
 async def capability() -> JSONResponse:
-    """CapabilityStatement: FHIR 4.0.1, the five resources this mock serves."""
+    """CapabilityStatement: FHIR 4.0.1, the resources this mock serves."""
     return _r(
         {
             "resourceType": "CapabilityStatement",
@@ -151,7 +168,14 @@ async def capability() -> JSONResponse:
                     "mode": "server",
                     "resource": [
                         {"type": t}
-                        for t in ("Patient", "Practitioner", "Schedule", "Slot", "Appointment")
+                        for t in (
+                            "Patient",
+                            "Practitioner",
+                            "Schedule",
+                            "Slot",
+                            "Appointment",
+                            "DiagnosticReport",
+                        )
                     ],
                 }
             ],
@@ -166,18 +190,15 @@ async def search_patients(
     telecom: str | None = None,
     db: AsyncSession = Depends(get_session),
 ) -> JSONResponse:
-    """Search patients by ABHA number (``identifier=[system|]value``), ``name`` (contains)
+    """Search patients by ABHA number (``identifier=[system|]value``), ``name`` (whole words)
     or ``telecom`` (phone; the last 10 digits are compared). Returns a searchset Bundle."""
-    q = select(Patient).where(Patient.hospital_id == HOSPITAL_ID)
-    if identifier:
-        q = q.where(Patient.abha_number == identifier.split("|")[-1])
-    if name:
-        q = q.where(Patient.name.ilike(f"%{name}%"))
-    rows = (await db.scalars(q)).all()
-    if telecom:
-        want = _digits(telecom.split("|")[-1])
-        rows = [p for p in rows if want and _digits(p.phone) == want]
-    return _r(bundle([fhir_patient(p) for p in rows]))
+    abha = identifier.split("|")[-1] if identifier else None
+    phone = telecom.split("|")[-1] if telecom else None
+    codes = search_codes(name=name, abha_number=abha, phone=phone)
+    if (identifier or name or telecom) and not codes:
+        return _r(bundle([]))
+    q = select(Patient).where(Patient.hospital_id == HOSPITAL_ID, Patient.codes.contains(codes))
+    return _r(bundle([fhir_patient(p) for p in (await db.scalars(q)).all()]))
 
 
 @router.get("/Patient/{pid}")
@@ -391,11 +412,8 @@ async def create_appointment(
     if await is_failing(get_redis(), FailureFlag.BOOKING):
         return outcome(503, "transient", "Simulated outage (Dev / Failure toggles: booking)")
     key = if_none_exist.split("|")[-1] if if_none_exist else None
-    if key and (
-        existing := await db.scalar(
-            select(MockAppointment).where(MockAppointment.idempotency_key == key)
-        )
-    ):
+    same_key = select(MockAppointment).where(MockAppointment.idempotency_key == key)
+    if key and (existing := await db.scalar(same_key)):
         return _r(fhir_appointment(existing), 200)
     try:
         slot_id = body["slot"][0]["reference"].split("/")[-1]
@@ -412,6 +430,9 @@ async def create_appointment(
     if not slot:
         return outcome(400, "invalid", f"Slot/{slot_id} not found")
     if slot.status != "free":
+        # This request waited for the lock: the one before it can be the same booking, sent twice.
+        if key and (existing := await db.scalar(same_key)):
+            return _r(fhir_appointment(existing), 200)
         return outcome(409, "conflict", "Slot is not free")
     slot.status = "busy"
     a = MockAppointment(
@@ -436,14 +457,36 @@ async def update_appointment(
 ) -> JSONResponse:
     """Minimal patch: ``{"status": "cancelled"}`` frees the slot (reschedule = cancel the
     old appointment, then book the new slot)."""
-    a = await db.get(MockAppointment, aid)
+    # The lock: cancelled twice at once, only the first frees the slot. Without it the second one
+    # could free a slot that somebody else has booked in between.
+    a = await db.get(MockAppointment, aid, with_for_update=True)
     if not a:
         return not_found("Appointment", aid)
     if body.get("status") not in (None, "cancelled"):
         return outcome(400, "not-supported", "only status=cancelled can be patched")
     if body.get("status") == "cancelled" and a.status != "cancelled":
         a.status = "cancelled"
-        if a.slot_id and (slot := await db.get(MockSlot, a.slot_id)):
+        if a.slot_id and (slot := await db.get(MockSlot, a.slot_id, with_for_update=True)):
             slot.status = "free"
     await db.commit()
     return _r(fhir_appointment(a))
+
+
+@router.get("/DiagnosticReport")
+async def search_reports(
+    patient: str | None = None,
+    status: str | None = None,
+    db: AsyncSession = Depends(get_session),
+) -> JSONResponse:
+    """Test reports by ``patient`` and ``status`` (registered = not ready | final = ready),
+    newest first. Only the test name and the status: never a result or a conclusion."""
+    if not patient:
+        return outcome(400, "required", "DiagnosticReport search needs a patient")
+    q = select(MockDiagnosticReport).where(
+        MockDiagnosticReport.hospital_id == HOSPITAL_ID,
+        MockDiagnosticReport.patient_id == patient.split("/")[-1],
+    )
+    if status:
+        q = q.where(MockDiagnosticReport.status == status)
+    rows = (await db.scalars(q.order_by(MockDiagnosticReport.taken_at.desc()))).all()
+    return _r(bundle([fhir_report(r) for r in rows]))

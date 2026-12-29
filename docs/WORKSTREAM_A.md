@@ -80,7 +80,7 @@ native Kannada and Hindi speakers, and neither have the new lines in `lines.py`.
 Only staff leave `ESCALATED`. The agent only reads that.
 
 **Open decision (hospital):** what to say in an emergency when nobody joins. Anshin gives no
-advice such as "call 112" until someone responsible approves the words.
+advice such as "call 112" (DECISIONS 45) unless someone responsible approves the words.
 
 ## Tests without keys
 
@@ -145,6 +145,16 @@ it is not used (`plan.md` N13).
 6. Only one agent may run on the LiveKit project, or a laptop may take the call.
 7. Call the number from a phone on the test number's recipient list. The api log says what happened.
 
+### The same test on your own computer
+
+The server stays as it is. Meta has one webhook address per app, so while it points to your computer
+the server gets no WhatsApp events.
+
+1. Put the settings of step 2 into your own `.env`, then `docker compose up -d` (api and agent).
+2. `make whatsapp-tunnel` (needs ngrok with an account). It lets through only the webhook. Keep it
+   open while you test, and press Ctrl+C at the end.
+3. In step 3 above, use `https://<the ngrok address>/webhooks/whatsapp`. Steps 4 to 7 are the same.
+
 ### If LiveKit refuses
 
 The api log then says "whatsapp call is not enabled for this project". Only LiveKit can change that.
@@ -167,8 +177,6 @@ Not built: ending a call from our side. If the agent crashes, the caller has to 
 - `main` has C-04 (fixed lines after an escalation). The agent's tests pass with it, and none of its
   lines is blocked by the agent's checks. Without it, a caller who waits for the front desk and then
   reports an emergency may not reach the nurse, so do not deploy this branch without `main`.
-- C-04's second waiting line tells callers to call 112. It is marked as demo text: see the open
-  decision above.
 - After the merge, add `waiting_nurse_voice_1` and `_2` to `WARM_LINES` in `pipeline.py`.
 
 ## Before the demo

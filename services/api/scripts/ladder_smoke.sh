@@ -26,7 +26,7 @@ docker compose run -d --no-deps --name "$API" "${LIVEKIT[@]}" \
   -e "REDIS_URL=redis://redis:6379/3" \
   -e "FHIR_BASE_URL=$SELF/mock/fhir" -e "ABHA_BASE_URL=$SELF/mock/abha" \
   -e "QUEUE_BASE_URL=$SELF/mock/queue" -e "SMS_BASE_URL=$SELF/mock/sms" \
-  -e "PAGING_BASE_URL=$SELF/mock/paging" -e "JOURNEY_SCHEDULER_ENABLED=false" \
+  -e "BILLING_BASE_URL=$SELF/mock/billing" -e "PAGING_BASE_URL=$SELF/mock/paging" -e "JOURNEY_SCHEDULER_ENABLED=false" \
   -e "GEMINI_API_KEY=" -e "OPENAI_COMPATIBLE_API_KEY=" -e "DEMO_SCRIPT=true" \
   -e "WHATSAPP_TOKEN=" -e "WHATSAPP_CONNECTOR_ENABLED=false" \
   -e "HANDOFF_BACKUP_S=3" -e "HANDOFF_CALLBACK_S=6" \

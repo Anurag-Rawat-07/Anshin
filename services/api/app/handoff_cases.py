@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from anshin_core.handoff.ladder import CALLBACK_WITHIN_MIN, NURSE, on_ladder
+from anshin_core.identity.caller_number import NUMBER_TTL_S, number_key
 from anshin_core.journey.states import Urgency
 from anshin_core.models import Event
 from sqlalchemy import or_, select
@@ -24,7 +25,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .db.models import Call, CallbackTicket, Escalation
 from .deps import HOSPITAL_ID, get_redis
 
-NUMBER_TTL_S = 2 * 3600
 URGENT = "URGENT"  # how an urgent ticket's reason starts (the voice agent's tickets too)
 MAX_WORDS = 10  # what a caller says while waiting: the last ones, on the nurse's card
 IS_URGENT = or_(Escalation.target == NURSE, Escalation.urgency == Urgency.HIGH.value)
@@ -37,7 +37,7 @@ def clean_number(phone: str | None) -> str | None:
 
 async def remember_number(room: str, phone: str) -> None:
     if number := clean_number(phone):
-        await get_redis().set(f"anshin:caller-number:{room}", number, ex=NUMBER_TTL_S)
+        await get_redis().set(number_key(room), number, ex=NUMBER_TTL_S)
 
 
 async def known_number(s: AsyncSession, call_id: str | None) -> str | None:
@@ -45,7 +45,7 @@ async def known_number(s: AsyncSession, call_id: str | None) -> str | None:
     call = await s.get(Call, call_id) if call_id else None
     if call is None:
         return None
-    return await get_redis().get(f"anshin:caller-number:{call.room or call.id}")
+    return await get_redis().get(number_key(call.room or call.id))
 
 
 # ------------------------------------------------------------------- the urgent callback

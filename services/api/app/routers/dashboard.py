@@ -5,7 +5,8 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from statistics import median
 
-from anshin_core.handoff.ladder import is_dropped
+from anshin_core.handoff.ladder import NURSE, is_dropped
+from anshin_core.models import DemoCode
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -28,6 +29,7 @@ from ..deps import HOSPITAL_ID, IST, settings
 from ..handoff_cases import case_event
 from ..handoff_ladder import times
 from ..masking import age, mask_name, mask_phone
+from ..mocks import sms
 from ..outbox_dispatcher import CHAT_REPLY
 from ..ws.hub import hub
 
@@ -302,11 +304,48 @@ async def escalations(db: AsyncSession, *where, limit: int | None = None) -> lis
         .order_by(Escalation.status != "open", Escalation.created_at.desc())
         .limit(limit)
     )
-    return [_escalation(*row) for row in rows]
+    found = list(rows)
+    alarms = await _alarms(db, {e.caller_code for e, *_ in found if e.caller_code})
+    return [_escalation(*row, _earlier(row[0], alarms)) for row in found]
+
+
+ALARM_DAYS = 30  # how far back the nurse sees earlier alarms from the same number
+
+
+async def _alarms(db: AsyncSession, codes: set[str]) -> list[Escalation]:
+    if not codes:
+        return []
+    return list(
+        await db.scalars(
+            select(Escalation).where(
+                Escalation.hospital_id == HOSPITAL_ID,
+                Escalation.target == NURSE,
+                Escalation.caller_code.in_(codes),
+            )
+        )
+    )
+
+
+def _earlier(e: Escalation, alarms: list[Escalation]) -> dict | None:
+    """Earlier calls to the nurse from the same number. Only for the nurse to read: it never
+    changes the urgency, the order or the ringing. None: the number is not known."""
+    if e.caller_code is None:
+        return None
+    since = e.created_at - timedelta(days=ALARM_DAYS)
+    before = [
+        a.verdict
+        for a in alarms
+        if a.caller_code == e.caller_code and a.id != e.id and since <= a.created_at < e.created_at
+    ]
+    return {"times": len(before)} | {v: before.count(v) for v in ("emergency", "worry", "misuse")}
 
 
 def _escalation(
-    e: Escalation, ticket: CallbackTicket | None, call: Call | None, patient: Patient | None
+    e: Escalation,
+    ticket: CallbackTicket | None,
+    call: Call | None,
+    patient: Patient | None,
+    earlier: dict | None,
 ) -> dict:
     phone = (ticket.phone if ticket else None) or e.caller_number
     phone = phone or (patient.phone if patient else None)
@@ -330,6 +369,8 @@ def _escalation(
         "call_live": call is not None and call.status == "live",
         "phone_masked": mask_phone(phone) if phone else None,
         "callback": ticket and {"id": ticket.id, "status": ticket.status, "due_at": ticket.due_at},
+        "verdict": e.verdict,
+        "earlier_alarms": earlier,
     }
 
 
@@ -436,6 +477,13 @@ async def outbox(limit: int = 20, db: AsyncSession = Depends(get_session)) -> li
         }
         for o, p in rows
     ]
+
+
+@router.get("/demo-codes")
+async def demo_codes(call_id: str | None = None) -> list[DemoCode]:
+    """Demo only: the codes that the SMS mock "sent", because no phone gets them. With a real
+    SMS provider in ``SMS_BASE_URL`` the mock gets nothing and this list is empty."""
+    return await sms.codes(call_id)
 
 
 @router.get("/latency")

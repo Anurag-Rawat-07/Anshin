@@ -15,7 +15,13 @@ import { BellRing, Grid3x3, Loader2, Mic, MicOff, PhoneOff, X } from "lucide-rea
 import { useContext, useEffect, useRef, useState } from "react";
 import { LangContext, useT } from "@/lib/i18n";
 import { useNow } from "@/lib/hooks";
-import type { AgentStatusMessage, CaptionMessage, HandoffMessage, Lang } from "@/lib/types";
+import type {
+  AgentStatusMessage,
+  CaptionMessage,
+  DtmfMessage,
+  HandoffMessage,
+  Lang,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 // Data topics: docs/CONTRACTS.md "Agent <-> browser (LiveKit)".
@@ -138,16 +144,18 @@ function InCall({ onHangUp, title }: { onHangUp: () => void; title: string }) {
     if (status?.lang_locked && status.lang) setLang(status.lang);
   }, [status, setLang]);
 
-  const press = async (digit: string) => {
-    setPressed((p) => (p + digit).slice(-12));
-    await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ digit })), {
+  const send = (message: DtmfMessage) =>
+    room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(message)), {
       reliable: true,
       topic: DTMF_TOPIC,
     });
+  const press = (digit: string) => {
+    setPressed((p) => (p + digit).slice(-12));
+    void send({ digit });
   };
   const switchTo = (l: Lang) => {
     setLang(l);
-    void press(LANG_KEY[l]);
+    void send({ digit: LANG_KEY[l], language: true });
   };
 
   const agentHere = remotes.some((p) => p.isAgent || p.identity.startsWith("agent"));

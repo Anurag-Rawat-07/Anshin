@@ -34,10 +34,14 @@ class ConversationState(BaseModel):
     caller_verified: bool = False
     caller_patient_id: str | None = None
     can_book_for: list[str] = Field(default_factory=list)
+    reports_consent_for: list[str] = Field(default_factory=list)
     relations: dict[str, str] = Field(default_factory=dict)
     patient_id: str | None = None
     pending_otp: dict[str, str] | None = None
     pending_registration: dict[str, Any] | None = None
+    visit_department: str | None = None
+    doctor_change: dict[str, Any] | None = None
+    slots_heard: dict[str, int] = Field(default_factory=dict)
     caller_turns: int = 0
     verify_attempts: int = 0
     booking_failures: int = 0
@@ -59,10 +63,14 @@ class ConversationState(BaseModel):
             caller_verified=ctx.caller_verified,
             caller_patient_id=ctx.caller_patient_id,
             can_book_for=sorted(ctx.can_book_for),
+            reports_consent_for=sorted(ctx.reports_consent_for),
             relations=dict(ctx.relations),
             patient_id=ctx.patient_id,
             pending_otp=ctx.pending_otp,
             pending_registration=ctx.pending_registration,
+            visit_department=ctx.visit_department,
+            doctor_change=ctx.doctor_change,
+            slots_heard=dict(ctx.slots_heard),
             caller_turns=ctx.caller_turns,
             verify_attempts=ctx.verify_attempts,
             booking_failures=ctx.booking_failures,
@@ -87,10 +95,14 @@ class ConversationState(BaseModel):
         ctx.caller_verified = self.caller_verified
         ctx.caller_patient_id = self.caller_patient_id
         ctx.can_book_for = frozenset(self.can_book_for)
+        ctx.reports_consent_for = frozenset(self.reports_consent_for)
         ctx.relations = dict(self.relations)
         ctx.patient_id = self.patient_id
         ctx.pending_otp = self.pending_otp
         ctx.pending_registration = self.pending_registration
+        ctx.visit_department = self.visit_department
+        ctx.doctor_change = self.doctor_change
+        ctx.slots_heard = dict(self.slots_heard)
         ctx.caller_turns = self.caller_turns
         ctx.verify_attempts = self.verify_attempts
         ctx.booking_failures = self.booking_failures

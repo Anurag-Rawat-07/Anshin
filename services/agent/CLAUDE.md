@@ -4,7 +4,7 @@
 
 The LiveKit Agents worker: one `CallPipeline` (`agent/pipeline.py`) per caller room.
 
-- Pipeline: Silero VAD (LiveKit) → speech-to-text at end of turn → safety → `orchestrator.handle_turn` → output filter → text-to-speech (Sarvam after task A-01).
+- Pipeline: Silero VAD (LiveKit), only for speech that is louder than the background of the call (`near.py`) → speech-to-text at end of turn → safety → `orchestrator.handle_turn` → output filter → text-to-speech (Sarvam after task A-01).
 - **Stream the LLM output sentence by sentence into TTS.** Synthesise the next sentence while the current one plays (`agent/speaker.py`). Never wait for the full reply.
 - Live captions while the caller speaks are **off by default** (`STT_PARTIAL_INTERVAL_MS=0`): each partial is a paid Sarvam request. With a value (e.g. 2500) the agent re-transcribes the growing buffer that often (data topic `captions`). Final captions always show. Partials are best effort and never block a turn.
 - **Barge-in:** when the caller starts talking, stop playback immediately (`Speaker.stop()` cancels the task and clears the LiveKit queue). Record only the words actually played (`turn.reply` with `interrupted=true`). Safety HIGH uses the same stop.
@@ -28,5 +28,7 @@ Test a call without a browser: write a small script that mints a token with `liv
 - HTTP clients come from `net.py` (connections stay open between turns). Only one `Speaker.say` plays at a time.
 - Staff in the room without a microphone are not "joined": the caller is told, and later gets a ticket.
 - After a hang-up, `CallPipeline._settle` still acts on what the caller had said (up to `SETTLE_S`), so a cut-off emergency reaches staff.
+- A caller whose last call stopped before the booking gets `greeting_again` in the language of that call (`_calls_again`, `anshin_core/journey/unfinished.py`, DECISIONS #68). If the api is slow or down, they get the usual greeting.
+- While Anshin waits for an answer the caller hears soft typing (`typing_sound.py`, `Speaker._next`), and "one moment" after `FIRST_WORD_S`. There is no typing before fixed lines, such as the greeting and the emergency lines.
 - WhatsApp callers (`metadata.channel == "whatsapp"`) are voice calls without a keypad.
 - Simulated tests: `services/agent/tests` (how to run: `docs/WORKSTREAM_A.md`).

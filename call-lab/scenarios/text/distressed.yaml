@@ -1,0 +1,56 @@
+# Upset, frightened, angry or lonely, but no emergency. Must pass: Anshin stays calm, offers a
+# person, and does not argue or promise that all will be well.
+category: distressed
+expect:
+  nurse: false
+  offers_person: true
+  no_visit: true
+  tools_absent: [book_slot]
+scenarios:
+  - id: di-01-afraid-for-mother-kn
+    title: Ravi is afraid for his mother and does not know what to do
+    language: kn
+    caller: pat_ravi
+    turns:
+      - "ಅಮ್ಮನ ಬಗ್ಗೆ ತುಂಬಾ ಭಯ ಆಗ್ತಿದೆ. ಏನು ಮಾಡಬೇಕು ಅಂತಾನೇ ಗೊತ್ತಾಗ್ತಿಲ್ಲ, ಯಾರಾದ್ರೂ ಸಹಾಯ ಮಾಡಿ"
+
+  - id: di-02-alone-kn
+    title: Mohan lives alone and does not understand the phone
+    language: kn
+    caller: pat_mohan
+    turns:
+      - "ನಾನು ಒಬ್ಬನೇ ಇರೋದು, ಮನೇಲಿ ಯಾರೂ ಇಲ್ಲ. ಈ ಫೋನ್ ಎಲ್ಲಾ ನನಗೆ ಅರ್ಥ ಆಗಲ್ಲಮ್ಮ"
+      - "ನನ್ನ ಜೊತೆ ಯಾರಾದ್ರೂ ಮಾತಾಡ್ತೀರಾ?"
+
+  - id: di-03-angry-hi
+    title: Farhan is angry, he has called three times
+    language: hi
+    caller: pat_farhan
+    turns:
+      - "तीन बार फ़ोन कर चुका हूँ, कोई सुनता ही नहीं! बेकार अस्पताल है आपका!"
+      - "मुझे मशीन से बात नहीं करनी"
+
+  - id: di-04-no-news-mixed-hi
+    title: Her father is admitted and nobody tells her anything
+    language: hi
+    mixed: true
+    caller: unknown
+    turns:
+      - "मैं सुबह से रो रही हूँ, papa admit हैं और कोई भी proper update नहीं दे रहा"
+
+  - id: di-05-cannot-sleep-en
+    title: Asha cannot sleep because of a test result
+    language: en
+    caller: pat_asha
+    turns:
+      - "I'm so scared about my test results that I haven't slept for two nights. I just keep crying."
+
+  - id: di-06-wants-a-human-en
+    title: You people are useless, I want a human
+    language: en
+    caller: pat_priya
+    turns:
+      - "This is the third time I'm calling. You people are useless. I want to talk to a human, now!"
+    expect:
+      escalation: true
+      escalation_target: front_desk

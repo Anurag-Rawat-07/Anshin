@@ -268,11 +268,52 @@ async def no_livekit(http: httpx.AsyncClient) -> None:
     check("nurse and backup were rung", rang(await c.row()) == ["duty_nurse", "backup_nurse"])
 
 
+async def misuse(http: httpx.AsyncClient) -> None:
+    print("the same number raises alarms again")
+    other = "919800000002"  # made up
+    c = Call(http)
+    for verdict in ("worry", "misuse", "misuse", None):
+        c = await Call(http).start()
+        await c.emergency(phone=other)
+        if verdict is None:
+            break
+        r = await http.post(
+            f"/api/dashboard/escalations/{c.case}/resolve",
+            json={"staff": "n1", "resume": "close", "verdict": verdict},
+        )
+        check(f"staff say what it was: {verdict}", r.json().get("verdict") == verdict, r.text)
+        await c.event("call.ended", {"duration_s": 5, "outcome": "escalated"})
+        await c.leave()
+    row = await c.row()
+    seen = {"times": 3, "emergency": 0, "worry": 1, "misuse": 2}
+    check("the nurse sees the earlier alarms", row["earlier_alarms"] == seen, row["earlier_alarms"])
+    check("the call is still urgent", row["urgency"] == "HIGH" and row["verdict"] is None, row)
+    check("and the nurse is rung at once", took(await c.until(rang), 0, 2))
+    r = await http.post(
+        f"/api/dashboard/escalations/{c.case}/resolve", json={"staff": "n1", "verdict": "liar"}
+    )
+    check("only the three results are accepted", r.status_code == 422, r.text)
+    await http.post(
+        f"/api/dashboard/escalations/{c.case}/resolve", json={"staff": "n1", "resume": "close"}
+    )
+    check("closed without a result is possible", (await c.row())["verdict"] is None)
+    await c.event("call.ended", {"duration_s": 5, "outcome": "escalated"})
+    await c.leave()
+    new = Call(http)
+    await new.emergency(call_id=None, phone="919800000003")
+    check("another number has none", (await new.row())["earlier_alarms"]["times"] == 0)
+    unknown = Call(http)
+    await unknown.emergency(call_id=None)
+    check("no number, no history", (await unknown.row())["earlier_alarms"] is None)
+    for x in (new, unknown):
+        await http.post(f"/api/dashboard/escalations/{x.case}/resolve", json={"resume": "close"})
+
+
 async def numbers(http: httpx.AsyncClient) -> None:
     print("dashboard")
     s = (await http.get("/api/dashboard/stats")).json()
     rows = (await http.get("/api/dashboard/nurse-queue")).json()
-    urgent = [r for r in rows if r["rung_to"]]
+    urgent = [r for r in rows if r["ringing_since"]]
     check("urgent cases", s["urgent_cases"] == len(urgent), (s, len(urgent)))
     waits = [
         datetime.fromisoformat(r["joined_at"]) - datetime.fromisoformat(r["ringing_since"])
@@ -304,6 +345,7 @@ async def main(part: str) -> None:
             await hang_up(http)
             await calls_again(http)
             await no_livekit(http)
+            await misuse(http)
             await numbers(http)
             c = Call(http)
             await c.emergency(call_id=None)

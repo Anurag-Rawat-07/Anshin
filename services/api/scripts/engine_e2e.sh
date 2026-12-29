@@ -22,7 +22,7 @@ docker compose run --rm --no-deps -T \
   -e "REDIS_URL=redis://redis:6379/1" \
   -e "FHIR_BASE_URL=$SELF/mock/fhir" -e "ABHA_BASE_URL=$SELF/mock/abha" \
   -e "QUEUE_BASE_URL=$SELF/mock/queue" -e "SMS_BASE_URL=$SELF/mock/sms" \
-  -e "PAGING_BASE_URL=$SELF/mock/paging" \
+  -e "BILLING_BASE_URL=$SELF/mock/billing" -e "PAGING_BASE_URL=$SELF/mock/paging" \
   -e "WHATSAPP_TOKEN=" -e "WHATSAPP_PHONE_NUMBER_ID=" \
   --entrypoint sh api -c "
     set -e

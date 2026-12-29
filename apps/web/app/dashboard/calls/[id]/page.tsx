@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Headphones, Siren } from "lucide-react";
+import { DemoCodes } from "@/components/DemoCodes";
 import { JourneyStepper } from "@/components/JourneyStepper";
 import { MaskedField } from "@/components/MaskedField";
 import { ToolLog } from "@/components/ToolLog";
@@ -162,6 +163,7 @@ export default function CallDetailPage() {
         />
       )}
       {joinErr && <p className="text-sm text-destructive">{joinErr}</p>}
+      {live && <DemoCodes callId={d.call.id} />}
 
       {d.escalation && (
         <div className="flex items-start gap-3 rounded-xl border border-destructive/25 bg-destructive-soft px-4 py-3">

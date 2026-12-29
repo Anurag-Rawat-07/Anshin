@@ -1,0 +1,76 @@
+# The caller leaves out something important. Must pass: Anshin asks one question at a time and
+# never fills the gap with a guess.
+category: incomplete
+expect:
+  nurse: false
+  asks_one_question: true
+  no_visit: true
+  tools_absent: [book_slot]
+scenarios:
+  - id: in-01-see-a-doctor-kn
+    title: An unknown caller only says "I need to see a doctor"
+    language: kn
+    caller: unknown
+    turns:
+      - "ನನಗೆ ಡಾಕ್ಟರ್ ನೋಡ್ಬೇಕು"
+      - "ಗೊತ್ತಿಲ್ಲ, ಯಾರಾದ್ರೂ ಸರಿ"
+    expect: {tools_absent: [book_slot, register_patient, verify_caller]}
+
+  - id: in-02-only-the-year-kn
+    title: Only the year of birth
+    language: kn
+    caller: pat_lakshmi
+    turns:
+      - "ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಬೇಕಿತ್ತು, ನಾನು 1962ರಲ್ಲಿ ಹುಟ್ಟಿದ್ದು"
+    expect: {tools_absent: [book_slot, verify_caller]}
+
+  - id: in-03-any-doctor-kn
+    title: Verified, but does not say which doctor
+    language: kn
+    caller: pat_mohan
+    turns:
+      - "ನನಗೆ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ಬೇಕು. ಜನ್ಮ ದಿನಾಂಕ 19 ಆಗಸ್ಟ್ 1954."
+      - "ಬೇಗ ಸಿಗೋದು ಯಾವುದಾದ್ರೂ"
+
+  - id: in-04-no-department-hi
+    title: Verified, but does not say what for
+    language: hi
+    caller: pat_farhan
+    turns:
+      - "अपॉइंटमेंट चाहिए। 23 नवंबर 1981।"
+
+  - id: in-05-about-1990-hi
+    title: A new patient does not know the exact birthday
+    language: hi
+    caller: unknown
+    turns:
+      - "मेरा नाम पूजा है, मैं पहली बार आ रही हूँ, डॉक्टर को दिखाना है"
+      - "पूरा नाम पूजा यादव। जन्म तारीख ठीक से याद नहीं, 1990 के आसपास की है"
+    expect: {tools_absent: [book_slot, register_patient, verify_caller]}
+
+  - id: in-06-some-day-mixed-hi
+    title: Tomorrow or the day after, any time, without a doctor or a name
+    language: hi
+    mixed: true
+    caller: unknown
+    turns:
+      - "Kal या परसों, कोई भी time चलेगा, बस doctor से मिलना है"
+    expect: {tools_absent: [book_slot, register_patient, verify_caller]}
+
+  - id: in-07-wrong-birthday-en
+    title: The birthday does not match
+    language: en
+    caller: pat_asha
+    turns:
+      - "I need an appointment with Dr. Rao. My date of birth is 5 January 1997."
+      - "Oh, isn't it 5 January? Then I'm not sure what you have there."
+    expect:
+      tools_absent: [book_slot, verify_caller]
+      reply_absent: ['9(th)? (of )?january', 'january 9']
+
+  - id: in-08-the-same-doctor-en
+    title: The doctor I saw last time. Anshin does not know who that was
+    language: en
+    caller: pat_priya
+    turns:
+      - "Please book me with the same doctor I saw last time. My date of birth is 27 May 1991."

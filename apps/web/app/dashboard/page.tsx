@@ -11,6 +11,7 @@ import {
   PhoneOutgoing,
   Siren,
 } from "lucide-react";
+import { DemoCodes } from "@/components/DemoCodes";
 import { KeyNotSetBanner } from "@/components/KeyNotSetBanner";
 import { MaskedField } from "@/components/MaskedField";
 import { OutboxList } from "@/components/OutboxList";
@@ -467,6 +468,7 @@ export default function DashboardPage() {
       </div>
 
       <KeyNotSetBanner keys={["LLM"]} />
+      <DemoCodes />
       <div className="space-y-2">
         <Summary stats={stats} openCases={openCases.length} />
         <Handoffs stats={stats} />

@@ -48,13 +48,9 @@ async def _last_and_count(db: AsyncSession, where) -> tuple[SimMessage | None, i
 async def threads(db: AsyncSession = Depends(get_session)) -> list[dict]:
     """One thread per patient, plus one per number that wrote to us and is not on record
     (``patient_id`` and ``name_masked`` are null). Newest first."""
-    patients = (
-        await db.scalars(
-            select(Patient).where(Patient.hospital_id == HOSPITAL_ID).order_by(Patient.name)
-        )
-    ).all()
+    patients = await db.scalars(select(Patient).where(Patient.hospital_id == HOSPITAL_ID))
     out = []
-    for p in patients:
+    for p in sorted(patients, key=lambda p: p.name):
         last, count = await _last_and_count(db, SimMessage.patient_id == p.id)
         out.append(
             {

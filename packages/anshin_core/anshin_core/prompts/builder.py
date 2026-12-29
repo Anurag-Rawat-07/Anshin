@@ -12,11 +12,11 @@ and how the caller is related, so nothing personal is said to an unverified call
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ..journey.machine import allowed_tools
 from ..journey.states import Channel
-from . import DIR, load_prompt, load_state_prompt
+from . import DIR, load_holding_line, load_prompt, load_state_prompt
 
 if TYPE_CHECKING:
     from ..tools.context import CallContext
@@ -58,11 +58,36 @@ async def _caller_facts(ctx: CallContext) -> list[str]:
             f"Verified in this call. The patient is {who}; {caller}. Call them by first "
             f"name. Their patient_id `{ctx.patient_id}` is for tool calls only: never say it."
         )
-        lines.append(await _appointments_fact(ctx, ctx.patient_id))
+        if ctx.caller_patient_id and ctx.caller_patient_id != ctx.patient_id:
+            lines.append(
+                f"The caller's own patient_id is `{ctx.caller_patient_id}`: use it only when they "
+                "ask about their own test report. Never say it."
+            )
+        if ctx.calls_again:
+            lines.append(
+                "The last call stopped in the middle. In your first reply after the date of birth, "
+                "say in one short sentence where you stopped (what the visit is for, the doctor). "
+                "Do not ask for it again. If you had offered times, or they had said a day, call "
+                "check_slots for the same again now and offer the times: they can have changed."
+            )
+        lines.extend(await _visits_facts(ctx, ctx.patient_id))
         if earlier := await _earlier_on_journey(ctx):
             lines.append(earlier)
     else:
         lines.append("Not verified yet in this call.")
+        if ctx.calls_again:
+            lines.append(
+                f'The call opened with your words: "{load_holding_line("greeting_again", "en")}" '
+                "Do not ask if they are new or were here before. Ask only for the date of birth "
+                "and call `verify_caller`. If they say that they call about something else or "
+                "are somebody else, help with that."
+            )
+        elif ctx.channel is Channel.VOICE:
+            lines.append(
+                "The call opened with your question: "
+                f'"{load_holding_line("greeting", "en")}" The caller\'s first words may be the '
+                "answer to it."
+            )
         if ctx.caller_phone or ctx.caller_known:
             lines.append(
                 "Phone number for a new patient: already known (the number the caller is using "
@@ -71,36 +96,65 @@ async def _caller_facts(ctx: CallContext) -> list[str]:
         else:
             lines.append("Phone number for a new patient: not known. Ask for all ten digits.")
         if ctx.pending_registration:
-            d = ctx.pending_registration["details"]
-            lines.append(
-                f"A new patient is NOT saved yet: {d['name']}, born {d['dob']}. These details "
-                "were read back to the caller. If the caller's last message says they are right, "
-                "call register_patient with confirm true now. If it corrects a detail, call it "
-                "with the corrected field. If it only talks about something else (a doctor, a "
-                "time), that is not a yes: ask once more if the details are right."
-            )
+            lines.append(_registration_fact(ctx.pending_registration))
     return lines
 
 
-async def _appointments_fact(ctx: CallContext, patient_id: str) -> str:
-    """Upcoming appointments from FHIR, so rescheduling or a token question works in a new
-    session or on another channel without asking again (ids for tool calls only)."""
+def _registration_fact(pending: dict[str, Any]) -> str:
+    d = pending["details"]
+    who = f"A new patient is NOT saved yet: {d['name']}, born {d['dob']}."
+    if pending.get("otp_id"):
+        return (
+            f"{who} The caller agreed to these details, and a 6-digit code was sent to their "
+            "phone. When they give the code, call register_patient with code and no other field. "
+            "If it did not arrive, call it with resend true. If they correct a detail, call it "
+            "with the corrected field."
+        )
+    return (
+        f"{who} These details were read back to the caller. If the caller's last message says "
+        "they are right, call register_patient with confirm true now. If it corrects a detail, "
+        "call it with the corrected field. If it only talks about something else (a doctor, a "
+        "time), that is not a yes: ask once more if the details are right."
+    )
+
+
+async def _visits_facts(ctx: CallContext, patient_id: str) -> list[str]:
+    """Upcoming appointments and the last visit from FHIR, so rescheduling or a token question
+    works in a new session or on another channel without asking again, and a patient who comes
+    back is offered the doctor they know (ids for tool calls only)."""
     from ..tools import fhir
     from ..tools.common import spoken_label
 
     try:
-        appts = await fhir.upcoming_appointments(ctx, patient_id)
+        past, coming = fhir.split_by_now(await fhir.appointments(ctx, patient_id))
     except Exception:  # noqa: BLE001 - a fact we can't load is left out, never invented
-        return "Upcoming appointments: could not be loaded right now."
-    if not appts:
-        return "Upcoming appointments: none booked."
-    items = [f"`{a['id']}` {spoken_label(a['start'], 'en')}" for a in appts[:3]]
-    return "Upcoming appointments (appointment_id for tools only): " + "; ".join(items) + "."
+        return ["Upcoming appointments: could not be loaded right now."]
+    doctors = {d["id"]: d for d in await _doctors(ctx)}
+
+    def visit(a: dict[str, Any]) -> str:
+        d = doctors.get(a["practitioner_id"])
+        who = f" with {d['name']}, {d['department']} (`{d['id']}`)" if d else ""
+        return f"{spoken_label(a['start'], 'en')}{who}"
+
+    if not coming:
+        facts = ["Upcoming appointments: none booked."]
+    else:
+        items = "; ".join(f"`{a['id']}` {visit(a)}" for a in coming[:3])
+        facts = [
+            f"Upcoming appointments (appointment_id for tools only): {items}. To move one, call "
+            "check_slots with its practitioner_id: the doctor stays the same."
+        ]
+    if past:
+        facts.append(
+            f"Last visit: {visit(past[-1])}. For a new visit, offer this doctor first and call "
+            "check_slots with that practitioner_id if they agree."
+        )
+    return facts
 
 
 HISTORY_LINES = 8
-_DOCTORS: dict[str, tuple[float, str]] = {}  # FHIR base url -> (loaded at, fact)
-DOCTORS_TTL_S = 300
+_DOCTORS: dict[str, tuple[float, list[dict[str, Any]]]] = {}  # FHIR base url -> (loaded at, them)
+DOCTORS_TTL_S = 10  # short: a clinic can upload its own doctors
 
 
 async def _earlier_on_journey(ctx: CallContext) -> str | None:
@@ -131,9 +185,8 @@ async def _earlier_on_journey(ctx: CallContext) -> str | None:
     )
 
 
-async def _doctors_fact(ctx: CallContext) -> str | None:
-    """Doctors and their departments from FHIR (cached), so 'Dr Patil' maps to the right
-    department instead of a guess."""
+async def _doctors(ctx: CallContext) -> list[dict[str, Any]]:
+    """The hospital's doctors from FHIR (cached). Empty if they cannot be loaded."""
     import time
 
     from ..config import get_settings
@@ -146,16 +199,22 @@ async def _doctors_fact(ctx: CallContext) -> str | None:
     try:
         docs = await fhir.practitioners(ctx)
     except Exception:  # noqa: BLE001 - optional context
-        return None
+        return []
+    if docs:
+        _DOCTORS[key] = (time.monotonic(), docs)
+    return docs
+
+
+async def _doctors_fact(ctx: CallContext) -> str | None:
+    """So 'Dr Patil' maps to the right department instead of a guess."""
+    docs = await _doctors(ctx)
     if not docs:
         return None
-    fact = (
+    return (
         "Doctors (practitioner_id for tools): "
         + "; ".join(f"{d['name']}, {d['department']} (`{d['id']}`)" for d in docs)
         + "."
     )
-    _DOCTORS[key] = (time.monotonic(), fact)
-    return fact
 
 
 def _today():

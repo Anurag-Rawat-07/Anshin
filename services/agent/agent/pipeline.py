@@ -36,6 +36,7 @@ import logging
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from functools import lru_cache, partial
 from importlib import import_module
 
@@ -43,9 +44,11 @@ import httpx
 import redis.asyncio as aioredis
 from anshin_core.config import get_settings, key_status
 from anshin_core.events.journey_events import publish
+from anshin_core.identity.caller_number import number_key
 from anshin_core.identity.resolver import apply_caller, resolve_caller_hash
 from anshin_core.journey import JourneySnapshot
 from anshin_core.journey.states import Channel, Urgency
+from anshin_core.journey.unfinished import unfinished_call
 from anshin_core.keypad import keypad_prompt
 from anshin_core.llm import LLMMessage
 from anshin_core.models import Event, SafetySignal, Turn
@@ -69,7 +72,7 @@ from livekit.agents import vad as lk_vad
 
 from .barge_in import SpokenText, trim_to_spoken
 from .holding import holding_line
-from .keypad import DTMF_TOPIC, parse_keypad
+from .keypad import DTMF_TOPIC, CodeKeys, parse_keypad
 from .line_cache import LineCache, fixed_lines
 from .lines import ONE_MOMENT, line
 from .net import get_agent_llm, get_agent_stt, http_client, tls
@@ -109,13 +112,17 @@ WARM_LINES = (
 URGENT_LINES = WARM_LINES[:2]
 SETTLE_S = 8.0  # after a hang-up: let an escalation or booking under way finish
 SILENCE_PROMPT_S = 12.0  # nobody speaks for this long -> "are you still there?"
+CALLS_AGAIN_S = 1.5  # to look for an unfinished call, before the greeting
 WAKE_TRIES = 10  # requests to the safety classifier at the start of a call
 MAX_REPROMPTS = 2  # in a row, for silence and for speech we could not make out
 MIN_UNHEARD_S = 0.6  # shorter sounds without words are noise, not a caller to ask again
 MAX_KEYPAD_PROMPTS = 2  # speech recognition fails more often than this in a row -> callback
-FIRST_WORD_S = 1.2  # nothing to say for this long -> "one moment", also during a tool round
+FIRST_WORD_S = 2.5  # nothing to say for this long -> "one moment"; a typing sound plays before it
 STILL_WORKING_S = 6.0  # no word of the answer for this long -> "I'm still checking"
 WAIT_FOR_CALLER_S = 5.0  # a line that is not an answer waits for the caller to finish
+#: speech without a pause for this long is checked for an emergency at once; after twice this
+#: long it is answered (a speech-to-text request takes at most 30 s of sound)
+LONG_SPEECH_S = 15.0
 RECONNECT_S = 6.0  # a caller whose connection dropped (not hung up) may come back
 #: LiveKit's reasons for a lost connection. Hanging up is CLIENT_INITIATED.
 DROPPED = frozenset(
@@ -240,7 +247,9 @@ class CallPipeline:
         self.caller_masked = "unknown number"
         #: a WhatsApp call through LiveKit's connector: the caller has no keypad for us
         self.whatsapp = False
+        self._long_parts = 0  # of speech that does not end: already sent to speech recognition
         self._stt_failures = 0
+        self._code_keys = CodeKeys()  # a code from an SMS, typed on the keypad
         self._mute = False  # text-to-speech is failing, and the browser has been told
         self.caller_identity: str | None = None
         #: staff are on the call: Anshin stays silent until they leave
@@ -285,7 +294,9 @@ class CallPipeline:
         self.lang = meta.get("lang", "kn")
         self.ctx_engine.lang = self.lang
         self.whatsapp = meta.get("channel") == "whatsapp"
+        self.ctx_engine.keypad = not self.whatsapp
         await self._resolve_caller(meta)
+        await self._calls_again()
         self.room.on("track_subscribed", self._on_track)
         self.room.on("data_received", self._on_data)
         self.room.on("participant_connected", self._on_participant)
@@ -332,7 +343,8 @@ class CallPipeline:
         try:
             await self._wait_for_voice()
             self._tasks.append(asyncio.create_task(self.speaker.warm(URGENT_LINES, self.lang)))
-            greeting = await self._say([holding_line("greeting", self.lang)])
+            key = "greeting_again" if self.ctx_engine.calls_again else "greeting"
+            greeting = await self._say([holding_line(key, self.lang)])
             self._greeted = bool(greeting.sentences)
             started = self.lang_locked or greeting.interrupted or self._caller_active()
             if not (started or self.whatsapp):
@@ -432,7 +444,11 @@ class CallPipeline:
 
     async def _resolve_caller(self, meta: dict) -> None:
         """Caller ID (demo: the 'Calling from' picker; the api sends only the number's
-        hash). Known number -> the caller and their family links, not verified yet."""
+        hash). Known number -> the caller and their family links, not verified yet. The number
+        itself is in Redis for a while, so a new caller does not have to say it."""
+        with contextlib.suppress(Exception):
+            number = await self.redis.get(number_key(self.room.name))
+            self.ctx_engine.caller_phone = number or None
         try:
             caller = await resolve_caller_hash(
                 self.store, self.s.hospital_id, "phone", meta.get("caller_hash")
@@ -444,6 +460,25 @@ class CallPipeline:
         if caller.known:
             self.caller_masked = meta.get("caller_masked") or "known number"
         log.info("caller %s", "known" if caller.known else "unknown number")
+
+    async def _calls_again(self) -> None:
+        """The last call from this number stopped in the middle: greet them in its language,
+        and go on from there. Any problem here only means the usual greeting."""
+        ctx = self.ctx_engine
+        if not ctx.caller_known:
+            return
+        try:
+            async with asyncio.timeout(CALLS_AGAIN_S):
+                journey = await unfinished_call(
+                    self.store, self.s.hospital_id, sorted(ctx.can_book_for), datetime.now(UTC)
+                )
+        except Exception as exc:  # noqa: BLE001 - api slow or down
+            log.warning("could not look for an unfinished call: %r", exc)
+            return
+        if journey is not None:
+            ctx.calls_again = True
+            log.info("the last call on journey %s stopped in the middle", journey.journey_id)
+            await self._lock_language(journey.lang or self.lang, "the last call")
 
     async def _wait_for_voice(self) -> None:
         """Never crash while speech is down (no SARVAM_API_KEY): tell the browser and keep
@@ -557,8 +592,10 @@ class CallPipeline:
 
         async def feed() -> None:
             async for ev in audio:
-                if self._in_speech:
+                if self._in_speech or self._long_parts:
                     self._buffer.extend(bytes(ev.frame.data))
+                    if len(self._buffer) >= IN_SR * 2 * LONG_SPEECH_S:
+                        self._long_speech()
                 vad_stream.push_frame(ev.frame)
 
         feeder = asyncio.create_task(feed())
@@ -566,7 +603,7 @@ class CallPipeline:
         try:
             async for ev in vad_stream:
                 if ev.type == lk_vad.VADEventType.START_OF_SPEECH:
-                    self._in_speech = True
+                    self._in_speech, self._long_parts = True, 0
                     self._silence_prompts = 0
                     self._buffer = bytearray()
                     if self.speaker.speaking:  # barge-in
@@ -577,7 +614,9 @@ class CallPipeline:
                     self._in_speech = False
                     if partials:
                         partials.cancel()
-                    pcm = b"".join(bytes(f.data) for f in ev.frames) or bytes(self._buffer)
+                    pcm = b"".join(bytes(f.data) for f in ev.frames)
+                    if self._long_parts or not pcm:  # the parts before were heard already
+                        pcm, self._long_parts = bytes(self._buffer), 0
                     ended_at = time.perf_counter() - float(getattr(ev, "silence_duration", 0.0))
                     # Heard at once, whatever the turn worker is busy with.
                     heard = asyncio.create_task(self._hear(pcm, ended_at))
@@ -586,8 +625,19 @@ class CallPipeline:
             feeder.cancel()
             self._flush_speech()  # the track ended in the middle of a sentence
 
+    def _long_speech(self) -> None:
+        """Somebody talks and talks, or the noise around them counts as speech. The end may
+        never come, and an emergency in it must not wait for that. The first part is only
+        checked, because they are still talking; from the second on, Anshin answers."""
+        pcm, self._buffer = bytes(self._buffer), bytearray()
+        self._long_parts += 1
+        if self._long_parts > 1:
+            self._in_speech = False
+        now = time.perf_counter()
+        self._turns.put_nowait((asyncio.create_task(self._hear(pcm, now)), now))
+
     def _flush_speech(self) -> None:
-        if self._in_speech and len(self._buffer) >= IN_SR * 2 * MIN_UNHEARD_S:
+        if (self._in_speech or self._long_parts) and len(self._buffer) >= IN_SR * 2 * MIN_UNHEARD_S:
             self._turns.put_nowait((bytes(self._buffer), time.perf_counter()))
         self._in_speech = False
 
@@ -621,14 +671,20 @@ class CallPipeline:
             return
         if packet.topic != DTMF_TOPIC:
             return
-        digit = parse_keypad(packet.data)
-        if digit is not None:
-            self._tasks.append(asyncio.create_task(self._keypad(digit)))
+        if key := parse_keypad(packet.data):
+            self._tasks.append(asyncio.create_task(self._keypad(*key)))
 
-    async def _keypad(self, digit: str) -> None:
+    async def _keypad(self, digit: str, language: bool = False) -> None:
+        code_key = self.ctx_engine.code_pending and self._code_keys.takes(digit)
+        if code_key and not language and not self.handed_over:
+            self.touch()  # typing is not silence
+            self.speaker.stop()
+            if code := self._code_keys.press(digit):
+                await self._turns.put((code, None))
+            return
         # 1 ಕನ್ನಡ, 2 हिंदी, 3 English at any point in the call, except while a keypad
-        # prompt is open (then 1 and 2 answer it, A4.1).
-        if digit in KEYPAD_LANG and not self.ctx_engine.keypad_open:
+        # prompt is open (then 1 and 2 answer it, A4.1). A language button always switches.
+        if digit in KEYPAD_LANG and (language or not self.ctx_engine.keypad_open):
             lang = KEYPAD_LANG[digit]
             if self.lang_locked and lang == self.lang:
                 return
@@ -785,7 +841,8 @@ class CallPipeline:
         await self.say_line(line("cannot_hear" if call_back else "call_again", self.lang))
 
     async def _handle_keypad(self, digit: str) -> None:
-        """A digit answering the keypad prompt goes to the engine like a spoken turn."""
+        """A digit answering the keypad prompt, or a typed code, goes to the engine like a
+        spoken turn."""
         if not self.voice_ready or self.handed_over:
             return
         self.turn_index += 1
@@ -793,7 +850,7 @@ class CallPipeline:
         self._pending, self._unsaid = [], None
         timer = StageTimer(self.turn_index, self.s.latency_budget_ms)
         timer.mark("end_of_turn")
-        text = f"[keypad {digit}]"
+        text = f"[keypad {digit if len(digit) == 1 else '•' * len(digit)}]"
         await self._data("captions", {"speaker": "caller", "text": text, "final": True})
         await self._event(
             "turn.transcript",
@@ -1060,6 +1117,8 @@ class CallPipeline:
                 filtered = filter_sentence(out.text, lang=self.lang)
                 if out.kind == "holding_line":
                     plain_wait = filtered.text.strip() == holding_line("one_moment", self.lang)
+                    if plain_wait and not reply.said:
+                        continue  # _from_queue says it, if there is no word after FIRST_WORD_S
                     text = self._one_moment(reply) if plain_wait else filtered.text
                     if text:
                         await reply.queue.put(text)

@@ -27,7 +27,7 @@ Anshin is a multilingual (Kannada, Hindi, English) AI voice receptionist for Ind
 
 ## Scope fence
 
-- Build what `plan.md` and `tasks/` list. `plan.md` moves these into scope: one AWS EC2 server (Docker Compose + Caddy; not ECS/EKS/RDS), LiveKit Cloud, Meta's WhatsApp Cloud API (messages, templates, calls through LiveKit's WhatsApp connector), Sarvam speech, the patient app as a PWA, and the finale tasks in section 11, including the call lab (60 simulated-caller scenarios, `evals/call_lab/`).
+- Build what `plan.md` and `tasks/` list. `plan.md` moves these into scope: one AWS EC2 server (Docker Compose + Caddy; not ECS/EKS/RDS), LiveKit Cloud, Meta's WhatsApp Cloud API (messages, templates, calls through LiveKit's WhatsApp connector), Sarvam speech, the patient app as a PWA, and the finale tasks in section 11, including the call lab (60 simulated-caller scenarios, `call-lab/`).
 - Everything else in `docs/FUTURE_SCOPE.md` stays out of scope (Cerbos, RLS, KMS, MFA, hash-chained audit, SIP/Exotel telephony, Langfuse/OTel, React Native...). **Don't build it, even if it seems useful.** Mention it instead.
 
 ## Commands that exist
@@ -49,7 +49,12 @@ make mock-smoke                    # J1.1: curl every /mock endpoint (FHIR, ABHA
 make migrate-check                 # J1.2: Alembic upgrade/check/downgrade/upgrade on a throwaway DB
 make outbox-smoke                  # J4.2: WhatsApp down -> exactly one SMS fallback; toggle off -> no duplicates
 make whatsapp-smoke                # B-04, B-05: real WhatsApp messages against a fake Meta (throwaway DB)
+make whatsapp-tunnel               # real WhatsApp on your computer: ngrok, Meta's webhook only (docs/WORKSTREAM_A.md)
 make ladder-smoke                  # B-07: nurse, backup, urgent callback with real LiveKit participants (throwaway DB)
+make pii-smoke                     # patient data is encrypted in the DB, ABHA plugs in (throwaway DB)
+make clinic-smoke                  # clinic setup: upload a list of doctors, book with them, go back (throwaway DB)
+make race-smoke                    # 40 callers want one slot at the same moment: one visit (throwaway DB)
+make call-lab                      # simulated patients call Anshin in batches: http://localhost:4000 (call-lab/README.md)
 make test-services                 # agent and api tests with fakes
 make chat ARGS="--phone 9845045567 --lang kn"   # terminal WhatsApp simulator (same endpoint) + live tool/state events
 make engine-e2e E2E_LANG=kn          # tools on real mocks + scripted WhatsApp booking with the real LLM (throwaway DB)
@@ -58,7 +63,7 @@ docker compose exec api python -m app.db.seed
 cd apps/web && npm run lint && npm run typecheck && npm run build
 ```
 
-Added by `plan.md` tasks (they exist only after that task is done): `make eval-conversations` (C-01), `make call-lab` (C-09), `docker compose -f docker-compose.prod.yml …` and `bash infra/deploy.sh` on the server (B-02), `make stt-eval` on Sarvam (A-01).
+Added by `plan.md` tasks (they exist only after that task is done): `make eval-conversations` (C-01), `docker compose -f docker-compose.prod.yml …` and `bash infra/deploy.sh` on the server (B-02), `make stt-eval` on Sarvam (A-01).
 
 Useful URLs: http://localhost:3000 (dashboard), http://localhost:8000/docs (API + mocks), http://localhost:8000/status (keys, service health). Deployed: `https://<host>` (see `infra/AWS.md`).
 
@@ -75,7 +80,7 @@ docker compose run --rm --no-deps --user "$(id -u):$(id -g)" \
 |---|---|---|
 | **A** Voice and calls | Monalisha | `packages/anshin_core/anshin_core/speech/`, `services/agent/`, `services/safety/`, `data/eval_audio/`, `data/safety/` |
 | **B** Platform and channels | Anurag | `services/api/` (routers, mocks, outbox, db, ws, scripts), `docker-compose*.yml`, `infra/`, `data/seed/`, `apps/web/` except the patient app and PWA files |
-| **C** Agent brain, tests and PWA | Jiten | `packages/anshin_core/` outside `speech/` (prompts, tools, journey, identity, safety logic, RAG, LLM, orchestrator, tests), `data/approved_docs/`, `evals/` (with the call lab, `evals/call_lab/`), `apps/web/app/patient/`, `apps/web/components/patient/`, `apps/web/lib/patient.ts`, the PWA files (manifest, icons, service worker, offline page), `apps/web/app/try/` (new) |
+| **C** Agent brain, tests and PWA | Jiten | `packages/anshin_core/` outside `speech/` (prompts, tools, journey, identity, safety logic, RAG, LLM, orchestrator, tests), `data/approved_docs/`, `evals/`, `call-lab/` (the call lab, a product of its own), `apps/web/app/patient/`, `apps/web/components/patient/`, `apps/web/lib/patient.ts`, the PWA files (manifest, icons, service worker, offline page), `apps/web/app/try/` (new) |
 | **Shared** | all | `docs/CONTRACTS.md` + `anshin_core/models.py` + `apps/web/lib/types.ts` (change together, in one commit that the owners review), `anshin_core/config.py` and `.env.example` (each role adds only its own settings), `Makefile`, `docs/DECISIONS.md`, `README.md`, `CLAUDE.md`, `plan.md` (Status column only) |
 
 - Start every session by saying your role. Edit only your role's folders; ask the owner before you touch theirs, and name the file and the reason in the PR description.

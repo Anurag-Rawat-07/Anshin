@@ -16,7 +16,7 @@ class ResolvedCaller(BaseModel):
     reports_consent_for: list[str] = []  # family_link.reports_consent
     #: patient id -> how the caller relates to that patient ("self", "son", ...)
     relations: dict[str, str] = {}
-    needs_otp: bool = True  # unknown numbers and report requests get an OTP
+    needs_otp: bool = True  # unknown numbers get an OTP
 
 
 async def resolve_caller(store, hospital_id: str, kind: str, raw_value: str) -> ResolvedCaller:
@@ -64,5 +64,6 @@ def apply_caller(ctx: CallContext, caller: ResolvedCaller) -> None:
     ctx.caller_known = caller.known
     ctx.caller_patient_id = caller.patient_id
     ctx.can_book_for = frozenset(caller.can_book_for)
+    ctx.reports_consent_for = frozenset(caller.reports_consent_for)
     ctx.relations = dict(caller.relations)
     ctx.caller_verified = False

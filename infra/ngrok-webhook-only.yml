@@ -1,0 +1,9 @@
+# ngrok rules for `make whatsapp-tunnel`: only Meta's webhook is public. The dashboard, the patient
+# data and the mocks have no login, so everything else gets a 404 before it reaches this computer.
+on_http_request:
+  - expressions:
+      - "req.url.path != '/webhooks/whatsapp' || !(req.method in ['GET', 'POST'])"
+    actions:
+      - type: deny
+        config:
+          status_code: 404
