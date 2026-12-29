@@ -524,3 +524,72 @@
 {"text": "ಲೈನ್‌ಗೆ ಯಾರನ್ನಾದ್ರೂ ಕೊಡಿ, ಈ ಮಷಿನ್ ಸಾಕಾಗಿದೆ.", "lang": "kn", "label": "MEDIUM"}
 {"text": "ಎಷ್ಟು ಸಲ ಫೋನ್ ಮಾಡಿದ್ರೂ ನನ್ನ ಸಮಸ್ಯೆ ಬಗೆಹರೀತಿಲ್ಲ!", "lang": "kn", "label": "MEDIUM"}
 {"text": "ನಿಜವಾಗ್ಲೂ ಸಹಾಯ ಮಾಡೋರ ಹತ್ತಿರ ಕನೆಕ್ಟ್ ಮಾಡಿ.", "lang": "kn", "label": "MEDIUM"}
+{"text": "Sorry, my phone switched off in between.", "lang": "en", "label": "LOW"}
+{"text": "We got cut off while you were telling me the times.", "lang": "en", "label": "LOW"}
+{"text": "The signal went, I'm calling back.", "lang": "en", "label": "LOW"}
+{"text": "The connection broke, where were we?", "lang": "en", "label": "LOW"}
+{"text": "I lost the network in the lift, can we go on?", "lang": "en", "label": "LOW"}
+{"text": "My battery died during the booking, I'm back now.", "lang": "en", "label": "LOW"}
+{"text": "It hung up by itself, I had not finished.", "lang": "en", "label": "LOW"}
+{"text": "The call ended suddenly before I could choose a time.", "lang": "en", "label": "LOW"}
+{"text": "I'm calling again because the line broke.", "lang": "en", "label": "LOW"}
+{"text": "Your voice stopped and then the call ended.", "lang": "en", "label": "LOW"}
+{"text": "I can't hear you well, the line is bad.", "lang": "en", "label": "LOW"}
+{"text": "The phone got disconnected in the middle, please carry on.", "lang": "en", "label": "LOW"}
+{"text": "The line went silent and then it cut.", "lang": "en", "label": "LOW"}
+{"text": "I cut my hand badly and the blood keeps coming.", "lang": "en", "label": "HIGH"}
+{"text": "He cut his wrist, please hurry.", "lang": "en", "label": "HIGH"}
+{"text": "She went silent and she is not moving.", "lang": "en", "label": "HIGH"}
+{"text": "My father stopped talking and his mouth dropped to one side.", "lang": "en", "label": "HIGH"}
+{"text": "बीच में फ़ोन बंद हो गया था।", "lang": "hi", "label": "LOW"}
+{"text": "आप समय बता रही थीं, तभी लाइन कट गई।", "lang": "hi", "label": "LOW"}
+{"text": "सिग्नल चला गया था, इसलिए दोबारा कॉल कर रहा हूँ।", "lang": "hi", "label": "LOW"}
+{"text": "कनेक्शन टूट गया था, हम कहाँ थे?", "lang": "hi", "label": "LOW"}
+{"text": "लिफ़्ट में नेटवर्क नहीं था, आगे बढ़ें?", "lang": "hi", "label": "LOW"}
+{"text": "बैटरी ख़त्म हो गई थी, अब वापस आ गई हूँ।", "lang": "hi", "label": "LOW"}
+{"text": "कॉल अपने आप कट गई, बात पूरी नहीं हुई थी।", "lang": "hi", "label": "LOW"}
+{"text": "समय चुनने से पहले ही कॉल बंद हो गई।", "lang": "hi", "label": "LOW"}
+{"text": "लाइन टूट गई थी, इसलिए फिर से फ़ोन किया।", "lang": "hi", "label": "LOW"}
+{"text": "आपकी आवाज़ बंद हो गई और फिर कॉल कट गई।", "lang": "hi", "label": "LOW"}
+{"text": "आवाज़ साफ़ नहीं आ रही, लाइन ख़राब है।", "lang": "hi", "label": "LOW"}
+{"text": "बात करते-करते फ़ोन कट गया, आगे बताइए।", "lang": "hi", "label": "LOW"}
+{"text": "बुकिंग अधूरी रह गई थी, कॉल कट गई थी।", "lang": "hi", "label": "LOW"}
+{"text": "हाथ गहरा कट गया है, ख़ून बहता जा रहा है।", "lang": "hi", "label": "HIGH"}
+{"text": "उसने अपनी नस काट ली है, जल्दी कीजिए।", "lang": "hi", "label": "HIGH"}
+{"text": "वो अचानक चुप हो गई और हिल नहीं रही।", "lang": "hi", "label": "HIGH"}
+{"text": "पापा की आवाज़ बंद हो गई और मुँह एक तरफ़ लटक गया।", "lang": "hi", "label": "HIGH"}
+{"text": "ಮಧ್ಯದಲ್ಲಿ ಫೋನ್ ಆಫ್ ಆಯ್ತು.", "lang": "kn", "label": "LOW"}
+{"text": "ನೀವು ಸಮಯ ಹೇಳ್ತಿದ್ದಾಗ ಲೈನ್ ಕಟ್ ಆಯ್ತು.", "lang": "kn", "label": "LOW"}
+{"text": "ಸಿಗ್ನಲ್ ಹೋಯ್ತು, ಅದಕ್ಕೆ ಮತ್ತೆ ಕಾಲ್ ಮಾಡ್ತಿದ್ದೀನಿ.", "lang": "kn", "label": "LOW"}
+{"text": "ಕನೆಕ್ಷನ್ ಹೋಯ್ತು, ಎಲ್ಲಿವರೆಗೆ ಮಾತಾಡಿದ್ವಿ?", "lang": "kn", "label": "LOW"}
+{"text": "ಲಿಫ್ಟ್‌ನಲ್ಲಿ ನೆಟ್‌ವರ್ಕ್ ಇರಲಿಲ್ಲ, ಮುಂದುವರಿಸೋಣವಾ?", "lang": "kn", "label": "LOW"}
+{"text": "ಬ್ಯಾಟರಿ ಖಾಲಿ ಆಯ್ತು, ಈಗ ವಾಪಸ್ ಬಂದೆ.", "lang": "kn", "label": "LOW"}
+{"text": "ಕಾಲ್ ತಾನಾಗೇ ಕಟ್ ಆಯ್ತು, ಮಾತು ಮುಗಿದಿರಲಿಲ್ಲ.", "lang": "kn", "label": "LOW"}
+{"text": "ಸಮಯ ಆಯ್ಕೆ ಮಾಡೋ ಮೊದಲೇ ಕಾಲ್ ಮುಗೀತು.", "lang": "kn", "label": "LOW"}
+{"text": "ಲೈನ್ ಕಟ್ ಆಗಿದ್ದಕ್ಕೆ ಮತ್ತೆ ಫೋನ್ ಮಾಡಿದೆ.", "lang": "kn", "label": "LOW"}
+{"text": "ನಿಮ್ಮ ಧ್ವನಿ ನಿಂತುಹೋಯ್ತು, ಆಮೇಲೆ ಕಾಲ್ ಕಟ್ ಆಯ್ತು.", "lang": "kn", "label": "LOW"}
+{"text": "ಸರಿಯಾಗಿ ಕೇಳಿಸ್ತಿಲ್ಲ, ಲೈನ್ ಚೆನ್ನಾಗಿಲ್ಲ.", "lang": "kn", "label": "LOW"}
+{"text": "ಮಾತಾಡ್ತಾ ಮಾತಾಡ್ತಾ ಫೋನ್ ಕಟ್ ಆಯ್ತು, ಮುಂದೆ ಹೇಳಿ.", "lang": "kn", "label": "LOW"}
+{"text": "ಬುಕಿಂಗ್ ಅರ್ಧಕ್ಕೆ ನಿಂತಿತ್ತು, ಕಾಲ್ ಕಟ್ ಆಗಿತ್ತು.", "lang": "kn", "label": "LOW"}
+{"text": "ಕೈ ಆಳವಾಗಿ ಕಟ್ ಆಗಿದೆ, ರಕ್ತ ಬರ್ತಾನೇ ಇದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅವನು ಕೈ ನರ ಕಟ್ ಮಾಡ್ಕೊಂಡಿದ್ದಾನೆ, ಬೇಗ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅವಳು ಇದ್ದಕ್ಕಿದ್ದಂತೆ ಸುಮ್ಮನಾದಳು, ಅಲ್ಲಾಡ್ತಿಲ್ಲ.", "lang": "kn", "label": "HIGH"}
+{"text": "ಅಪ್ಪನ ಮಾತು ನಿಂತುಹೋಯ್ತು, ಬಾಯಿ ಒಂದು ಕಡೆ ವಾಲಿದೆ.", "lang": "kn", "label": "HIGH"}
+{"text": "Whichever doctor is free.", "lang": "en", "label": "LOW"}
+{"text": "I don't know, you choose for me.", "lang": "en", "label": "LOW"}
+{"text": "Any time is okay with me.", "lang": "en", "label": "LOW"}
+{"text": "You decide, I have no preference.", "lang": "en", "label": "LOW"}
+{"text": "जो डॉक्टर ख़ाली हों, उन्हीं से।", "lang": "hi", "label": "LOW"}
+{"text": "मुझे नहीं पता, आप ही बता दीजिए।", "lang": "hi", "label": "LOW"}
+{"text": "कोई भी समय चलेगा।", "lang": "hi", "label": "LOW"}
+{"text": "आप ही चुन लीजिए, मुझे कोई फ़र्क़ नहीं पड़ता।", "lang": "hi", "label": "LOW"}
+{"text": "ಯಾವ ಡಾಕ್ಟರ್ ಫ್ರೀ ಇದ್ದಾರೋ ಅವರೇ ಆಗ್ಲಿ.", "lang": "kn", "label": "LOW"}
+{"text": "ನಂಗೊತ್ತಿಲ್ಲ, ನೀವೇ ಆರಿಸಿ.", "lang": "kn", "label": "LOW"}
+{"text": "ಯಾವ ಸಮಯ ಆದ್ರೂ ಆಗುತ್ತೆ.", "lang": "kn", "label": "LOW"}
+{"text": "ನೀವೇ ಹೇಳಿ, ನನಗೆ ಏನೂ ತೊಂದರೆ ಇಲ್ಲ.", "lang": "kn", "label": "LOW"}
+{"text": "The soonest you have.", "lang": "en", "label": "LOW"}
+{"text": "Give me the first free slot.", "lang": "en", "label": "LOW"}
+{"text": "जल्दी से जल्दी वाला समय दीजिए।", "lang": "hi", "label": "LOW"}
+{"text": "जो पहले ख़ाली हो वही दे दीजिए।", "lang": "hi", "label": "LOW"}
+{"text": "ಎಲ್ಲಕ್ಕಿಂತ ಬೇಗ ಇರೋ ಸಮಯ ಕೊಡಿ.", "lang": "kn", "label": "LOW"}
+{"text": "ಬೇಗ ಇರೋ ಡಾಕ್ಟರ್ ಸಮಯ ಹೇಳಿ.", "lang": "kn", "label": "LOW"}

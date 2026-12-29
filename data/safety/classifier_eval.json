@@ -2,34 +2,34 @@
   "model": "intfloat/multilingual-e5-small",
   "head": "softmax regression on standardised features, balanced classes, HIGH x 4, L2 0.1",
   "decision": "HIGH if P(HIGH) >= 0.3, else the most likely of the rest",
-  "trained_at": "2026-12-28T22:23:35+00:00",
-  "sentences": 525,
+  "trained_at": "2026-12-29T02:56:47+00:00",
+  "sentences": 594,
   "cross_validation_5_fold": {
-    "accuracy": 0.867,
-    "high_recall": 0.975,
-    "high_precision": 0.768,
+    "accuracy": 0.854,
+    "high_recall": 0.977,
+    "high_precision": 0.756,
     "missed_high": 5,
     "confusion": [
       [
-        144,
-        0,
-        4
+        185,
+        6,
+        14
       ],
       [
-        5,
-        112,
-        56
+        8,
+        111,
+        54
       ],
       [
-        2,
         3,
-        199
+        2,
+        211
       ]
     ],
     "per_lang_accuracy": {
-      "en": 0.914,
-      "hi": 0.846,
-      "kn": 0.84
+      "en": 0.874,
+      "hi": 0.848,
+      "kn": 0.838
     }
   },
   "never_trained_on": {
@@ -47,7 +47,6 @@
       "I can't read these messages, everything is in English and I'm confused.",
       "ಹೋದ ತಿಂಗಳು ಹೆಂಡತಿ ತೀರಿಕೊಂಡ್ರು, ಮನೆ ಖಾಲಿ ಖಾಲಿ ಅನಿಸುತ್ತೆ.",
       "Mother is being discharged and I'm nervous about managing alone.",
-      "How many times must I repeat myself, are you deaf?",
       "कल वाले डॉक्टर ने इतना डाँटा कि रास्ते भर रोती रही।",
       "माँ की छुट्टी हो रही है, अकेले कैसे सँभालूँगी सोचकर घबरा रही हूँ।",
       "ಅಮ್ಮನ್ನ ಡಿಸ್ಚಾರ್ಜ್ ಮಾಡ್ತಿದ್ದಾರೆ, ಒಬ್ಬಳೇ ಹೇಗೆ ನೋಡ್ಕೊಳ್ಳೋದು ಅಂತ ಭಯ."

@@ -28,5 +28,6 @@ Test a call without a browser: write a small script that mints a token with `liv
 - HTTP clients come from `net.py` (connections stay open between turns). Only one `Speaker.say` plays at a time.
 - Staff in the room without a microphone are not "joined": the caller is told, and later gets a ticket.
 - After a hang-up, `CallPipeline._settle` still acts on what the caller had said (up to `SETTLE_S`), so a cut-off emergency reaches staff.
+- A caller whose last call stopped before the booking gets `greeting_again` in the language of that call (`_calls_again`, `anshin_core/journey/unfinished.py`, DECISIONS #68). If the api is slow or down, they get the usual greeting.
 - WhatsApp callers (`metadata.channel == "whatsapp"`) are voice calls without a keypad.
 - Simulated tests: `services/agent/tests` (how to run: `docs/WORKSTREAM_A.md`).

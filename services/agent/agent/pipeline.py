@@ -36,6 +36,7 @@ import logging
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from functools import lru_cache, partial
 from importlib import import_module
 
@@ -47,6 +48,7 @@ from anshin_core.identity.caller_number import number_key
 from anshin_core.identity.resolver import apply_caller, resolve_caller_hash
 from anshin_core.journey import JourneySnapshot
 from anshin_core.journey.states import Channel, Urgency
+from anshin_core.journey.unfinished import unfinished_call
 from anshin_core.keypad import keypad_prompt
 from anshin_core.llm import LLMMessage
 from anshin_core.models import Event, SafetySignal, Turn
@@ -110,6 +112,7 @@ WARM_LINES = (
 URGENT_LINES = WARM_LINES[:2]
 SETTLE_S = 8.0  # after a hang-up: let an escalation or booking under way finish
 SILENCE_PROMPT_S = 12.0  # nobody speaks for this long -> "are you still there?"
+CALLS_AGAIN_S = 1.5  # to look for an unfinished call, before the greeting
 WAKE_TRIES = 10  # requests to the safety classifier at the start of a call
 MAX_REPROMPTS = 2  # in a row, for silence and for speech we could not make out
 MIN_UNHEARD_S = 0.6  # shorter sounds without words are noise, not a caller to ask again
@@ -293,6 +296,7 @@ class CallPipeline:
         self.whatsapp = meta.get("channel") == "whatsapp"
         self.ctx_engine.keypad = not self.whatsapp
         await self._resolve_caller(meta)
+        await self._calls_again()
         self.room.on("track_subscribed", self._on_track)
         self.room.on("data_received", self._on_data)
         self.room.on("participant_connected", self._on_participant)
@@ -339,7 +343,8 @@ class CallPipeline:
         try:
             await self._wait_for_voice()
             self._tasks.append(asyncio.create_task(self.speaker.warm(URGENT_LINES, self.lang)))
-            greeting = await self._say([holding_line("greeting", self.lang)])
+            key = "greeting_again" if self.ctx_engine.calls_again else "greeting"
+            greeting = await self._say([holding_line(key, self.lang)])
             self._greeted = bool(greeting.sentences)
             started = self.lang_locked or greeting.interrupted or self._caller_active()
             if not (started or self.whatsapp):
@@ -455,6 +460,25 @@ class CallPipeline:
         if caller.known:
             self.caller_masked = meta.get("caller_masked") or "known number"
         log.info("caller %s", "known" if caller.known else "unknown number")
+
+    async def _calls_again(self) -> None:
+        """The last call from this number stopped in the middle: greet them in its language,
+        and go on from there. Any problem here only means the usual greeting."""
+        ctx = self.ctx_engine
+        if not ctx.caller_known:
+            return
+        try:
+            async with asyncio.timeout(CALLS_AGAIN_S):
+                journey = await unfinished_call(
+                    self.store, self.s.hospital_id, sorted(ctx.can_book_for), datetime.now(UTC)
+                )
+        except Exception as exc:  # noqa: BLE001 - api slow or down
+            log.warning("could not look for an unfinished call: %r", exc)
+            return
+        if journey is not None:
+            ctx.calls_again = True
+            log.info("the last call on journey %s stopped in the middle", journey.journey_id)
+            await self._lock_language(journey.lang or self.lang, "the last call")
 
     async def _wait_for_voice(self) -> None:
         """Never crash while speech is down (no SARVAM_API_KEY): tell the browser and keep

@@ -77,6 +77,9 @@ class CallContext:
     visit_department: str | None = None
     #: {"practitioner_id", "turn"}: moving a visit to this other doctor was refused then
     doctor_change: dict[str, Any] | None = None
+    #: the last call from this number stopped in the middle, and the greeting said so
+    #: (journey/unfinished.py)
+    calls_again: bool = False
     #: how many turns the caller has had in this call or chat
     caller_turns: int = 0
     #: the case that staff have for this caller (``escalate``)

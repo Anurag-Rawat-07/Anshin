@@ -103,6 +103,10 @@ greeting:
   en: "Hello, this is Anshin at the hospital. Are you a new patient, or have you visited us before?"
   kn: "ನಮಸ್ಕಾರ, ಆಸ್ಪತ್ರೆಯಿಂದ ಅನ್ಶಿನ್ ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ. ನೀವು ಹೊಸ ರೋಗಿಯೇ, ಅಥವಾ ಮೊದಲು ನಮ್ಮಲ್ಲಿಗೆ ಬಂದಿದ್ದೀರಾ?"
   hi: "नमस्ते, अस्पताल से अंशिन बोल रही हूँ। क्या आप नए मरीज़ हैं, या पहले हमारे यहाँ आ चुके हैं?"
+greeting_again:  # the last call stopped in the middle (journey/unfinished.py)
+  en: "Hello again, this is Anshin. Our last call stopped before we finished. To continue from there, please tell me the patient's date of birth."
+  kn: "ಮತ್ತೆ ನಮಸ್ಕಾರ, ನಾನು ಅನ್ಶಿನ್. ನಮ್ಮ ಹಿಂದಿನ ಕಾಲ್ ಅರ್ಧಕ್ಕೆ ನಿಂತಿತು. ಅಲ್ಲಿಂದಲೇ ಮುಂದುವರಿಸಲು, ರೋಗಿಯ ಜನ್ಮ ದಿನಾಂಕ ಹೇಳ್ತೀರಾ?"
+  hi: "फिर से नमस्ते, मैं अंशिन बोल रही हूँ। हमारी पिछली कॉल अधूरी रह गई थी। वहीं से आगे बढ़ने के लिए, मरीज़ की जन्म तारीख बताइए।"
 llm_key_not_set:
   en: "I can hear you, but my language model key is not set yet, so I cannot answer. Please ask the team to add it."
   kn: "ನಿಮ್ಮ ಮಾತು ಕೇಳಿಸುತ್ತಿದೆ, ಆದರೆ ಉತ್ತರಿಸಲು ಬೇಕಾದ ಕೀ ಇನ್ನೂ ಸೇರಿಸಿಲ್ಲ."

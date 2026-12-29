@@ -63,12 +63,26 @@ async def _caller_facts(ctx: CallContext) -> list[str]:
                 f"The caller's own patient_id is `{ctx.caller_patient_id}`: use it only when they "
                 "ask about their own test report. Never say it."
             )
+        if ctx.calls_again:
+            lines.append(
+                "The last call stopped in the middle. In your first reply after the date of birth, "
+                "say in one short sentence where you stopped (what the visit is for, the doctor). "
+                "Do not ask for it again. If you had offered times, or they had said a day, call "
+                "check_slots for the same again now and offer the times: they can have changed."
+            )
         lines.extend(await _visits_facts(ctx, ctx.patient_id))
         if earlier := await _earlier_on_journey(ctx):
             lines.append(earlier)
     else:
         lines.append("Not verified yet in this call.")
-        if ctx.channel is Channel.VOICE:
+        if ctx.calls_again:
+            lines.append(
+                f'The call opened with your words: "{load_holding_line("greeting_again", "en")}" '
+                "Do not ask if they are new or were here before. Ask only for the date of birth "
+                "and call `verify_caller`. If they say that they call about something else or "
+                "are somebody else, help with that."
+            )
+        elif ctx.channel is Channel.VOICE:
             lines.append(
                 "The call opened with your question: "
                 f'"{load_holding_line("greeting", "en")}" The caller\'s first words may be the '
